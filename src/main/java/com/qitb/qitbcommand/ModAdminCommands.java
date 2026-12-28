@@ -1,0 +1,93 @@
+package com.qitb.qitbcommand;
+
+import com.mojang.brigadier.CommandDispatcher;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+
+import java.util.Random;
+
+public class ModAdminCommands {
+    private static final Random RNG = new Random();
+
+    @SubscribeEvent
+    public static void onRegisterCommands(RegisterCommandsEvent event) {
+        CommandDispatcher<CommandSourceStack> d = event.getDispatcher();
+        d.register(Commands.literal("qitbadmin")
+                .requires(src -> src.hasPermission(2))
+                .then(Commands.literal("reset_drop").executes(ctx -> {
+                    ServerPlayer sp = ctx.getSource().getPlayerOrException();
+                    EmpireSavedData data = EmpireSavedData.get(sp.serverLevel());
+                    EmpireSavedData.PlayerData pd = data.getOrCreate(sp.getUUID());
+                    pd.dropCooldownTicks = 0;
+                    data.setDirty();
+                    CommandLogic.sendSync(sp, false);
+                    ctx.getSource().sendSuccess(() -> Component.literal("[QitB Admin] Supply pod cooldown reset.").withStyle(ChatFormatting.GREEN), false);
+                    return 1;
+                }))
+                .then(Commands.literal("reset_all").executes(ctx -> {
+                    ServerPlayer sp = ctx.getSource().getPlayerOrException();
+                    EmpireSavedData data = EmpireSavedData.get(sp.serverLevel());
+                    EmpireSavedData.PlayerData pd = data.getOrCreate(sp.getUUID());
+                    pd.dropCooldownTicks = 0;
+                    pd.warpCooldownTicks = 0;
+                    pd.rationCooldownTicks = 0;
+                    pd.rerollCooldownTicks = 0;
+                    pd.contractCooldownTicks = 0;
+                    data.setDirty();
+                    CommandLogic.sendSync(sp, false);
+                    ctx.getSource().sendSuccess(() -> Component.literal("[QitB Admin] All cooldowns reset.").withStyle(ChatFormatting.GREEN), false);
+                    return 1;
+                }))
+                .then(Commands.literal("spawn_pod").executes(ctx -> {
+                    ServerPlayer sp = ctx.getSource().getPlayerOrException();
+                    ServerLevel level = sp.serverLevel();
+                    EmpireSavedData data = EmpireSavedData.get(level);
+                    int dx = sp.blockPosition().getX() + 6;
+                    int dz = sp.blockPosition().getZ() + 6;
+                    int dy = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, dx, dz);
+                    int tier = RNG.nextInt(3);
+                    data.getPendingDrops().add(new EmpireSavedData.PendingDrop(sp.getUUID(), new BlockPos(dx, dy, dz), 60, tier));
+                    data.setDirty();
+                    ctx.getSource().sendSuccess(() -> Component.literal("[QitB Admin] Incoming pod spawned (tier " + tier + ").").withStyle(ChatFormatting.GOLD), false);
+                    return 1;
+                }))
+                .then(Commands.literal("spawn_crate").executes(ctx -> {
+                    ServerPlayer sp = ctx.getSource().getPlayerOrException();
+                    ServerLevel level = sp.serverLevel();
+                    BlockPos pos = sp.blockPosition().offset(4, 0, 0);
+                    level.setBlockAndUpdate(pos, ModBlocks.SALVAGE_CRATE.get().defaultBlockState());
+                    OceanSalvageSpawner.trackCrate(pos);
+                    ctx.getSource().sendSuccess(() -> Component.literal("[QitB Admin] Salvage Sea Crate spawned at " + pos.toShortString()).withStyle(ChatFormatting.AQUA), false);
+                    return 1;
+                }))
+                .then(Commands.literal("spawn_relay").executes(ctx -> {
+                    ServerPlayer sp = ctx.getSource().getPlayerOrException();
+                    ServerLevel level = sp.serverLevel();
+                    BlockPos pos = sp.blockPosition().offset(4, 0, 0);
+                    level.setBlockAndUpdate(pos, ModBlocks.SUNKEN_RELAY.get().defaultBlockState());
+                    OceanSalvageSpawner.trackRelay(pos);
+                    ctx.getSource().sendSuccess(() -> Component.literal("[QitB Admin] Sunken Relay spawned at " + pos.toShortString()).withStyle(ChatFormatting.AQUA), false);
+                    return 1;
+                }))
+                .then(Commands.literal("complete_contract").executes(ctx -> {
+                    ServerPlayer sp = ctx.getSource().getPlayerOrException();
+                    EmpireSavedData data = EmpireSavedData.get(sp.serverLevel());
+                    EmpireSavedData.PlayerData pd = data.getOrCreate(sp.getUUID());
+                    if (pd.contractType == 0) {
+                        ctx.getSource().sendFailure(Component.literal("[QitB Admin] No active contract to complete."));
+                        return 0;
+                    }
+                    CommandLogic.completeContract(sp, data, pd);
+                    return 1;
+                }))
+        );
+    }
+}

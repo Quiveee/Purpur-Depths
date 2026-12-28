@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "qitbcommand:block/dispatch_desk" }
+  }
+}

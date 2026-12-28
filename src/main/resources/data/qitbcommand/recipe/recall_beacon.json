@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GEG",
+    "ICI",
+    "GGG"
+  ],
+  "key": {
+    "G": { "item": "minecraft:gold_ingot" },
+    "E": { "item": "minecraft:ender_pearl" },
+    "I": { "item": "minecraft:iron_ingot" },
+    "C": { "item": "minecraft:compass" }
+  },
+  "result": { "id": "qitbcommand:recall_beacon", "count": 1 }
+}

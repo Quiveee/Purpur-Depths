@@ -1,0 +1,70 @@
+package com.qitb.qitbcommand;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+
+import java.util.Random;
+
+public class SunkenRelayBlock extends Block {
+    private static final Random RNG = new Random();
+
+    public SunkenRelayBlock() {
+        super(BlockBehaviour.Properties.of()
+                .strength(2.5f, 6.0f)
+                .sound(SoundType.METAL)
+                .lightLevel(s -> 10));
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+                                               Player player, BlockHitResult hit) {
+        if (!level.isClientSide && player instanceof ServerPlayer sp) {
+            ServerLevel sl = sp.serverLevel();
+            sl.playSound(null, pos, SoundEvents.CONDUIT_ACTIVATE, SoundSource.BLOCKS, 1.0f, 1.0f);
+            sl.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.8f, 1.3f);
+            sl.sendParticles(ParticleTypes.GLOW, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5, 22, 0.6, 0.6, 0.6, 0.05);
+            sl.destroyBlock(pos, false);
+
+            sp.giveExperiencePoints(40);
+            give(sp, new ItemStack(ModItems.CAPTAINS_LOG.get()));
+            give(sp, new ItemStack(Items.COPPER_INGOT, 8 + RNG.nextInt(8)));
+            give(sp, new ItemStack(Items.REDSTONE, 10 + RNG.nextInt(8)));
+            give(sp, new ItemStack(Items.PRISMARINE_CRYSTALS, 4 + RNG.nextInt(5)));
+            give(sp, new ItemStack(Items.IRON_INGOT, 4 + RNG.nextInt(5)));
+
+            int rare = RNG.nextInt(100);
+            if (rare < 10) {
+                give(sp, new ItemStack(Items.HEART_OF_THE_SEA, 1));
+                sp.sendSystemMessage(Component.literal("[Sunken Relay] Signal decoded! Recovered a Heart of the Sea!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+            } else if (rare < 30) {
+                give(sp, new ItemStack(ModItems.RECALL_BEACON.get()));
+                sp.sendSystemMessage(Component.literal("[Sunken Relay] Signal decoded! Salvaged an Emergency Recall Beacon!").withStyle(ChatFormatting.GOLD));
+            } else {
+                sp.sendSystemMessage(Component.literal("[Sunken Relay] Black-box signal decoded! Salvaged relay parts & Captain's Log.").withStyle(ChatFormatting.AQUA));
+            }
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    private static void give(ServerPlayer sp, ItemStack stack) {
+        if (!sp.getInventory().add(stack)) {
+            sp.drop(stack, false);
+        }
+    }
+}

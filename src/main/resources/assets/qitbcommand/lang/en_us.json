@@ -1,0 +1,13 @@
+{
+  "itemGroup.qitbcommand": "QitB: Continental Command",
+  "block.qitbcommand.dispatch_desk": "Radio Dispatch Desk",
+  "block.qitbcommand.salvage_crate": "Salvage Sea Crate",
+  "block.qitbcommand.city_flag": "City Charter Flag",
+  "block.qitbcommand.sunken_relay": "Sunken Relay",
+  "item.qitbcommand.supply_flare_gun": "Supply Flare Gun",
+  "item.qitbcommand.recall_beacon": "Emergency Recall Beacon",
+  "item.qitbcommand.survey_sextant": "Surveyor's Sextant",
+  "item.qitbcommand.drift_bottle": "Weathered Drift Bottle",
+  "item.qitbcommand.captains_log": "Lost Captain's Log",
+  "item.qitbcommand.salvage_sonar": "Salvage Sonar"
+}

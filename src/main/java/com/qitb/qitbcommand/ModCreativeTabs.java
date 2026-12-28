@@ -1,0 +1,31 @@
+package com.qitb.qitbcommand;
+
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.CreativeModeTab;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+public class ModCreativeTabs {
+    public static final DeferredRegister<CreativeModeTab> TABS =
+            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, QitBCommandMod.MODID);
+
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> QITB_TAB = TABS.register(
+            "qitb_tab",
+            () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.qitbcommand"))
+                    .icon(() -> ModItems.DISPATCH_DESK.get().getDefaultInstance())
+                    .displayItems((params, output) -> {
+                        output.accept(ModItems.DISPATCH_DESK.get());
+                        output.accept(ModItems.SALVAGE_CRATE.get());
+                        output.accept(ModItems.SUPPLY_FLARE_GUN.get());
+                        output.accept(ModItems.RECALL_BEACON.get());
+                        output.accept(ModItems.SURVEY_SEXTANT.get());
+                        output.accept(ModItems.DRIFT_BOTTLE.get());
+                        output.accept(ModItems.SUNKEN_RELAY.get());
+                        output.accept(ModItems.SALVAGE_SONAR.get());
+                        output.accept(ModItems.CAPTAINS_LOG.get());
+                    })
+                    .build()
+    );
+}

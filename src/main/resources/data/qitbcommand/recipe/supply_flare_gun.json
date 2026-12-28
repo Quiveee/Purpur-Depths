@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "II ",
+    " RF",
+    "  I"
+  ],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "R": { "item": "minecraft:redstone" },
+    "F": { "item": "minecraft:firework_rocket" }
+  },
+  "result": {
+    "id": "qitbcommand:supply_flare_gun",
+    "count": 1
+  }
+}

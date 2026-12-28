@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "qitbcommand:block/dispatch_desk_top",
+    "side": "qitbcommand:block/dispatch_desk_side",
+    "bottom": "qitbcommand:block/dispatch_desk_bottom"
+  }
+}
