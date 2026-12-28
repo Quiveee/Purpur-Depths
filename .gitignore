@@ -38,3 +38,8 @@ run/
 **/src/generated/**/.cache/
 repo/
 !**/src/**/repo/
+/AGENTS.md
+
+AGENTS.md
+kilo.jsonc
+.kilo/

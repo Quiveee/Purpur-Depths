@@ -28,7 +28,7 @@ public class SunkenRelayBlock extends Block {
         super(BlockBehaviour.Properties.of()
                 .strength(2.5f, 6.0f)
                 .sound(SoundType.METAL)
-                .lightLevel(s -> 10));
+                .lightLevel(s -> 15));
     }
 
     @Override
@@ -57,6 +57,9 @@ public class SunkenRelayBlock extends Block {
                 give(sp, new ItemStack(ModItems.RECALL_BEACON.get()));
                 sp.sendSystemMessage(Component.literal("[Sunken Relay] Signal decoded! Salvaged an Emergency Recall Beacon!").withStyle(ChatFormatting.GOLD));
             } else if (rare < 75) {
+                give(sp, new ItemStack(ModItems.ABYSSAL_CHARM.get()));
+                sp.sendSystemMessage(Component.literal("[Sunken Relay] Signal decoded! Salvaged an Abyssal Dive Charm!").withStyle(ChatFormatting.AQUA));
+            } else if (rare < 88) {
                 give(sp, new ItemStack(Items.HEART_OF_THE_SEA, 1));
                 sp.sendSystemMessage(Component.literal("[Sunken Relay] Signal decoded! Recovered a Heart of the Sea!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
             } else {

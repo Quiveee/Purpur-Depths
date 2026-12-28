@@ -10,6 +10,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.monster.*;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.common.Tags;
@@ -86,6 +87,16 @@ public class ModEvents {
 
             if (doBarRefresh && pd.contractType != 0) {
                 BossBarManager.update(sp, pd);
+            }
+
+            
+            if (doBarRefresh && sp.isInWater()) {
+                if (sp.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.BRASS_DIVING_HELMET.get())) {
+                    sp.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 80, 0, true, false));
+                }
+                if (sp.getItemBySlot(EquipmentSlot.FEET).is(ModItems.ABYSSAL_FLIPPERS.get())) {
+                    sp.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 80, 0, true, false));
+                }
             }
 
             if (doBuffCheck && !pd.cities.isEmpty()) {

@@ -20,6 +20,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import com.qitb.qitbcommand.network.CombatFxPayload;
+import net.neoforged.neoforge.network.PacketDistributor;
+
 import java.util.List;
 
 public class TidebreakerItem extends Item {
@@ -38,6 +41,10 @@ public class TidebreakerItem extends Item {
             sl.sendParticles(ParticleTypes.GLOW, target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 6, 0.25, 0.25, 0.25, 0.05);
             sl.playSound(null, target.blockPosition(), SoundEvents.TRIDENT_HIT, SoundSource.PLAYERS, 0.9f, 1.15f);
             sl.playSound(null, target.blockPosition(), SoundEvents.PLAYER_SPLASH, SoundSource.PLAYERS, 0.6f, 1.25f);
+
+            PacketDistributor.sendToPlayersNear(sl, null, target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 24.0,
+                    new CombatFxPayload(0, target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(),
+                            attacker.getYRot(), 0x3FA9FF, 1.4f, 0.0f, 5));
 
             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, 0, false, true));
             if (attacker.isInWaterOrRain()) {
@@ -66,6 +73,11 @@ public class TidebreakerItem extends Item {
                 dir = dir.normalize();
 
                 WaveEffectManager.spawnWave(sl, sp, sp.position().add(dir.scale(1.5)), dir);
+                PacketDistributor.sendToPlayersNear(sl, null, sp.getX(), sp.getY() + 1.0, sp.getZ(), 32.0,
+                        new CombatFxPayload(1, sp.getX(), sp.getY() + 1.0, sp.getZ(), sp.getYRot(),
+                                0x3FA9FF, 4.0f, 0.0f, 10));
+                PacketDistributor.sendToPlayersNear(sl, null, sp.getX(), sp.getY() + 1.0, sp.getZ(), 40.0,
+                        new CombatFxPayload(2, sp.getX(), sp.getY() + 1.0, sp.getZ(), 0.0f, 0, 0.0f, 0.8f, 8));
                 sl.playSound(null, sp.blockPosition(), SoundEvents.TRIDENT_RIPTIDE_3.value(), SoundSource.PLAYERS, 1.1f, 0.85f);
                 sl.playSound(null, sp.blockPosition(), SoundEvents.PLAYER_SPLASH_HIGH_SPEED, SoundSource.PLAYERS, 1.0f, 0.9f);
                 sp.displayClientMessage(Component.literal("§b§l[TIDAL SURGE] §fWave unleashed!"), true);
@@ -76,6 +88,12 @@ public class TidebreakerItem extends Item {
                 if (sp.isOnFire()) sp.clearFire();
                 sl.playSound(null, sp.blockPosition(), SoundEvents.PLAYER_SPLASH_HIGH_SPEED, SoundSource.PLAYERS, 1.0f, 1.1f);
                 sl.playSound(null, sp.blockPosition(), SoundEvents.CONDUIT_ACTIVATE, SoundSource.PLAYERS, 0.8f, 1.3f);
+
+                PacketDistributor.sendToPlayersNear(sl, null, sp.getX(), sp.getY() + 1.0, sp.getZ(), 32.0,
+                        new CombatFxPayload(1, sp.getX(), sp.getY() + 1.0, sp.getZ(), sp.getYRot(),
+                                0x3FA9FF, 5.0f, 0.0f, 10));
+                PacketDistributor.sendToPlayersNear(sl, null, sp.getX(), sp.getY() + 1.0, sp.getZ(), 40.0,
+                        new CombatFxPayload(2, sp.getX(), sp.getY() + 1.0, sp.getZ(), 0.0f, 0, 0.0f, 0.9f, 10));
 
                 for (int i = 0; i < 36; i++) {
                     double angle = (Math.PI * 2.0 * i) / 36.0;

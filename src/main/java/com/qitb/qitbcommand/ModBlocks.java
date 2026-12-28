@@ -31,4 +31,24 @@ public class ModBlocks {
             "sunken_relay",
             SunkenRelayBlock::new
     );
+
+    public static final DeferredBlock<Block> MINERAL_OUTCROP = BLOCKS.register(
+            "mineral_outcrop",
+            MineralOutcropBlock::new
+    );
+
+    public static final DeferredBlock<Block> HYDRO_VENT = BLOCKS.register(
+            "hydro_vent",
+            HydroVentBlock::new
+    );
+
+    public static final DeferredBlock<Block> OXYGEN_GEYSER = BLOCKS.register(
+            "oxygen_geyser",
+            OxygenGeyserBlock::new
+    );
+
+    public static final DeferredBlock<Block> GLOW_ANEMONE = BLOCKS.register(
+            "glow_anemone",
+            GlowAnemoneBlock::new
+    );
 }

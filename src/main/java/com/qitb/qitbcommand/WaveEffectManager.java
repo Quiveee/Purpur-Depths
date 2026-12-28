@@ -64,7 +64,9 @@ public class WaveEffectManager {
                     w.level.sendParticles(WAVE_BODY, p.x, p.y + h, p.z, 2, 0.16, 0.18, 0.16, 0.0);
                 }
                 w.level.sendParticles(WAVE_CREST, p.x, p.y + maxH, p.z, 2, 0.2, 0.1, 0.2, 0.0);
-                w.level.sendParticles(ParticleTypes.SPLASH, p.x, p.y + maxH * 0.7, p.z, 2, 0.18, 0.2, 0.18, 0.12);
+                w.level.sendParticles(ParticleTypes.SPLASH, p.x, p.y + maxH * 0.7, p.z, 3, 0.18, 0.2, 0.18, 0.14);
+                w.level.sendParticles(ParticleTypes.FALLING_WATER, p.x, p.y + maxH * 0.85, p.z, 2, 0.2, 0.12, 0.2, 0.05);
+                w.level.sendParticles(ParticleTypes.CLOUD, p.x, p.y + maxH + 0.1, p.z, 1, 0.15, 0.05, 0.15, 0.01);
             }
 
             AABB box = new AABB(

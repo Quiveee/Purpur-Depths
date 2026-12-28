@@ -1,7 +1,13 @@
 package com.qitb.qitbcommand;
 
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ArmorMaterials;
 import net.minecraft.world.item.Item;
+import net.neoforged.neoforge.common.DeferredSpawnEggItem;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -36,6 +42,14 @@ public class ModItems {
             () -> new DriftBottleItem(new Item.Properties().stacksTo(16))
     );
 
+    public static final DeferredItem<BlockItem> MINERAL_OUTCROP = ITEMS.registerSimpleBlockItem(
+            "mineral_outcrop", ModBlocks.MINERAL_OUTCROP
+    );
+
+    public static final DeferredItem<BlockItem> HYDRO_VENT = ITEMS.registerSimpleBlockItem(
+            "hydro_vent", ModBlocks.HYDRO_VENT
+    );
+
     public static final DeferredItem<BlockItem> SUNKEN_RELAY = ITEMS.registerSimpleBlockItem(
             "sunken_relay", ModBlocks.SUNKEN_RELAY
     );
@@ -43,6 +57,60 @@ public class ModItems {
     public static final DeferredItem<Item> SALVAGE_SONAR = ITEMS.register(
             "salvage_sonar",
             () -> new SalvageSonarItem(new Item.Properties().stacksTo(1))
+    );
+
+    public static final DeferredItem<BlockItem> OXYGEN_GEYSER = ITEMS.registerSimpleBlockItem(
+            "oxygen_geyser", ModBlocks.OXYGEN_GEYSER
+    );
+
+    public static final DeferredItem<BlockItem> GLOW_ANEMONE = ITEMS.registerSimpleBlockItem(
+            "glow_anemone", ModBlocks.GLOW_ANEMONE
+    );
+
+    public static final DeferredItem<Item> BRASS_DIVING_HELMET = ITEMS.register(
+            "brass_diving_helmet",
+            () -> new ArmorItem(ArmorMaterials.IRON, ArmorItem.Type.HELMET,
+                    new Item.Properties().durability(ArmorItem.Type.HELMET.getDurability(18)))
+    );
+
+    public static final DeferredItem<Item> ABYSSAL_FLIPPERS = ITEMS.register(
+            "abyssal_flippers",
+            () -> new ArmorItem(ArmorMaterials.LEATHER, ArmorItem.Type.BOOTS,
+                    new Item.Properties().durability(ArmorItem.Type.BOOTS.getDurability(14)))
+    );
+
+    public static final DeferredItem<Item> KELP_JERKY = ITEMS.register(
+            "kelp_jerky",
+            () -> new Item(new Item.Properties().food(new FoodProperties.Builder()
+                    .nutrition(7)
+                    .saturationModifier(0.8f)
+                    .effect(() -> new MobEffectInstance(MobEffects.WATER_BREATHING, 400, 0), 1.0f)
+                    .build()))
+    );
+
+    public static final DeferredItem<Item> RIFTFANG = ITEMS.register(
+            "riftfang",
+            RiftfangItem::new
+    );
+
+    public static final DeferredItem<Item> RIFT_SHARK_SPAWN_EGG = ITEMS.register(
+            "rift_shark_spawn_egg",
+            () -> new DeferredSpawnEggItem(ModEntities.RIFT_SHARK, 0x3A4A58, 0x66F0FF, new Item.Properties())
+    );
+
+    public static final DeferredItem<Item> ABYSSAL_MAW_SPAWN_EGG = ITEMS.register(
+            "abyssal_maw_spawn_egg",
+            () -> new DeferredSpawnEggItem(ModEntities.ABYSSAL_MAW, 0x181A22, 0xFF9E2C, new Item.Properties())
+    );
+
+    public static final DeferredItem<Item> LUMINA_RAY_SPAWN_EGG = ITEMS.register(
+            "lumina_ray_spawn_egg",
+            () -> new DeferredSpawnEggItem(ModEntities.LUMINA_RAY, 0x102848, 0x40E0EE, new Item.Properties())
+    );
+
+    public static final DeferredItem<Item> ABYSSAL_CHARM = ITEMS.register(
+            "abyssal_charm",
+            AbyssalCharmItem::new
     );
 
     public static final DeferredItem<Item> TIDEBREAKER = ITEMS.register(
@@ -54,4 +122,7 @@ public class ModItems {
             "captains_log",
             () -> new CaptainsLogItem(new Item.Properties().stacksTo(16))
     );
+
+    public static final DeferredItem<Item> RIFTCALLER =
+            ITEMS.register("riftcaller", RiftcallerItem::new);
 }

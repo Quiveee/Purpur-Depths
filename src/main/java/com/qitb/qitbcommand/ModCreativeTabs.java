@@ -23,8 +23,21 @@ public class ModCreativeTabs {
                         output.accept(ModItems.SURVEY_SEXTANT.get());
                         output.accept(ModItems.DRIFT_BOTTLE.get());
                         output.accept(ModItems.SUNKEN_RELAY.get());
+                        output.accept(ModItems.MINERAL_OUTCROP.get());
+                        output.accept(ModItems.HYDRO_VENT.get());
                         output.accept(ModItems.SALVAGE_SONAR.get());
                         output.accept(ModItems.TIDEBREAKER.get());
+                        output.accept(ModItems.ABYSSAL_CHARM.get());
+                        output.accept(ModItems.BRASS_DIVING_HELMET.get());
+                        output.accept(ModItems.ABYSSAL_FLIPPERS.get());
+                        output.accept(ModItems.KELP_JERKY.get());
+                        output.accept(ModItems.OXYGEN_GEYSER.get());
+                        output.accept(ModItems.GLOW_ANEMONE.get());
+                        output.accept(ModItems.LUMINA_RAY_SPAWN_EGG.get());
+                        output.accept(ModItems.ABYSSAL_MAW_SPAWN_EGG.get());
+                        output.accept(ModItems.RIFT_SHARK_SPAWN_EGG.get());
+                        output.accept(ModItems.RIFTFANG.get());
+                        output.accept(ModItems.RIFTCALLER.get());
                         output.accept(ModItems.CAPTAINS_LOG.get());
                     })
                     .build()

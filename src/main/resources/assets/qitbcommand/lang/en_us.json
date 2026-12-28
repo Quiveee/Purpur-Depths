@@ -10,5 +10,22 @@
   "item.qitbcommand.drift_bottle": "Weathered Drift Bottle",
   "item.qitbcommand.captains_log": "Lost Captain's Log",
   "item.qitbcommand.salvage_sonar": "Salvage Sonar",
-  "item.qitbcommand.tidebreaker": "Tidebreaker"
+  "item.qitbcommand.tidebreaker": "Tidebreaker",
+  "item.qitbcommand.abyssal_charm": "Abyssal Dive Charm",
+  "block.qitbcommand.mineral_outcrop": "Mineral Outcrop",
+  "block.qitbcommand.hydro_vent": "Hydrothermal Vent",
+  "block.qitbcommand.oxygen_geyser": "Oxygen Geyser",
+  "block.qitbcommand.glow_anemone": "Bioluminescent Anemone",
+  "item.qitbcommand.brass_diving_helmet": "Brass Diving Helmet",
+  "item.qitbcommand.abyssal_flippers": "Abyssal Flippers",
+  "item.qitbcommand.kelp_jerky": "Salted Kelp Jerky",
+  "entity.qitbcommand.lumina_ray": "Lumina Ray",
+  "item.qitbcommand.lumina_ray_spawn_egg": "Lumina Ray Spawn Egg",
+  "entity.qitbcommand.abyssal_maw": "Abyssal Maw",
+  "item.qitbcommand.abyssal_maw_spawn_egg": "Abyssal Maw Spawn Egg",
+  "entity.qitbcommand.rift_shark": "Rift Shark",
+  "item.qitbcommand.rift_shark_spawn_egg": "Rift Shark Spawn Egg",
+  "item.qitbcommand.riftfang": "Riftfang Cleaver",
+  "entity.qitbcommand.rift_piranha": "Rift Piranha",
+  "item.qitbcommand.riftcaller": "Riftcaller"
 }

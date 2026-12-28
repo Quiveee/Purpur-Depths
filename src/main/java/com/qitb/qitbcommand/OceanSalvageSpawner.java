@@ -23,6 +23,10 @@ public class OceanSalvageSpawner {
     private static final List<BlockPos> RECENT_CRATES = new ArrayList<>();
     private static final List<BlockPos> RECENT_RELAYS = new ArrayList<>();
     private static final List<BlockPos> SEEDED_WRECKS = new ArrayList<>();
+    private static final List<BlockPos> RECENT_VENTS = new ArrayList<>();
+    private static final List<BlockPos> RECENT_OUTCROPS = new ArrayList<>();
+    private static final List<BlockPos> RECENT_GEYSERS = new ArrayList<>();
+    private static final List<BlockPos> RECENT_ANEMONES = new ArrayList<>();
     private static int ticks = 0;
 
     private static final DustColorTransitionOptions RELAY_PULSE =
@@ -33,8 +37,18 @@ public class OceanSalvageSpawner {
     public static List<BlockPos> getCrates() { return RECENT_CRATES; }
     public static List<BlockPos> getRelays() { return RECENT_RELAYS; }
 
-    public static void trackCrate(BlockPos pos) { RECENT_CRATES.add(pos); }
-    public static void trackRelay(BlockPos pos) { RECENT_RELAYS.add(pos); }
+    public static void trackCrate(BlockPos pos) { track(RECENT_CRATES, pos, 128); }
+    public static void trackRelay(BlockPos pos) { track(RECENT_RELAYS, pos, 64); }
+    public static void trackVent(BlockPos pos) { track(RECENT_VENTS, pos, 36); }
+    public static void trackOutcrop(BlockPos pos) { track(RECENT_OUTCROPS, pos, 128); }
+    public static void trackAnemone(BlockPos pos) { track(RECENT_ANEMONES, pos, 160); }
+    public static void trackGeyser(BlockPos pos) { track(RECENT_GEYSERS, pos, 64); }
+
+    private static void track(List<BlockPos> tracker, BlockPos pos, int cap) {
+        if (tracker.contains(pos)) return;
+        tracker.add(pos);
+        if (tracker.size() > cap) tracker.remove(0);
+    }
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
@@ -44,6 +58,19 @@ public class OceanSalvageSpawner {
         if (ticks % 16 == 0) {
             RECENT_CRATES.removeIf(p -> !level.isLoaded(p) || !level.getBlockState(p).is(ModBlocks.SALVAGE_CRATE.get()));
             RECENT_RELAYS.removeIf(p -> !level.isLoaded(p) || !level.getBlockState(p).is(ModBlocks.SUNKEN_RELAY.get()));
+            RECENT_VENTS.removeIf(p -> !level.isLoaded(p) || !level.getBlockState(p).is(ModBlocks.HYDRO_VENT.get()));
+            RECENT_GEYSERS.removeIf(p -> !level.isLoaded(p) || !level.getBlockState(p).is(ModBlocks.OXYGEN_GEYSER.get()));
+            RECENT_OUTCROPS.removeIf(p -> !level.isLoaded(p) || !level.getBlockState(p).is(ModBlocks.MINERAL_OUTCROP.get()));
+            RECENT_ANEMONES.removeIf(p -> !level.isLoaded(p) || !level.getBlockState(p).is(ModBlocks.GLOW_ANEMONE.get()));
+            for (BlockPos p : RECENT_GEYSERS) {
+                level.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, p.getX() + 0.5, p.getY() + 1.1, p.getZ() + 0.5, 4, 0.15, 0.5, 0.15, 0.08);
+                level.sendParticles(ParticleTypes.GLOW, p.getX() + 0.5, p.getY() + 1.2, p.getZ() + 0.5, 1, 0.15, 0.3, 0.15, 0.02);
+            }
+            for (BlockPos p : RECENT_VENTS) {
+                level.sendParticles(ParticleTypes.LARGE_SMOKE, p.getX() + 0.5, p.getY() + 1.1, p.getZ() + 0.5, 2, 0.12, 0.4, 0.12, 0.03);
+                level.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, p.getX() + 0.5, p.getY() + 1.1, p.getZ() + 0.5, 3, 0.2, 0.3, 0.2, 0.05);
+                level.sendParticles(ParticleTypes.FLAME, p.getX() + 0.5, p.getY() + 1.05, p.getZ() + 0.5, 1, 0.15, 0.05, 0.15, 0.0);
+            }
 
             for (BlockPos p : RECENT_CRATES) {
                 level.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP,
@@ -65,6 +92,10 @@ public class OceanSalvageSpawner {
                 if (sp.serverLevel() != level) continue;
                 if (RNG.nextFloat() <= 0.80f) {
                     trySpawnCrateNear(level, sp.blockPosition(), 22, 80, 50.0);
+                    trySpawnSeabedBlock(level, sp.blockPosition(), 16, 65, 24.0, RECENT_OUTCROPS, ModBlocks.MINERAL_OUTCROP.get(), 60, 128);
+                    trySpawnSeabedBlock(level, sp.blockPosition(), 30, 110, 90.0, RECENT_VENTS, ModBlocks.HYDRO_VENT.get(), 46, 36);
+                    trySpawnSeabedBlock(level, sp.blockPosition(), 18, 70, 48.0, RECENT_GEYSERS, ModBlocks.OXYGEN_GEYSER.get(), 56, 64);
+                    trySpawnSeabedBlock(level, sp.blockPosition(), 14, 58, 14.0, RECENT_ANEMONES, ModBlocks.GLOW_ANEMONE.get(), 60, 160);
                 }
             }
         }
@@ -119,8 +150,7 @@ public class OceanSalvageSpawner {
                     BlockPos relayPos = new BlockPos(tx, floorY, tz);
                     if (level.getBlockState(relayPos).is(Blocks.WATER)) {
                         level.setBlockAndUpdate(relayPos, ModBlocks.SUNKEN_RELAY.get().defaultBlockState());
-                        RECENT_RELAYS.add(relayPos);
-                        if (RECENT_RELAYS.size() > 48) RECENT_RELAYS.remove(0);
+                        track(RECENT_RELAYS, relayPos, 48);
                     }
                 }
             }
@@ -146,10 +176,31 @@ public class OceanSalvageSpawner {
             BlockPos cratePos = new BlockPos(tx, floorY, tz);
             if (level.getBlockState(cratePos).is(Blocks.WATER)) {
                 level.setBlockAndUpdate(cratePos, ModBlocks.SALVAGE_CRATE.get().defaultBlockState());
-                RECENT_CRATES.add(cratePos);
-                if (RECENT_CRATES.size() > 128) RECENT_CRATES.remove(0);
+                track(RECENT_CRATES, cratePos, 128);
                 return;
             }
+        }
+    }
+
+    private static void trySpawnSeabedBlock(ServerLevel level, BlockPos center, int minR, int maxR, double minSpacing,
+                                            List<BlockPos> tracker, net.minecraft.world.level.block.Block block, int maxFloorY, int cap) {
+        int ox = RNG.nextInt(maxR * 2) - maxR;
+        int oz = RNG.nextInt(maxR * 2) - maxR;
+        double d = Math.hypot(ox, oz);
+        if (d < minR || d > maxR) return;
+        int tx = center.getX() + ox;
+        int tz = center.getZ() + oz;
+        BlockPos test = new BlockPos(tx, 62, tz);
+        if (!level.isLoaded(test)) return;
+        var biome = level.getBiome(test);
+        if (!biome.is(BiomeTags.IS_OCEAN) && !biome.is(BiomeTags.IS_DEEP_OCEAN)) return;
+        if (!isFarEnough(test, tracker, minSpacing)) return;
+        int floorY = level.getHeight(Heightmap.Types.OCEAN_FLOOR, tx, tz);
+        if (floorY > maxFloorY) return;
+        BlockPos pos = new BlockPos(tx, floorY, tz);
+        if (level.getBlockState(pos).is(Blocks.WATER)) {
+            level.setBlockAndUpdate(pos, block.defaultBlockState());
+            track(tracker, pos, cap);
         }
     }
 

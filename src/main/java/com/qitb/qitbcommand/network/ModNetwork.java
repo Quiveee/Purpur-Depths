@@ -2,18 +2,32 @@ package com.qitb.qitbcommand.network;
 
 import com.qitb.qitbcommand.CommandLogic;
 import com.qitb.qitbcommand.client.ClientCommandHandler;
+import com.qitb.qitbcommand.client.ClientWorldEffects;
+import com.qitb.qitbcommand.client.CombatFxClient;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public class ModNetwork {
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("2");
+        PayloadRegistrar registrar = event.registrar("3");
+
+        registrar.playToClient(
+                WorldGlowPayload.TYPE,
+                WorldGlowPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> ClientWorldEffects.update(payload))
+        );
 
         registrar.playToClient(
                 SyncCommandPayload.TYPE,
                 SyncCommandPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> ClientCommandHandler.handleSync(payload))
+        );
+
+        registrar.playToClient(
+                CombatFxPayload.TYPE,
+                CombatFxPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> CombatFxClient.handle(payload))
         );
 
         registrar.playToServer(

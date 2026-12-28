@@ -77,6 +77,22 @@ public class ModAdminCommands {
                     ctx.getSource().sendSuccess(() -> Component.literal("[QitB Admin] Sunken Relay spawned at " + pos.toShortString()).withStyle(ChatFormatting.AQUA), false);
                     return 1;
                 }))
+                .then(Commands.literal("spawn_vent").executes(ctx -> {
+                    ServerPlayer sp = ctx.getSource().getPlayerOrException();
+                    BlockPos pos = sp.blockPosition().offset(4, 0, 0);
+                    sp.serverLevel().setBlockAndUpdate(pos, ModBlocks.HYDRO_VENT.get().defaultBlockState());
+                    OceanSalvageSpawner.trackVent(pos);
+                    ctx.getSource().sendSuccess(() -> Component.literal("[QitB Admin] Hydrothermal Vent spawned!").withStyle(ChatFormatting.GOLD), false);
+                    return 1;
+                }))
+                .then(Commands.literal("spawn_outcrop").executes(ctx -> {
+                    ServerPlayer sp = ctx.getSource().getPlayerOrException();
+                    BlockPos pos = sp.blockPosition().offset(4, 0, 0);
+                    sp.serverLevel().setBlockAndUpdate(pos, ModBlocks.MINERAL_OUTCROP.get().defaultBlockState());
+                    OceanSalvageSpawner.trackOutcrop(pos);
+                    ctx.getSource().sendSuccess(() -> Component.literal("[QitB Admin] Mineral Outcrop spawned!").withStyle(ChatFormatting.AQUA), false);
+                    return 1;
+                }))
                 .then(Commands.literal("complete_contract").executes(ctx -> {
                     ServerPlayer sp = ctx.getSource().getPlayerOrException();
                     EmpireSavedData data = EmpireSavedData.get(sp.serverLevel());

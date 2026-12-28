@@ -168,11 +168,47 @@ public class CommandLogic {
         sp.sendSystemMessage(Component.literal("[QitB Sky Drop] Incoming " + tierLabel + " — impact at " + dx + ", " + dy + ", " + dz + " in 3s!").withStyle(ChatFormatting.GOLD));
     }
 
+    private static boolean isSafeLanding(ServerLevel level, BlockPos padPos, BlockPos chestPos) {
+        if (!level.getBlockState(padPos).isSolid()) return false;
+        if (level.getBlockState(chestPos).isSolid()) return false;
+        if (level.getBlockState(chestPos.above()).isSolid()) return false;
+        for (BlockPos pos : BlockPos.betweenClosed(chestPos.offset(-1, 0, -1), chestPos.offset(1, 0, 1))) {
+            if (level.getBlockState(pos).isSolid()) return false;
+        }
+        return true;
+    }
+
+    private static BlockPos findSafeLanding(ServerLevel level, BlockPos desired) {
+        for (int radius = 0; radius <= 16; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                    int x = desired.getX() + dx;
+                    int z = desired.getZ() + dz;
+                    int floorY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                    BlockPos padPos = new BlockPos(x, floorY, z);
+                    BlockPos chestPos = padPos.above();
+                    if (isSafeLanding(level, padPos, chestPos)) return padPos;
+                }
+            }
+        }
+        return null;
+    }
+
     public static void landSupplyPod(ServerLevel level, EmpireSavedData.PendingDrop drop) {
-        BlockPos landPos = drop.landPos;
-        level.setBlockAndUpdate(landPos.below(), Blocks.ORANGE_CONCRETE.defaultBlockState());
-        level.setBlockAndUpdate(landPos, Blocks.CHEST.defaultBlockState());
-        if (level.getBlockEntity(landPos) instanceof ChestBlockEntity chest) {
+        BlockPos padPos = findSafeLanding(level, drop.landPos);
+        if (padPos == null) {
+            ServerPlayer owner = level.getServer().getPlayerList().getPlayer(drop.owner);
+            if (owner != null) {
+                owner.sendSystemMessage(Component.literal("[QitB Sky Drop] Unsafe landing detected; the supply pod was recalled.")
+                        .withStyle(ChatFormatting.RED));
+            }
+            return;
+        }
+        BlockPos chestPos = padPos.above();
+        level.setBlockAndUpdate(padPos, Blocks.ORANGE_CONCRETE.defaultBlockState());
+        level.setBlockAndUpdate(chestPos, Blocks.CHEST.defaultBlockState());
+        if (level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest) {
             if (drop.tier == 0) {
                 chest.setItem(0, new ItemStack(Items.IRON_INGOT, 20));
                 chest.setItem(1, new ItemStack(Items.COPPER_INGOT, 28));
@@ -195,9 +231,9 @@ public class CommandLogic {
                 chest.setItem(5, new ItemStack(Items.EXPERIENCE_BOTTLE, 32));
             }
         }
-        level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, landPos.getX() + 0.5, landPos.getY() + 0.5, landPos.getZ() + 0.5, 1, 0, 0, 0, 0);
-        level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, landPos.getX() + 0.5, landPos.getY() + 0.5, landPos.getZ() + 0.5, 24, 0.8, 0.5, 0.8, 0.03);
-        level.playSound(null, landPos, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 1.0f, 0.9f);
+        level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, chestPos.getX() + 0.5, chestPos.getY() + 0.5, chestPos.getZ() + 0.5, 1, 0, 0, 0, 0);
+        level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, chestPos.getX() + 0.5, chestPos.getY() + 0.5, chestPos.getZ() + 0.5, 24, 0.8, 0.5, 0.8, 0.03);
+        level.playSound(null, chestPos, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 1.0f, 0.9f);
     }
 
     public static void foundCity(ServerPlayer sp) {
