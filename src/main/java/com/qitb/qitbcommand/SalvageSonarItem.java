@@ -1,7 +1,9 @@
 package com.qitb.qitbcommand;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustColorTransitionOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import org.joml.Vector3f;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -29,7 +31,11 @@ public class SalvageSonarItem extends Item {
         if (!level.isClientSide && player instanceof ServerPlayer sp) {
             ServerLevel sl = sp.serverLevel();
             sl.playSound(null, sp.blockPosition(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.PLAYERS, 0.9f, 1.8f);
-            sl.sendParticles(ParticleTypes.GLOW, sp.getX(), sp.getY() + 1.0, sp.getZ(), 14, 0.8, 0.2, 0.8, 0.02);
+            var sonarRing = new DustColorTransitionOptions(new Vector3f(0.22f, 0.96f, 1.0f), new Vector3f(0.06f, 0.38f, 0.78f), 1.25f);
+            for (int i = 0; i < 24; i++) {
+                double a = (Math.PI * 2.0 * i) / 24.0;
+                sl.sendParticles(sonarRing, sp.getX() + Math.cos(a) * 2.5, sp.getY() + 0.9, sp.getZ() + Math.sin(a) * 2.5, 1, 0, 0, 0, 0);
+            }
 
             BlockPos here = sp.blockPosition();
             String crateStr = findNearest(here, OceanSalvageSpawner.getCrates(), "Crate");
@@ -66,6 +72,6 @@ public class SalvageSonarItem extends Item {
         double angle = Math.atan2(best.getZ() - here.getZ(), best.getX() - here.getX());
         int idx = (int) Math.round(angle / (Math.PI / 4.0));
         idx = ((idx % 8) + 8) % 8;
-        return label + ": §e" + dist + "m " + DIRS[idx];
+        return label + ": §e" + dist + "m " + DIRS[idx] + (label.equals("Relay") ? " §8(Y=" + best.getY() + ")" : "");
     }
 }

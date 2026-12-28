@@ -19,5 +19,6 @@ public class QitBCommandMod {
         NeoForge.EVENT_BUS.register(ModAdminCommands.class);
         NeoForge.EVENT_BUS.register(OceanSalvageSpawner.class);
         NeoForge.EVENT_BUS.register(CityBorderRenderer.class);
+        NeoForge.EVENT_BUS.register(WaveEffectManager.class);
     }
 }

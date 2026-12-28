@@ -24,6 +24,7 @@ public class ModCreativeTabs {
                         output.accept(ModItems.DRIFT_BOTTLE.get());
                         output.accept(ModItems.SUNKEN_RELAY.get());
                         output.accept(ModItems.SALVAGE_SONAR.get());
+                        output.accept(ModItems.TIDEBREAKER.get());
                         output.accept(ModItems.CAPTAINS_LOG.get());
                     })
                     .build()

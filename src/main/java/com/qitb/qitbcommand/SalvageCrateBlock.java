@@ -42,37 +42,32 @@ public class SalvageCrateBlock extends Block {
             sl.sendParticles(ParticleTypes.SPLASH, pos.getX() + 0.5, pos.getY() + 0.6, pos.getZ() + 0.5, 16, 0.4, 0.3, 0.4, 0.05);
             sl.destroyBlock(pos, false);
 
-            // Always drop either a Drift Bottle or a Captain's Log
-            if (RNG.nextInt(100) < 40) {
-                give(sp, new ItemStack(ModItems.CAPTAINS_LOG.get()));
-            } else {
+            // Modest chance for a Drift Bottle (25%)
+            if (RNG.nextInt(100) < 25) {
                 give(sp, new ItemStack(ModItems.DRIFT_BOTTLE.get()));
             }
 
-            // 2-3 cool, balanced maritime items (no OP gear)
-            int rolls = 2 + RNG.nextInt(2);
-            for (int i = 0; i < rolls; i++) {
-                give(sp, rollMaritimeLoot());
+            // 2 modest scrap/utility items
+            for (int i = 0; i < 2; i++) {
+                give(sp, rollScrapLoot());
             }
-            sp.sendSystemMessage(Component.literal("[Salvage] Cracked open a drifting sea crate!").withStyle(ChatFormatting.AQUA));
+            sp.sendSystemMessage(Component.literal("[Salvage] Opened a common drifting crate.").withStyle(ChatFormatting.GRAY));
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    private static ItemStack rollMaritimeLoot() {
-        return switch (RNG.nextInt(12)) {
-            case 0 -> new ItemStack(Items.COPPER_INGOT, 4 + RNG.nextInt(7));
-            case 1 -> new ItemStack(Items.PRISMARINE_SHARD, 2 + RNG.nextInt(4));
-            case 2 -> new ItemStack(Items.PRISMARINE_CRYSTALS, 2 + RNG.nextInt(3));
-            case 3 -> new ItemStack(Items.LANTERN, 1 + RNG.nextInt(2));
-            case 4 -> new ItemStack(Items.CHAIN, 4 + RNG.nextInt(6));
-            case 5 -> new ItemStack(Items.GOLD_NUGGET, 6 + RNG.nextInt(10));
-            case 6 -> new ItemStack(Items.DRIED_KELP_BLOCK, 2 + RNG.nextInt(3));
-            case 7 -> new ItemStack(Items.NAUTILUS_SHELL, 1);
-            case 8 -> new ItemStack(Items.NAME_TAG, 1);
-            case 9 -> new ItemStack(Items.SPYGLASS, 1);
-            case 10 -> new ItemStack(Items.COMPASS, 1);
-            default -> new ItemStack(Items.IRON_NUGGET, 8 + RNG.nextInt(10));
+    private static ItemStack rollScrapLoot() {
+        return switch (RNG.nextInt(10)) {
+            case 0 -> new ItemStack(Items.STICK, 4 + RNG.nextInt(6));
+            case 1 -> new ItemStack(Items.OAK_PLANKS, 3 + RNG.nextInt(5));
+            case 2 -> new ItemStack(Items.IRON_NUGGET, 3 + RNG.nextInt(6));
+            case 3 -> new ItemStack(Items.GOLD_NUGGET, 2 + RNG.nextInt(5));
+            case 4 -> new ItemStack(Items.DRIED_KELP, 3 + RNG.nextInt(5));
+            case 5 -> new ItemStack(Items.STRING, 2 + RNG.nextInt(4));
+            case 6 -> new ItemStack(Items.COAL, 2 + RNG.nextInt(4));
+            case 7 -> new ItemStack(Items.COPPER_INGOT, 1 + RNG.nextInt(3));
+            case 8 -> new ItemStack(Items.CHAIN, 1 + RNG.nextInt(3));
+            default -> new ItemStack(Items.PRISMARINE_SHARD, 1 + RNG.nextInt(2));
         };
     }
 

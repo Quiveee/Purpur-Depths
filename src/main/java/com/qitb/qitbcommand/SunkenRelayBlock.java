@@ -38,25 +38,30 @@ public class SunkenRelayBlock extends Block {
             ServerLevel sl = sp.serverLevel();
             sl.playSound(null, pos, SoundEvents.CONDUIT_ACTIVATE, SoundSource.BLOCKS, 1.0f, 1.0f);
             sl.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.8f, 1.3f);
-            sl.sendParticles(ParticleTypes.GLOW, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5, 22, 0.6, 0.6, 0.6, 0.05);
+            sl.sendParticles(ParticleTypes.GLOW, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5, 26, 0.6, 0.6, 0.6, 0.05);
             sl.destroyBlock(pos, false);
 
-            sp.giveExperiencePoints(40);
+            sp.giveExperiencePoints(80);
             give(sp, new ItemStack(ModItems.CAPTAINS_LOG.get()));
-            give(sp, new ItemStack(Items.COPPER_INGOT, 8 + RNG.nextInt(8)));
-            give(sp, new ItemStack(Items.REDSTONE, 10 + RNG.nextInt(8)));
-            give(sp, new ItemStack(Items.PRISMARINE_CRYSTALS, 4 + RNG.nextInt(5)));
-            give(sp, new ItemStack(Items.IRON_INGOT, 4 + RNG.nextInt(5)));
+            give(sp, new ItemStack(Items.DIAMOND, 2 + RNG.nextInt(3)));
+            give(sp, new ItemStack(Items.IRON_INGOT, 8 + RNG.nextInt(9)));
+            give(sp, new ItemStack(Items.COPPER_INGOT, 12 + RNG.nextInt(12)));
+            give(sp, new ItemStack(Items.REDSTONE, 14 + RNG.nextInt(10)));
+            give(sp, new ItemStack(Items.PRISMARINE_CRYSTALS, 6 + RNG.nextInt(6)));
 
             int rare = RNG.nextInt(100);
-            if (rare < 10) {
-                give(sp, new ItemStack(Items.HEART_OF_THE_SEA, 1));
-                sp.sendSystemMessage(Component.literal("[Sunken Relay] Signal decoded! Recovered a Heart of the Sea!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
-            } else if (rare < 30) {
+            if (rare < 35) {
+                give(sp, new ItemStack(ModItems.TIDEBREAKER.get()));
+                sp.sendSystemMessage(Component.literal("[Sunken Relay] Signal decoded! Recovered the TIDEBREAKER!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+            } else if (rare < 60) {
                 give(sp, new ItemStack(ModItems.RECALL_BEACON.get()));
                 sp.sendSystemMessage(Component.literal("[Sunken Relay] Signal decoded! Salvaged an Emergency Recall Beacon!").withStyle(ChatFormatting.GOLD));
+            } else if (rare < 75) {
+                give(sp, new ItemStack(Items.HEART_OF_THE_SEA, 1));
+                sp.sendSystemMessage(Component.literal("[Sunken Relay] Signal decoded! Recovered a Heart of the Sea!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
             } else {
-                sp.sendSystemMessage(Component.literal("[Sunken Relay] Black-box signal decoded! Salvaged relay parts & Captain's Log.").withStyle(ChatFormatting.AQUA));
+                give(sp, new ItemStack(Items.GOLDEN_APPLE, 2));
+                sp.sendSystemMessage(Component.literal("[Sunken Relay] Black-box decoded! Recovered high-value relay salvage.").withStyle(ChatFormatting.AQUA));
             }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);

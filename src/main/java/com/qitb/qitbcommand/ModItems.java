@@ -45,6 +45,11 @@ public class ModItems {
             () -> new SalvageSonarItem(new Item.Properties().stacksTo(1))
     );
 
+    public static final DeferredItem<Item> TIDEBREAKER = ITEMS.register(
+            "tidebreaker",
+            TidebreakerItem::new
+    );
+
     public static final DeferredItem<Item> CAPTAINS_LOG = ITEMS.register(
             "captains_log",
             () -> new CaptainsLogItem(new Item.Properties().stacksTo(16))
