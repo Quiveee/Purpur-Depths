@@ -1,0 +1,43 @@
+package com.qitb.qitbcommand;
+
+import com.qitb.qitbcommand.entity.AbyssalMawEntity;
+import com.qitb.qitbcommand.entity.RiftPiranhaEntity;
+import com.qitb.qitbcommand.entity.RiftSharkEntity;
+import com.qitb.qitbcommand.entity.LuminaRayEntity;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+public class ModEntities {
+    public static final DeferredRegister<EntityType<?>> ENTITIES =
+            DeferredRegister.create(Registries.ENTITY_TYPE, QitBCommandMod.MODID);
+
+    public static final DeferredHolder<EntityType<?>, EntityType<LuminaRayEntity>> LUMINA_RAY =
+            ENTITIES.register("lumina_ray", () ->
+                    EntityType.Builder.of(LuminaRayEntity::new, MobCategory.WATER_CREATURE)
+                            .sized(1.6f, 0.55f)
+                            .clientTrackingRange(8)
+                            .build("lumina_ray"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<AbyssalMawEntity>> ABYSSAL_MAW =
+            ENTITIES.register("abyssal_maw", () ->
+                    EntityType.Builder.of(AbyssalMawEntity::new, MobCategory.MONSTER)
+                            .sized(1.1f, 0.95f)
+                            .clientTrackingRange(8)
+                            .build("abyssal_maw"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<RiftSharkEntity>> RIFT_SHARK =
+            ENTITIES.register("rift_shark", () ->
+                    EntityType.Builder.of(RiftSharkEntity::new, MobCategory.MONSTER)
+                            .sized(1.9f, 1.3f)
+                            .clientTrackingRange(10)
+                            .build("rift_shark"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<RiftPiranhaEntity>> RIFT_PIRANHA =
+            ENTITIES.register("rift_piranha", () -> EntityType.Builder.of(RiftPiranhaEntity::new, MobCategory.MONSTER)
+                    .sized(0.65F, 0.55F)
+                    .clientTrackingRange(8)
+                    .build("rift_piranha"));
+}

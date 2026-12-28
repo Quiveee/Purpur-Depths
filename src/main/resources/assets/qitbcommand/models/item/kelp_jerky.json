@@ -1,0 +1,1 @@
+{ "parent": "minecraft:item/generated", "textures": { "layer0": "qitbcommand:item/kelp_jerky" } }
