@@ -3,6 +3,7 @@ package com.qitb.qitbcommand;
 import com.qitb.qitbcommand.entity.AbyssalMawEntity;
 import com.qitb.qitbcommand.entity.RiftPiranhaEntity;
 import com.qitb.qitbcommand.entity.RiftSharkEntity;
+import com.qitb.qitbcommand.entity.KelpGrazerEntity;
 import com.qitb.qitbcommand.entity.LuminaRayEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
@@ -40,4 +41,11 @@ public class ModEntities {
                     .sized(0.65F, 0.55F)
                     .clientTrackingRange(8)
                     .build("rift_piranha"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<KelpGrazerEntity>> KELP_GRAZER =
+            ENTITIES.register("kelp_grazer", () ->
+                    EntityType.Builder.of(KelpGrazerEntity::new, MobCategory.WATER_CREATURE)
+                            .sized(0.85F, 0.55F)
+                            .clientTrackingRange(8)
+                            .build("kelp_grazer"));
 }

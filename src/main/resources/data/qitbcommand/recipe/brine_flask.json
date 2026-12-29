@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "qitbcommand:anemone_petals"
+    },
+    {
+      "item": "qitbcommand:crimson_petals"
+    },
+    {
+      "item": "minecraft:glass_bottle"
+    },
+    {
+      "item": "minecraft:sugar"
+    }
+  ],
+  "result": {
+    "id": "qitbcommand:brine_flask",
+    "count": 1
+  }
+}

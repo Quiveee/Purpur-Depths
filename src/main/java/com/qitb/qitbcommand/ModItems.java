@@ -145,4 +145,24 @@ public class ModItems {
             "thermal_flare",
             ThermalFlareItem::new
     );
+
+    public static final DeferredItem<Item> BRINE_FLASK = ITEMS.register(
+            "brine_flask",
+            BrineFlaskItem::new
+    );
+
+    public static final DeferredItem<Item> TIDEHOOK_GRAPPLE = ITEMS.register(
+            "tidehook_grapple",
+            TidehookGrappleItem::new
+    );
+
+    public static final DeferredItem<Item> KELP_GRAZER_SPAWN_EGG = ITEMS.register(
+            "kelp_grazer_spawn_egg",
+            () -> new DeferredSpawnEggItem(ModEntities.KELP_GRAZER, 0x2A6B62, 0x7AF2C8, new Item.Properties())
+    );
+
+    public static final DeferredItem<Item> KELP_SAC = ITEMS.register(
+            "kelp_sac",
+            KelpSacItem::new
+    );
 }

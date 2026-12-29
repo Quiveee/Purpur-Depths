@@ -6,6 +6,10 @@ import com.qitb.qitbcommand.client.ModClientEvents;
 import com.qitb.qitbcommand.entity.AbyssalMawEntity;
 import com.qitb.qitbcommand.entity.RiftPiranhaEntity;
 import com.qitb.qitbcommand.entity.RiftSharkEntity;
+import com.qitb.qitbcommand.entity.KelpGrazerEntity;
+import net.minecraft.world.entity.SpawnPlacementTypes;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
 import com.qitb.qitbcommand.entity.LuminaRayEntity;
 import com.qitb.qitbcommand.network.ModNetwork;
 import net.neoforged.api.distmarker.Dist;
@@ -30,6 +34,16 @@ public class QitBCommandMod {
             e.put(ModEntities.ABYSSAL_MAW.get(), AbyssalMawEntity.createAttributes().build());
             e.put(ModEntities.RIFT_SHARK.get(), RiftSharkEntity.createAttributes().build());
             e.put(ModEntities.RIFT_PIRANHA.get(), RiftPiranhaEntity.createAttributes().build());
+            e.put(ModEntities.KELP_GRAZER.get(), KelpGrazerEntity.createAttributes().build());
+        });
+        modBus.addListener((RegisterSpawnPlacementsEvent e) -> {
+            e.register(
+                    ModEntities.KELP_GRAZER.get(),
+                    SpawnPlacementTypes.IN_WATER,
+                    Heightmap.Types.OCEAN_FLOOR,
+                    KelpGrazerEntity::checkKelpGrazerSpawnRules,
+                    RegisterSpawnPlacementsEvent.Operation.REPLACE
+            );
         });
         modBus.addListener(ModNetwork::register);
         NeoForge.EVENT_BUS.register(ModEvents.class);

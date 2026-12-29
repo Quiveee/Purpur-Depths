@@ -36,5 +36,10 @@
   "item.qitbcommand.violet_petals": "Violet Petals",
   "item.qitbcommand.emerald_petals": "Emerald Petals",
   "item.qitbcommand.abyssal_rebreather": "Abyssal Rebreather",
-  "item.qitbcommand.thermal_flare": "Thermal Flare"
+  "item.qitbcommand.thermal_flare": "Thermal Flare",
+  "item.qitbcommand.brine_flask": "Brine Flask",
+  "item.qitbcommand.tidehook_grapple": "Tidehook Grapple",
+  "entity.qitbcommand.kelp_grazer": "Kelp Grazer",
+  "item.qitbcommand.kelp_grazer_spawn_egg": "Kelp Grazer Spawn Egg",
+  "item.qitbcommand.kelp_sac": "Kelp Sac"
 }

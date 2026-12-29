@@ -9,6 +9,7 @@ public class ModClientEvents {
         event.registerLayerDefinition(AbyssalMawModel.LAYER_LOCATION, AbyssalMawModel::createBodyLayer);
         event.registerLayerDefinition(RiftSharkModel.LAYER_LOCATION, RiftSharkModel::createBodyLayer);
         event.registerLayerDefinition(RiftPiranhaModel.LAYER_LOCATION, RiftPiranhaModel::createBodyLayer);
+        event.registerLayerDefinition(KelpGrazerModel.LAYER_LOCATION, KelpGrazerModel::createBodyLayer);
     }
 
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
@@ -16,5 +17,6 @@ public class ModClientEvents {
         event.registerEntityRenderer(ModEntities.ABYSSAL_MAW.get(), AbyssalMawRenderer::new);
         event.registerEntityRenderer(ModEntities.RIFT_SHARK.get(), RiftSharkRenderer::new);
         event.registerEntityRenderer(ModEntities.RIFT_PIRANHA.get(), RiftPiranhaRenderer::new);
+        event.registerEntityRenderer(ModEntities.KELP_GRAZER.get(), KelpGrazerRenderer::new);
     }
 }
