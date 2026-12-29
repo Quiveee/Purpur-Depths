@@ -12,7 +12,17 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "qitbcommand:rift_lantern_bulb"
+          "name": "qitbcommand:riaftant_ore",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 2,
+                "max": 3
+              }
+            }
+          ]
         }
       ]
     }

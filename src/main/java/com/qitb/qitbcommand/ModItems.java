@@ -18,6 +18,10 @@ public class ModItems {
             "dispatch_desk", ModBlocks.DISPATCH_DESK
     );
 
+    public static final DeferredItem<BlockItem> RIFT_SALVAGE_CRATE = ITEMS.registerSimpleBlockItem(
+            "rift_salvage_crate", ModBlocks.RIFT_SALVAGE_CRATE
+    );
+
     public static final DeferredItem<BlockItem> SALVAGE_CRATE = ITEMS.registerSimpleBlockItem(
             "salvage_crate", ModBlocks.SALVAGE_CRATE
     );
@@ -183,6 +187,15 @@ public class ModItems {
     public static final DeferredItem<BlockItem> RIFT_SLATE = ITEMS.register(
             "rift_slate",
             () -> new BlockItem(ModBlocks.RIFT_SLATE.get(), new Item.Properties())
+    );
+
+    public static final DeferredItem<BlockItem> RIFT_STONE = ITEMS.register(
+            "rift_stone",
+            () -> new BlockItem(ModBlocks.RIFT_STONE.get(), new Item.Properties())
+    );
+
+    public static final DeferredItem<Item> RIAFTANT_ORE = ITEMS.registerSimpleItem(
+            "riaftant_ore", new Item.Properties()
     );
 
     public static final DeferredItem<BlockItem> RIFT_LANTERN_BULB = ITEMS.register(

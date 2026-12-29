@@ -30,4 +30,12 @@ public class ModFeatures {
     public static final DeferredHolder<Feature<?>, DesolateFloatingIslandFeature> DESOLATE_FLOATING_ISLAND =
             FEATURES.register("desolate_floating_island",
                     () -> new DesolateFloatingIslandFeature(NoneFeatureConfiguration.CODEC));
+
+    public static final DeferredHolder<Feature<?>, DesolateRiftRuinsFeature> DESOLATE_RIFT_RUINS =
+            FEATURES.register("desolate_rift_ruins",
+                    () -> new DesolateRiftRuinsFeature(NoneFeatureConfiguration.CODEC));
+
+    public static final DeferredHolder<Feature<?>, SunkenRiftShipFeature> SUNKEN_RIFT_SHIP =
+            FEATURES.register("sunken_rift_ship",
+                    () -> new SunkenRiftShipFeature(NoneFeatureConfiguration.CODEC));
 }

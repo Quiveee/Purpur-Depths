@@ -25,6 +25,7 @@ public class ModCreativeTabs {
                 output.accept(ModItems.KELP_ANEMONE_ITEM.get());
                         output.accept(ModItems.DISPATCH_DESK.get());
                         output.accept(ModItems.SALVAGE_CRATE.get());
+                        output.accept(ModItems.RIFT_SALVAGE_CRATE.get());
                         output.accept(ModItems.SUPPLY_FLARE_GUN.get());
                         output.accept(ModItems.RECALL_BEACON.get());
                         output.accept(ModItems.SURVEY_SEXTANT.get());
@@ -59,6 +60,7 @@ public class ModCreativeTabs {
                         output.accept(ModItems.RIFT_MOSS.get());
                         output.accept(ModItems.RIFT_SLATE.get());
                         output.accept(ModItems.RIFT_LANTERN_BULB.get());
+                        output.accept(ModItems.RIAFTANT_ORE.get());
                     })
                     .build()
     );

@@ -55,7 +55,10 @@
     ],
     [],
     [],
-    [],
+    [
+      "qitbcommand:desolate_rift_ruins",
+      "qitbcommand:sunken_rift_ship"
+    ],
     [],
     [],
     [],

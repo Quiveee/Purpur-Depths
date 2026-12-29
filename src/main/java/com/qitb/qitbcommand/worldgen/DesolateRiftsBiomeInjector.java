@@ -51,7 +51,7 @@ public class DesolateRiftsBiomeInjector {
      * For testing, temporarily raise this to 0.85 (biome becomes very common)
      * and revert afterwards.
      */
-    private static final double SHRINK_FACTOR = 0.42;
+    private static final double SHRINK_FACTOR = 0.85;
 
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
@@ -176,7 +176,7 @@ public class DesolateRiftsBiomeInjector {
             Climate.ParameterPoint origPoint = original.get(chosenIdx).getFirst();
             Climate.Parameter narrowCont = narrow(origPoint.continentalness(), SHRINK_FACTOR);
             Climate.Parameter narrowErosion = narrow(origPoint.erosion(), SHRINK_FACTOR);
-            Climate.Parameter narrowWeird = narrow(origPoint.weirdness(), SHRINK_FACTOR);
+            Climate.Parameter narrowWeird = origPoint.weirdness();
 
             Climate.ParameterPoint rarePoint = new Climate.ParameterPoint(
                     origPoint.temperature(),

@@ -48,5 +48,8 @@
   "block.qitbcommand.rift_grass": "Rift Grass",
   "block.qitbcommand.rift_moss": "Rift Moss",
   "block.qitbcommand.rift_slate": "Rift Slate",
-  "block.qitbcommand.rift_lantern_bulb": "Rift Lantern Bulb"
+  "block.qitbcommand.rift_lantern_bulb": "Rift Lantern Bulb",
+  "block.qitbcommand.rift_stone": "Rift Stone",
+  "block.qitbcommand.rift_salvage_crate": "Rift Salvage Crate",
+  "item.qitbcommand.riaftant_ore": "Riaftant Ore"
 }

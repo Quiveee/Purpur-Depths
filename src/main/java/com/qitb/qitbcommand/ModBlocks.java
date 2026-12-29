@@ -19,6 +19,11 @@ public class ModBlocks {
                     .requiresCorrectToolForDrops())
     );
 
+    public static final DeferredBlock<Block> RIFT_SALVAGE_CRATE = BLOCKS.register(
+            "rift_salvage_crate",
+            RiftSalvageCrateBlock::new
+    );
+
     public static final DeferredBlock<Block> SALVAGE_CRATE = BLOCKS.register(
             "salvage_crate",
             SalvageCrateBlock::new
@@ -88,6 +93,16 @@ public class ModBlocks {
                     .mapColor(MapColor.DEEPSLATE)
                     .strength(2.2F, 6.0F)
                     .sound(SoundType.DEEPSLATE)
+            )
+    );
+
+    public static final DeferredBlock<Block> RIFT_STONE = BLOCKS.register(
+            "rift_stone",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.DEEPSLATE)
+                    .strength(1.8F, 6.0F)
+                    .sound(SoundType.STONE)
+                    .requiresCorrectToolForDrops()
             )
     );
 
