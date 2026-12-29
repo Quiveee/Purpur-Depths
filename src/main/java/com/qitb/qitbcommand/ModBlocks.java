@@ -55,4 +55,8 @@ public class ModBlocks {
     public static final DeferredBlock<RiftAnemoneBlock> RIFT_ANEMONE = BLOCKS.register("rift_anemone", RiftAnemoneBlock::new);
     public static final DeferredBlock<KelpAnemoneBlock> KELP_ANEMONE = BLOCKS.register("kelp_anemone", KelpAnemoneBlock::new);
 
+
+    public static final DeferredBlock<RiftRemainsBlock> RIFT_REMAINS = BLOCKS.register("rift_remains", RiftRemainsBlock::new);
+    public static final DeferredBlock<VoidKelpBlock> VOID_KELP = BLOCKS.register("void_kelp", VoidKelpBlock::new);
+    public static final DeferredBlock<RiftTendrilBlock> RIFT_TENDRIL = BLOCKS.register("rift_tendril", RiftTendrilBlock::new);
 }

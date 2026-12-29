@@ -41,5 +41,8 @@
   "item.qitbcommand.tidehook_grapple": "Tidehook Grapple",
   "entity.qitbcommand.kelp_grazer": "Kelp Grazer",
   "item.qitbcommand.kelp_grazer_spawn_egg": "Kelp Grazer Spawn Egg",
-  "item.qitbcommand.kelp_sac": "Kelp Sac"
+  "item.qitbcommand.kelp_sac": "Kelp Sac",
+  "block.qitbcommand.rift_remains": "Rift Remains",
+  "block.qitbcommand.void_kelp": "Void Kelp",
+  "block.qitbcommand.rift_tendril": "Rift Tendril"
 }

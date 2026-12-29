@@ -165,4 +165,8 @@ public class ModItems {
             "kelp_sac",
             KelpSacItem::new
     );
+
+    public static final DeferredItem<BlockItem> RIFT_REMAINS_ITEM = ITEMS.registerSimpleBlockItem("rift_remains", ModBlocks.RIFT_REMAINS);
+    public static final DeferredItem<BlockItem> VOID_KELP_ITEM = ITEMS.registerSimpleBlockItem("void_kelp", ModBlocks.VOID_KELP);
+    public static final DeferredItem<BlockItem> RIFT_TENDRIL_ITEM = ITEMS.registerSimpleBlockItem("rift_tendril", ModBlocks.RIFT_TENDRIL);
 }
