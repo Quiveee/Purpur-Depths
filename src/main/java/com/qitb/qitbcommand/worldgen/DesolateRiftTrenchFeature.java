@@ -22,7 +22,7 @@ import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConf
 public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration> {
 
     private static final int SEA_LEVEL = 62;
-    private static final int CHANNEL_BED_Y = 8;
+    private static final int CHANNEL_BED_Y = -6;
     private static final int KELP_CAP_Y = 48;
     private static final int MIN_FLOOR = -48;
     private static final int MAX_FLOOR = 30;
@@ -61,7 +61,6 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                 ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_tendril"));
 
         BlockState waterState = Blocks.WATER.defaultBlockState();
-        BlockState sandFallbackState = Blocks.SAND.defaultBlockState();
         BlockState mossState = (riftMossBlock != null && riftMossBlock != Blocks.AIR)
                 ? riftMossBlock.defaultBlockState() : Blocks.DEEPSLATE.defaultBlockState();
         BlockState slateState = (riftSlateBlock != null && riftSlateBlock != Blocks.AIR)
@@ -117,10 +116,10 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                 shapedArr[idx] = shaped;
 
                 float shaftNoise = fbm(wx * 0.02f, wz * 0.02f, 2, 3003);
-                shaftArr[idx] = shaftNoise < -0.55f && blend > 0.5f;
+                shaftArr[idx] = shaftNoise < -0.55f && blend > 0.6f;
 
                 float chNoise = fbm(wx * 0.025f, wz * 0.025f, 2, 4004);
-                channelArr[idx] = Math.abs(chNoise) < 0.10f && blend > 0.5f;
+                channelArr[idx] = Math.abs(chNoise) < 0.09f && blend > 0.4f;
             }
         }
 
@@ -130,9 +129,14 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                 int wx = baseX + lx;
                 int wz = baseZ + lz;
                 int idx = lz * 16 + lx;
+                float blend = blendArr[idx];
+                if (blend <= 0.02f) {
+                    // Leave boundary columns completely vanilla for seamless transition.
+                    continue;
+                }
+
                 int shaped = shapedArr[idx];
                 int vanillaFloor = vanillaFloorArr[idx];
-                float blend = blendArr[idx];
 
                 if (shaftArr[idx]) {
                     for (int y = -63; y <= SEA_LEVEL; y++) {
@@ -158,33 +162,39 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                 }
 
                 if (channelArr[idx]) {
-                    for (int y = CHANNEL_BED_Y + 1; y <= SEA_LEVEL; y++) {
+                    int bedY = CHANNEL_BED_Y + Math.round(fbm(wx * 0.05f, wz * 0.05f, 2, 8008) * 3.0f);
+                    bedY = Mth.clamp(bedY, -12, -2);
+                    for (int y = bedY + 1; y <= SEA_LEVEL; y++) {
                         BlockPos pos = new BlockPos(wx, y, wz);
                         BlockState cur = level.getBlockState(pos);
                         if (cur.is(Blocks.BEDROCK)) continue;
                         if (cur.is(Blocks.WATER)) continue;
                         level.setBlock(pos, waterState, BLOCK_FLAGS);
                     }
-                    BlockPos grassPos = new BlockPos(wx, CHANNEL_BED_Y, wz);
+                    BlockPos grassPos = new BlockPos(wx, bedY, wz);
                     if (!level.getBlockState(grassPos).is(Blocks.BEDROCK)) {
                         level.setBlock(grassPos, grassState, BLOCK_FLAGS);
                     }
-                    for (int y = CHANNEL_BED_Y - 3; y <= CHANNEL_BED_Y - 1; y++) {
+                    for (int y = bedY - 3; y <= bedY - 1; y++) {
                         BlockPos pos = new BlockPos(wx, y, wz);
                         if (level.getBlockState(pos).is(Blocks.BEDROCK)) continue;
                         level.setBlock(pos, mossState, BLOCK_FLAGS);
                     }
-                    for (int y = -63; y < CHANNEL_BED_Y - 3; y++) {
-                        BlockPos pos = new BlockPos(wx, y, wz);
-                        BlockState cur = level.getBlockState(pos);
-                        if (cur.is(Blocks.BEDROCK)) continue;
-                        if (cur.isAir() || cur.is(Blocks.WATER)) {
-                            level.setBlock(pos, mossState, BLOCK_FLAGS);
-                        }
-                    }
                     continue;
                 }
 
+                // If target ridge is above vanilla floor, fill upward with solid gradient rock.
+                if (shaped > vanillaFloor) {
+                    for (int y = vanillaFloor + 1; y <= shaped; y++) {
+                        BlockPos pos = new BlockPos(wx, y, wz);
+                        BlockState cur = level.getBlockState(pos);
+                        if (cur.is(Blocks.WATER) || cur.isAir()) {
+                            level.setBlock(pos, gradientMaterial(y, wx, wz, grassState, mossState, slateState), BLOCK_FLAGS);
+                        }
+                    }
+                }
+
+                // Clear above shaped to sea level with water (also removes vanilla kelp/ice).
                 int clearTop = Math.min(SEA_LEVEL, Math.max(vanillaFloor, shaped) + 8);
                 for (int y = shaped + 1; y <= clearTop; y++) {
                     BlockPos pos = new BlockPos(wx, y, wz);
@@ -201,98 +211,85 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                     if (cur.isAir()) continue;
                     level.setBlock(pos, waterState, BLOCK_FLAGS);
                 }
-
-                // Surface material: probabilistic based on blend for smooth material transition.
-                if (shaped >= -63 && shaped < SEA_LEVEL) {
-                    float colNoise = hash(wx, wz, 7777);
-                    boolean placeGrass = colNoise < blend;
-
-                    BlockPos topPos = new BlockPos(wx, shaped, wz);
-                    BlockState topCur = level.getBlockState(topPos);
-                    if (!topCur.is(Blocks.BEDROCK)) {
-                        if (placeGrass) {
-                            level.setBlock(topPos, grassState, BLOCK_FLAGS);
-                        } else {
-                            level.setBlock(topPos, sandFallbackState, BLOCK_FLAGS);
-                        }
-                    }
-                    if (placeGrass) {
-                        int mossStart = Math.max(-62, shaped - 40);
-                        for (int y = mossStart; y <= shaped - 1; y++) {
-                            BlockPos p = new BlockPos(wx, y, wz);
-                            BlockState cur = level.getBlockState(p);
-                            if (cur.is(Blocks.BEDROCK)) continue;
-                            if (cur.is(mossState.getBlock())) continue;
-                            level.setBlock(p, mossState, BLOCK_FLAGS);
-                        }
-                    }
-                }
             }
         }
 
-        // ---------- Pass 2b: cliff / ledge wall replacement ----------
+        // ---------- Pass 2b: full wall / floor / cliff coverage in gradient ----------
         for (int lx = 0; lx < 16; lx++) {
             for (int lz = 0; lz < 16; lz++) {
                 int wx = baseX + lx;
                 int wz = baseZ + lz;
                 int idx = lz * 16 + lx;
-                if (blendArr[idx] < 0.35f) continue;
+                float blend = blendArr[idx];
+                if (blend <= 0.02f) continue;
 
-                for (int y = -63; y <= SEA_LEVEL; y++) {
+                int shaped = shapedArr[idx];
+                float replaceChance = Mth.clamp((blend - 0.02f) / 0.35f, 0.0f, 1.0f);
+
+                for (int y = shaped; y >= -63; y--) {
                     BlockPos pos = new BlockPos(wx, y, wz);
                     BlockState cur = level.getBlockState(pos);
-                    boolean isVanillaRock = cur.is(Blocks.STONE)
-                            || cur.is(Blocks.DEEPSLATE)
-                            || cur.is(Blocks.TUFF)
-                            || cur.is(Blocks.GRANITE)
-                            || cur.is(Blocks.DIORITE)
-                            || cur.is(Blocks.ANDESITE)
-                            || cur.is(Blocks.GRAVEL)
-                            || cur.is(Blocks.SAND);
-                    if (!isVanillaRock) continue;
+                    if (cur.is(Blocks.BEDROCK)) continue;
 
-                    boolean isWallSide = false;
-                    if (lx > 0 && level.getBlockState(pos.west()).is(Blocks.WATER)) isWallSide = true;
-                    if (lx < 15 && level.getBlockState(pos.east()).is(Blocks.WATER)) isWallSide = true;
-                    if (lz > 0 && level.getBlockState(pos.north()).is(Blocks.WATER)) isWallSide = true;
-                    if (lz < 15 && level.getBlockState(pos.south()).is(Blocks.WATER)) isWallSide = true;
-                    boolean isTopExposed = y < SEA_LEVEL
-                            && level.getBlockState(pos.above()).is(Blocks.WATER);
-                    boolean isBottomExposed = y > -63
-                            && level.getBlockState(pos.below()).is(Blocks.WATER);
+                    if (cur.isAir()) {
+                        // Flood or fill dry cave pockets inside carved zone.
+                        level.setBlock(pos, (y <= shaped - 1) ? slateState : waterState, BLOCK_FLAGS);
+                        continue;
+                    }
+                    if (cur.is(Blocks.WATER)) continue;
 
-                    if (!isWallSide && !isTopExposed && !isBottomExposed) continue;
-
-                    if (lanternState != null
-                            && y >= -52 && y <= 20
-                            && isWallSide
-                            && hash(wx, wz, y + 12345) < 0.022f) {
-                        level.setBlock(pos, lanternState, BLOCK_FLAGS);
+                    boolean isVanilla = isVanillaTerrain(cur);
+                    if (!isVanilla && !cur.is(mossState.getBlock()) && !cur.is(slateState.getBlock())
+                            && !cur.is(grassState.getBlock()) && !cur.is(Blocks.DEEPSLATE)) {
+                        // Clear any vanilla plants/kelp/ice that slipped below floor.
+                        if (isVanillaPlantOrIce(cur)) {
+                            level.setBlock(pos, waterState, BLOCK_FLAGS);
+                        }
                         continue;
                     }
 
-                    boolean useMoss;
-                    if (isTopExposed && !isWallSide) {
-                        useMoss = true;
-                    } else if (isWallSide && !isTopExposed) {
-                        useMoss = false;
+                    boolean exposed = isExposedToWater(level, pos);
+                    boolean topFloor = exposed && level.getBlockState(pos.above()).is(Blocks.WATER);
+                    boolean underGrass = level.getBlockState(pos.above()).is(grassState.getBlock());
+
+                    boolean shouldReplace = exposed || blend > 0.55f;
+                    if (!shouldReplace) continue;
+                    if (hash(wx, wz, y + 999) > replaceChance) continue;
+
+                    BlockState material;
+                    if (topFloor && y == shaped) {
+                        material = grassState;
+                    } else if (underGrass) {
+                        material = mossState;
                     } else {
-                        float patchNoise = fbm(wx * 0.07f + y * 0.02f, wz * 0.07f, 2, 5005);
-                        useMoss = patchNoise > 0.0f;
+                        material = gradientMaterial(y, wx, wz, grassState, mossState, slateState);
                     }
-                    level.setBlock(pos, useMoss ? mossState : slateState, BLOCK_FLAGS);
+
+                    // Occasional lantern bulbs embedded flush into walls/overhangs.
+                    if (lanternState != null
+                            && y >= -52 && y <= 20
+                            && !topFloor
+                            && exposed
+                            && hash(wx, wz, y + 12345) < 0.025f) {
+                        material = lanternState;
+                    }
+
+                    if (!cur.equals(material)) {
+                        level.setBlock(pos, material, BLOCK_FLAGS);
+                    }
                 }
             }
         }
 
-        // ---------- Pass 3: vegetation ----------
+        // ---------- Pass 3: dense vegetation ----------
         for (int lx = 0; lx < 16; lx++) {
             for (int lz = 0; lz < 16; lz++) {
                 int wx = baseX + lx;
                 int wz = baseZ + lz;
                 int idx = lz * 16 + lx;
 
-                if (blendArr[idx] < 0.35f) continue;
+                float blend = blendArr[idx];
+                if (blend < 0.25f) continue;
                 if (channelArr[idx]) continue;
 
                 if (shaftArr[idx]) {
@@ -305,43 +302,95 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                     }
                     if (top > -63) {
                         BlockPos vegPos = new BlockPos(wx, top + 1, wz);
-                        placeAnemone(level, vegPos, anemoneBlock, random, 0.4f);
-                        placeVoidKelp(level, vegPos, kelpBlock, random, 0.3f);
-                        placeTendril(level, vegPos, tendrilBlock, random, 0.3f);
+                        placeAnemone(level, vegPos, anemoneBlock, random, 0.5f);
+                        placeVoidKelp(level, vegPos, kelpBlock, random, 0.35f);
+                        placeTendril(level, vegPos, tendrilBlock, random, 0.4f);
                     }
                     continue;
                 }
 
                 int shaped = shapedArr[idx];
-                if (shaped >= SEA_LEVEL) continue;
-                if (shaped < -63) continue;
+                if (shaped >= SEA_LEVEL || shaped < -63) continue;
 
                 BlockPos surfacePos = new BlockPos(wx, shaped + 1, wz);
                 if (!level.getBlockState(surfacePos).is(Blocks.WATER)) continue;
 
                 BlockPos belowPos = new BlockPos(wx, shaped, wz);
                 BlockState belowState = level.getBlockState(belowPos);
-                boolean validSurface = belowState.is(Blocks.DEEPSLATE)
-                        || belowState.is(Blocks.TUFF)
-                        || belowState.is(Blocks.STONE)
-                        || belowState.is(Blocks.SAND)
-                        || (riftGrassBlock != null && riftGrassBlock != Blocks.AIR && belowState.is(riftGrassBlock))
-                        || (riftMossBlock != null && riftMossBlock != Blocks.AIR && belowState.is(riftMossBlock))
-                        || (riftSlateBlock != null && riftSlateBlock != Blocks.AIR && belowState.is(riftSlateBlock))
-                        || (riftRemainsBlock != null && riftRemainsBlock != Blocks.AIR && belowState.is(riftRemainsBlock));
+                boolean validSurface = belowState.is(grassState.getBlock())
+                        || belowState.is(mossState.getBlock())
+                        || belowState.is(slateState.getBlock())
+                        || (remainsState != null && belowState.is(riftRemainsBlock));
                 if (!validSurface) continue;
 
-                if (shaped <= 16) {
+                if (shaped <= 20) {
                     placeAnemone(level, surfacePos, anemoneBlock, random, 0.55f);
                 }
                 placeVoidKelp(level, surfacePos, kelpBlock, random, 0.45f);
-                if (shaped <= 24) {
+                if (shaped <= 28) {
                     placeTendril(level, surfacePos, tendrilBlock, random, 0.45f);
                 }
             }
         }
 
         return true;
+    }
+
+    private static BlockState gradientMaterial(int y, int wx, int wz,
+            BlockState grassState, BlockState mossState, BlockState slateState) {
+        float noise = fbm(wx * 0.06f, wz * 0.06f + y * 0.02f, 2, 500) * 8.0f;
+        if (y >= 24 + noise) {
+            return grassState;
+        } else if (y >= -12 + noise) {
+            return mossState;
+        } else {
+            return slateState;
+        }
+    }
+
+    private static boolean isVanillaTerrain(BlockState state) {
+        return state.is(Blocks.STONE)
+                || state.is(Blocks.DEEPSLATE)
+                || state.is(Blocks.TUFF)
+                || state.is(Blocks.GRANITE)
+                || state.is(Blocks.DIORITE)
+                || state.is(Blocks.ANDESITE)
+                || state.is(Blocks.GRAVEL)
+                || state.is(Blocks.SAND)
+                || state.is(Blocks.DIRT)
+                || state.is(Blocks.CLAY)
+                || state.is(Blocks.SANDSTONE)
+                || state.is(Blocks.CALCITE)
+                || state.is(Blocks.DRIPSTONE_BLOCK)
+                || state.is(Blocks.SNOW_BLOCK)
+                || state.is(Blocks.ICE)
+                || state.is(Blocks.PACKED_ICE)
+                || state.is(Blocks.BLUE_ICE);
+    }
+
+    private static boolean isVanillaPlantOrIce(BlockState state) {
+        return state.is(Blocks.KELP)
+                || state.is(Blocks.KELP_PLANT)
+                || state.is(Blocks.SEAGRASS)
+                || state.is(Blocks.TALL_SEAGRASS)
+                || state.is(Blocks.ICE)
+                || state.is(Blocks.PACKED_ICE)
+                || state.is(Blocks.BLUE_ICE)
+                || state.is(Blocks.SNOW_BLOCK);
+    }
+
+    private static boolean isExposedToWater(WorldGenLevel level, BlockPos pos) {
+        BlockState up = level.getBlockState(pos.above());
+        BlockState down = level.getBlockState(pos.below());
+        BlockState west = level.getBlockState(pos.west());
+        BlockState east = level.getBlockState(pos.east());
+        BlockState north = level.getBlockState(pos.north());
+        BlockState south = level.getBlockState(pos.south());
+        return up.is(Blocks.WATER) || down.is(Blocks.WATER)
+                || west.is(Blocks.WATER) || east.is(Blocks.WATER)
+                || north.is(Blocks.WATER) || south.is(Blocks.WATER)
+                || up.isAir() || west.isAir() || east.isAir()
+                || north.isAir() || south.isAir();
     }
 
     private static int findVanillaFloor(WorldGenLevel level, int wx, int wz) {
@@ -398,25 +447,32 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
         level.setBlock(pos, base, BLOCK_FLAGS);
     }
 
+    /**
+     * Distance-based blend: 0 at the biome boundary (nearest non-biome within 4 blocks)
+     * ramping to 1.0 at 48 blocks inside the biome. Guarantees zero vertical chunk cutoffs.
+     */
     private static float computeBiomeBlend(WorldGenLevel level, int wx, int wz,
             ResourceKey<Biome> targetKey) {
-        int targetCount = 0;
-        int total = 0;
-        // Wider radius (12 blocks) for smoother biome transitions.
-        int[] offsets = {-12, 0, 12};
-        for (int i = 0; i < offsets.length; i++) {
-            int dx = offsets[i];
-            for (int j = 0; j < offsets.length; j++) {
-                int dz = offsets[j];
-                BlockPos p = new BlockPos(wx + dx, SEA_LEVEL, wz + dz);
+        int minOutsideRadius = 64;
+        int[] radii = {4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48};
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1},
+                        {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+        outer:
+        for (int i = 0; i < radii.length; i++) {
+            int r = radii[i];
+            for (int j = 0; j < dirs.length; j++) {
+                int ddx = dirs[j][0];
+                int ddz = dirs[j][1];
+                BlockPos p = new BlockPos(wx + ddx * r, SEA_LEVEL, wz + ddz * r);
                 Holder<Biome> b = level.getBiome(p);
-                if (b.is(targetKey)) {
-                    targetCount++;
+                if (!b.is(targetKey)) {
+                    minOutsideRadius = r;
+                    break outer;
                 }
-                total++;
             }
         }
-        return (float) targetCount / (float) total;
+        if (minOutsideRadius == 64) return 1.0f;
+        return Mth.clamp((minOutsideRadius - 4) / 44.0f, 0.0f, 1.0f);
     }
 
     private static float hash(int x, int y, int seed) {

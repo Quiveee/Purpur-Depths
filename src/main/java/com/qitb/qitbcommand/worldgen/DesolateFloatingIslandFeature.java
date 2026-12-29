@@ -17,6 +17,7 @@ import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConf
 public class DesolateFloatingIslandFeature extends Feature<NoneFeatureConfiguration> {
 
     private static final int BLOCK_FLAGS = 2;
+    private static final int SEA_LEVEL = 62;
 
     public DesolateFloatingIslandFeature(Codec<NoneFeatureConfiguration> codec) {
         super(codec);
@@ -60,13 +61,15 @@ public class DesolateFloatingIslandFeature extends Feature<NoneFeatureConfigurat
 
         int cx = origin.getX();
         int cz = origin.getZ();
-        int cy = 90 + random.nextInt(45);
+        int cy = origin.getY();
+        if (cy > SEA_LEVEL - 12) cy = SEA_LEVEL - 12;
+        if (cy < -35) cy = -35;
 
-        int radiusX = 3 + random.nextInt(4);
-        int radiusZ = 3 + random.nextInt(4);
+        int radiusX = 4 + random.nextInt(4);
+        int radiusZ = 4 + random.nextInt(4);
         int seed = random.nextInt(100000);
 
-        // ---------- Terrain pass ----------
+        // ---------- Terrain pass (completely flat top at cy) ----------
         for (int dx = -radiusX; dx <= radiusX; dx++) {
             for (int dz = -radiusZ; dz <= radiusZ; dz++) {
                 float nx = dx / (float) radiusX;
@@ -75,10 +78,10 @@ public class DesolateFloatingIslandFeature extends Feature<NoneFeatureConfigurat
                 if (dist > 1.0f) continue;
 
                 float boundaryNoise = valueNoise(cx + dx, cz + dz, seed + 100);
-                if (dist + boundaryNoise * 0.25f > 1.0f) continue;
+                if (dist + boundaryNoise * 0.15f > 1.0f) continue;
 
                 float thicknessFactor = 1.0f - dist;
-                int topY = cy + Math.round(boundaryNoise * 2.0f);
+                int topY = cy; // FLAT top
                 int thickness = Math.max(4, Math.round(4 + thicknessFactor * 5));
 
                 int wx = cx + dx;
@@ -86,6 +89,7 @@ public class DesolateFloatingIslandFeature extends Feature<NoneFeatureConfigurat
 
                 for (int dy = 0; dy <= thickness; dy++) {
                     int y = topY - dy;
+                    if (y >= SEA_LEVEL) continue;
                     BlockPos p = new BlockPos(wx, y, wz);
                     BlockState state;
                     if (dy == 0) {
@@ -107,79 +111,74 @@ public class DesolateFloatingIslandFeature extends Feature<NoneFeatureConfigurat
             }
         }
 
-        // ---------- Water pools on top ----------
-        int poolCount = 2 + random.nextInt(3);
+        // ---------- Water pools on island tops ----------
+        int poolCount = 1 + random.nextInt(3);
         for (int p = 0; p < poolCount; p++) {
             int pdx = random.nextInt(radiusX * 2 + 1) - radiusX;
             int pdz = random.nextInt(radiusZ * 2 + 1) - radiusZ;
             int wx = cx + pdx;
             int wz = cz + pdz;
-
-            int topY = -1;
-            for (int y = cy + 5; y >= cy - 15; y--) {
-                if (level.getBlockState(new BlockPos(wx, y, wz)).is(riftGrass)) {
-                    topY = y;
-                    break;
-                }
-            }
-            if (topY == -1) continue;
-
-            level.setBlock(new BlockPos(wx, topY, wz), waterState, BLOCK_FLAGS);
-            if (random.nextBoolean()) {
-                BlockState below = level.getBlockState(new BlockPos(wx, topY - 1, wz));
-                if (below.is(riftMoss)) {
-                    level.setBlock(new BlockPos(wx, topY - 1, wz), waterState, BLOCK_FLAGS);
+            if (level.getBlockState(new BlockPos(wx, cy, wz)).is(riftGrass)) {
+                level.setBlock(new BlockPos(wx, cy, wz), waterState, BLOCK_FLAGS);
+                if (random.nextBoolean()
+                        && level.getBlockState(new BlockPos(wx, cy - 1, wz)).is(riftMoss)) {
+                    level.setBlock(new BlockPos(wx, cy - 1, wz), waterState, BLOCK_FLAGS);
                 }
             }
         }
 
-        // ---------- Vegetation pass ----------
+        // ---------- Vegetation anchored directly on grass surface ----------
         for (int dx = -radiusX; dx <= radiusX; dx++) {
             for (int dz = -radiusZ; dz <= radiusZ; dz++) {
                 int wx = cx + dx;
                 int wz = cz + dz;
 
-                int topY = -1;
-                for (int y = cy + 5; y >= cy - 15; y--) {
-                    BlockState s = level.getBlockState(new BlockPos(wx, y, wz));
-                    if (s.is(Blocks.WATER) || s.is(riftGrass)) {
-                        topY = y;
+                int topGrassY = -1;
+                for (int y = cy + 1; y >= cy - 3; y--) {
+                    if (level.getBlockState(new BlockPos(wx, y, wz)).is(riftGrass)) {
+                        topGrassY = y;
                         break;
                     }
                 }
-                if (topY == -1) continue;
+                if (topGrassY == -1) continue;
 
-                BlockPos surfacePos = new BlockPos(wx, topY + 1, wz);
-                BlockPos belowPos = new BlockPos(wx, topY, wz);
-                BlockState belowState = level.getBlockState(belowPos);
+                BlockPos surfacePos = new BlockPos(wx, topGrassY + 1, wz);
+                if (!level.getBlockState(surfacePos).is(Blocks.WATER)) continue;
 
-                if (belowState.is(Blocks.WATER)) {
-                    if (kelpBlock != null && kelpBlock != Blocks.AIR && random.nextFloat() < 0.6f) {
+                float r = random.nextFloat();
+                if (r < 0.4f && anemoneBlock != null && anemoneBlock != Blocks.AIR) {
+                    BlockState base = anemoneBlock.defaultBlockState();
+                    if (base.hasProperty(BlockStateProperties.WATERLOGGED)) {
+                        base = base.setValue(BlockStateProperties.WATERLOGGED, true);
+                    }
+                    level.setBlock(surfacePos, base, BLOCK_FLAGS);
+                } else if (r < 0.75f && tendrilBlock != null && tendrilBlock != Blocks.AIR) {
+                    BlockState base = tendrilBlock.defaultBlockState();
+                    if (base.hasProperty(BlockStateProperties.WATERLOGGED)) {
+                        base = base.setValue(BlockStateProperties.WATERLOGGED, true);
+                    }
+                    level.setBlock(surfacePos, base, BLOCK_FLAGS);
+                }
+
+                if (kelpBlock != null && kelpBlock != Blocks.AIR && random.nextFloat() < 0.45f) {
+                    int height = 2 + random.nextInt(4);
+                    boolean canGrow = true;
+                    for (int i = 0; i < height; i++) {
+                        BlockPos kp = new BlockPos(wx, topGrassY + 1 + i, wz);
+                        if (!level.getBlockState(kp).is(Blocks.WATER)) {
+                            canGrow = false;
+                            break;
+                        }
+                    }
+                    if (canGrow) {
                         BlockState base = kelpBlock.defaultBlockState();
                         if (base.hasProperty(BlockStateProperties.WATERLOGGED)) {
                             base = base.setValue(BlockStateProperties.WATERLOGGED, true);
                         }
-                        int height = 1 + random.nextInt(2);
                         for (int i = 0; i < height; i++) {
-                            BlockPos kp = new BlockPos(wx, topY + 1 + i, wz);
-                            if (!level.getBlockState(kp).is(Blocks.WATER)) break;
+                            BlockPos kp = new BlockPos(wx, topGrassY + 1 + i, wz);
                             level.setBlock(kp, base, BLOCK_FLAGS);
                         }
-                    }
-                } else if (belowState.is(riftGrass)) {
-                    float r = random.nextFloat();
-                    if (r < 0.4f && anemoneBlock != null && anemoneBlock != Blocks.AIR) {
-                        BlockState base = anemoneBlock.defaultBlockState();
-                        if (base.hasProperty(BlockStateProperties.WATERLOGGED)) {
-                            base = base.setValue(BlockStateProperties.WATERLOGGED, false);
-                        }
-                        level.setBlock(surfacePos, base, BLOCK_FLAGS);
-                    } else if (r < 0.75f && tendrilBlock != null && tendrilBlock != Blocks.AIR) {
-                        BlockState base = tendrilBlock.defaultBlockState();
-                        if (base.hasProperty(BlockStateProperties.WATERLOGGED)) {
-                            base = base.setValue(BlockStateProperties.WATERLOGGED, false);
-                        }
-                        level.setBlock(surfacePos, base, BLOCK_FLAGS);
                     }
                 }
             }

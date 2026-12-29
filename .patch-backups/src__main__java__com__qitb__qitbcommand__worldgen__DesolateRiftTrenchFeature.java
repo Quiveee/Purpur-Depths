@@ -77,6 +77,7 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
 
         float[] blendArr = new float[256];
         int[] shapedArr = new int[256];
+        int[] vanillaFloorArr = new int[256];
         boolean[] channelArr = new boolean[256];
         boolean[] shaftArr = new boolean[256];
 
@@ -91,29 +92,25 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                 blendArr[idx] = blend;
 
                 int vanillaFloor = findVanillaFloor(level, wx, wz);
+                vanillaFloorArr[idx] = vanillaFloor;
 
-                // Full 2D fractal noise: valleys + ridges.
                 float n1 = fbm(wx * 0.014f, wz * 0.014f, 3, 1001);
                 float n2 = fbm(wx * 0.045f, wz * 0.045f, 4, 2002);
 
                 int targetFloor;
                 if (n1 < -0.25f) {
-                    // Deep abyssal valley / basin.
                     float t = (-n1 - 0.25f) / 0.75f;
-                    targetFloor = Math.round(-24.0f - t * 14.0f); // -24 .. -38
+                    targetFloor = Math.round(-24.0f - t * 14.0f);
                 } else if (n1 < 0.25f) {
-                    // Mid-slope.
                     float t = (n1 + 0.25f) / 0.50f;
-                    targetFloor = Math.round(-24.0f + t * 28.0f); // -24 .. +4
+                    targetFloor = Math.round(-24.0f + t * 28.0f);
                 } else {
-                    // Rising underwater ridge.
                     float t = (n1 - 0.25f) / 0.75f;
-                    targetFloor = Math.round(4.0f + t * 26.0f);  // +4 .. +30
+                    targetFloor = Math.round(4.0f + t * 26.0f);
                 }
                 targetFloor += Math.round(n2 * 5.0f);
-                targetFloor = Mth.clamp(targetFloor, -48, 30);
+                targetFloor = Mth.clamp(targetFloor, MIN_FLOOR, MAX_FLOOR);
 
-                // Blend vanilla floor -> target; only clamp the final shaped value.
                 float lerped = Mth.lerp(blend, (float) vanillaFloor, (float) targetFloor);
                 int shaped = Mth.clamp(Math.round(lerped), MIN_FLOOR, MAX_FLOOR);
                 shapedArr[idx] = shaped;
@@ -133,10 +130,10 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                 int wz = baseZ + lz;
                 int idx = lz * 16 + lx;
                 int shaped = shapedArr[idx];
+                int vanillaFloor = vanillaFloorArr[idx];
                 float blend = blendArr[idx];
 
                 if (shaftArr[idx]) {
-                    // Vertical tapered abyssal shaft down to bedrock.
                     for (int y = -63; y <= SEA_LEVEL; y++) {
                         BlockPos pos = new BlockPos(wx, y, wz);
                         BlockState cur = level.getBlockState(pos);
@@ -160,7 +157,6 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                 }
 
                 if (channelArr[idx]) {
-                    // Winding Ichor Brine channel: rift_grass bed over rift_moss.
                     for (int y = CHANNEL_BED_Y + 1; y <= SEA_LEVEL; y++) {
                         BlockPos pos = new BlockPos(wx, y, wz);
                         BlockState cur = level.getBlockState(pos);
@@ -188,8 +184,7 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                     continue;
                 }
 
-                // Normal terrain: clear above shaped to sea level with water.
-                int clearTop = Math.min(SEA_LEVEL, Math.max(findVanillaFloor(level, wx, wz), shaped) + 8);
+                int clearTop = Math.min(SEA_LEVEL, Math.max(vanillaFloor, shaped) + 8);
                 for (int y = shaped + 1; y <= clearTop; y++) {
                     BlockPos pos = new BlockPos(wx, y, wz);
                     BlockState cur = level.getBlockState(pos);
@@ -197,7 +192,6 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                     if (cur.is(Blocks.WATER)) continue;
                     level.setBlock(pos, waterState, BLOCK_FLAGS);
                 }
-                // Also ensure everything above up to sea level is water (no stray stone).
                 for (int y = clearTop + 1; y <= SEA_LEVEL; y++) {
                     BlockPos pos = new BlockPos(wx, y, wz);
                     BlockState cur = level.getBlockState(pos);
@@ -207,21 +201,24 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                     level.setBlock(pos, waterState, BLOCK_FLAGS);
                 }
 
-                // Fill the top layer of the shaped floor with rift_grass (valley floor),
-                // and rift_moss directly underneath. Deeper is left as-is.
+                // Surface: rift_grass only (no sand fallback), with rift_moss below.
+                // Probabilistic blend keeps biome edges organic without exposing vanilla.
                 if (shaped >= -63 && shaped < SEA_LEVEL) {
-                    BlockPos topPos = new BlockPos(wx, shaped, wz);
-                    BlockState topCur = level.getBlockState(topPos);
-                    if (!topCur.is(Blocks.BEDROCK)) {
-                        level.setBlock(topPos, grassState, BLOCK_FLAGS);
-                    }
-                    int mossStart = Math.max(-63, shaped - 4);
-                    for (int y = mossStart; y <= shaped - 1; y++) {
-                        BlockPos p = new BlockPos(wx, y, wz);
-                        BlockState cur = level.getBlockState(p);
-                        if (cur.is(Blocks.BEDROCK)) continue;
-                        if (cur.is(mossState.getBlock())) continue;
-                        level.setBlock(p, mossState, BLOCK_FLAGS);
+                    float colNoise = hash(wx, wz, 7777);
+                    if (colNoise < blend) {
+                        BlockPos topPos = new BlockPos(wx, shaped, wz);
+                        BlockState topCur = level.getBlockState(topPos);
+                        if (!topCur.is(Blocks.BEDROCK)) {
+                            level.setBlock(topPos, grassState, BLOCK_FLAGS);
+                        }
+                        int mossStart = Math.max(-62, shaped - 40);
+                        for (int y = mossStart; y <= shaped - 1; y++) {
+                            BlockPos p = new BlockPos(wx, y, wz);
+                            BlockState cur = level.getBlockState(p);
+                            if (cur.is(Blocks.BEDROCK)) continue;
+                            if (cur.is(mossState.getBlock())) continue;
+                            level.setBlock(p, mossState, BLOCK_FLAGS);
+                        }
                     }
                 }
             }
@@ -260,7 +257,6 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
 
                     if (!isWallSide && !isTopExposed && !isBottomExposed) continue;
 
-                    // Sparse bioluminescent lantern bulbs embedded flush into cliff walls.
                     if (lanternState != null
                             && y >= -52 && y <= 20
                             && isWallSide
@@ -269,16 +265,20 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                         continue;
                     }
 
-                    boolean useMoss;
-                    if (isTopExposed && !isWallSide) {
-                        useMoss = true;
-                    } else if (isWallSide && !isTopExposed) {
-                        useMoss = false;
+                    float depthT = (SEA_LEVEL - (float)y) / 125.0f;
+                    float patchNoise = fbm(wx * 0.06f, wz * 0.06f + y * 0.01f, 2, 500);
+                    float grassEnd = 0.22f + patchNoise * 0.08f;
+                    float mossEnd = 0.58f + patchNoise * 0.08f;
+
+                    BlockState material;
+                    if (depthT < grassEnd) {
+                        material = grassState;
+                    } else if (depthT < mossEnd) {
+                        material = mossState;
                     } else {
-                        float patchNoise = fbm(wx * 0.07f + y * 0.02f, wz * 0.07f, 2, 5005);
-                        useMoss = patchNoise > 0.0f;
+                        material = slateState;
                     }
-                    level.setBlock(pos, useMoss ? mossState : slateState, BLOCK_FLAGS);
+                    level.setBlock(pos, material, BLOCK_FLAGS);
                 }
             }
         }
@@ -322,6 +322,7 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                 boolean validSurface = belowState.is(Blocks.DEEPSLATE)
                         || belowState.is(Blocks.TUFF)
                         || belowState.is(Blocks.STONE)
+                        || belowState.is(Blocks.SAND)
                         || (riftGrassBlock != null && riftGrassBlock != Blocks.AIR && belowState.is(riftGrassBlock))
                         || (riftMossBlock != null && riftMossBlock != Blocks.AIR && belowState.is(riftMossBlock))
                         || (riftSlateBlock != null && riftSlateBlock != Blocks.AIR && belowState.is(riftSlateBlock))
@@ -399,7 +400,7 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
             ResourceKey<Biome> targetKey) {
         int targetCount = 0;
         int total = 0;
-        int[] offsets = {-4, 0, 4};
+        int[] offsets = {-12, 0, 12};
         for (int i = 0; i < offsets.length; i++) {
             int dx = offsets[i];
             for (int j = 0; j < offsets.length; j++) {
