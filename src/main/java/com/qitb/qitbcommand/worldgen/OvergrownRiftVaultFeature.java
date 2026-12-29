@@ -51,7 +51,7 @@ public class OvergrownRiftVaultFeature extends Feature<NoneFeatureConfiguration>
             cursor.move(0, -1, 0);
         }
         // Only spawn in genuinely deep trench spots so the vault stays hidden & special
-        if (floorY == Integer.MIN_VALUE || floorY > seaLevel - 18) {
+        if (floorY == Integer.MIN_VALUE || floorY > seaLevel - 10) {
             return false;
         }
 

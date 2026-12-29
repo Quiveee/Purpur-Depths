@@ -58,27 +58,6 @@ public final class HadalRiftEvents {
             }
         }
 
-        // Boots: Toggleable crouch-anchor raising step_height & planting player on seabed
-        AttributeInstance stepAttr = player.getAttribute(Attributes.STEP_HEIGHT);
-        if (stepAttr != null) {
-            boolean anchorActive = hasBoots && player.isShiftKeyDown();
-            if (anchorActive) {
-                if (!stepAttr.hasModifier(HadalRiftArmorItem.TREADS_ANCHOR_STEP_ID)) {
-                    stepAttr.addTransientModifier(new AttributeModifier(
-                            HadalRiftArmorItem.TREADS_ANCHOR_STEP_ID, 0.65D, AttributeModifier.Operation.ADD_VALUE));
-                }
-                if (player.isInWater()) {
-                    Vec3 vel = player.getDeltaMovement();
-                    if (vel.y > -0.18D) {
-                        player.setDeltaMovement(vel.x * 0.85D, -0.18D, vel.z * 0.85D);
-                        player.hurtMarked = true;
-                    }
-                }
-            } else {
-                stepAttr.removeModifier(HadalRiftArmorItem.TREADS_ANCHOR_STEP_ID);
-            }
-        }
-
         // Full Set Bonus (Hadal Veil): Steady air restore near light level >= 7
         if (fullSet && player.isUnderWater() && player.tickCount % 5 == 0) {
             int light = player.level().getMaxLocalRawBrightness(player.blockPosition());

@@ -67,5 +67,6 @@
   "block.qitbcommand.rift_relay_crate": "Rift Relay Crate",
   "block.qitbcommand.vault_relic_crate": "Vault Relic Crate",
   "item.qitbcommand.vault_compass": "Abyssal Vault Compass",
-  "item.qitbcommand.rift_guide_book": "QitB Field Manual"
+  "item.qitbcommand.rift_guide_book": "QitB Field Manual",
+  "item.qitbcommand.rift_piranha_spawn_egg": "Rift Piranha Spawn Egg"
 }

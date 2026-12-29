@@ -271,4 +271,9 @@ public class ModItems {
             "rift_guide_book",
             RiftGuideBookItem::new
     );
+
+    public static final DeferredItem<Item> RIFT_PIRANHA_SPAWN_EGG = ITEMS.register(
+            "rift_piranha_spawn_egg",
+            () -> new DeferredSpawnEggItem(ModEntities.RIFT_PIRANHA, 0x2A1B3D, 0xD890E8, new Item.Properties())
+    );
 }

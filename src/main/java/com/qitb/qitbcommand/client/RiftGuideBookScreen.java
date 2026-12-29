@@ -30,7 +30,7 @@ public final class RiftGuideBookScreen {
                     "• Mask: Underwater Night Vision + highlights hostiles (16m).\n" +
                     "• Shell: -30% aquatic/corrosive damage & dimmed aggro.\n" +
                     "• Greaves: +Swim Speed & bubble drag resistance.\n" +
-                    "• Treads: Crouch to anchor on seabed."
+                    "• Treads: Faster swim + slight land speed boost."
             ),
             Component.literal(
                     "Hadal Veil & Sabre\n\n" +

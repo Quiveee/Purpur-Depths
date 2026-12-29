@@ -45,6 +45,7 @@ public class ModCreativeTabs {
                         output.accept(ModItems.LUMINA_RAY_SPAWN_EGG.get());
                         output.accept(ModItems.ABYSSAL_MAW_SPAWN_EGG.get());
                         output.accept(ModItems.RIFT_SHARK_SPAWN_EGG.get());
+                        output.accept(ModItems.RIFT_PIRANHA_SPAWN_EGG.get());
                         output.accept(ModItems.RIFTFANG.get());
                         output.accept(ModItems.RIFTCALLER.get());
                         output.accept(ModItems.CAPTAINS_LOG.get());

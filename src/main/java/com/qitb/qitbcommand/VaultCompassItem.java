@@ -52,8 +52,16 @@ public class VaultCompassItem extends Item {
                 );
                 sl.playSound(null, origin, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.9F, 0.65F);
             } else {
-                var found = sl.findClosestBiome3d(b -> b.is(DESOLATE_RIFTS), origin, 3200, 32, 64);
-                if (found != null) {
+                boolean insideRift = sl.getBiome(origin).is(DESOLATE_RIFTS);
+                var found = insideRift ? null : sl.findClosestBiome3d(b -> b.is(DESOLATE_RIFTS), origin, 3200, 32, 64);
+                if (insideRift) {
+                    player.displayClientMessage(
+                            Component.literal("❖ Vault hasn't generated in loaded chunks yet — explore deeper in this trench!")
+                                    .withStyle(ChatFormatting.YELLOW),
+                            true
+                    );
+                    sl.playSound(null, origin, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.75F, 0.55F);
+                } else if (found != null) {
                     BlockPos bp = found.getFirst();
                     int dist = (int) Math.sqrt(origin.distSqr(bp));
                     String dir = cardinalDirection(origin, bp);

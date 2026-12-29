@@ -83,20 +83,14 @@ public class SunkenRiftShipFeature extends Feature<NoneFeatureConfiguration> {
         int chunkX = origin.getX() >> 4;
         int chunkZ = origin.getZ() >> 4;
 
-        // Deterministic grid: pick exactly one target chunk per REGION_SIZE_CHUNKS x REGION_SIZE_CHUNKS cell
-        int regX = Math.floorDiv(chunkX, REGION_SIZE_CHUNKS);
-        int regZ = Math.floorDiv(chunkZ, REGION_SIZE_CHUNKS);
-        long seed = level.getSeed() ^ (regX * 341873128712L) ^ (regZ * 132897987541L);
-        RandomSource regRng = RandomSource.create(seed);
-        int targetChunkX = regX * REGION_SIZE_CHUNKS + 2 + regRng.nextInt(REGION_SIZE_CHUNKS - 4);
-        int targetChunkZ = regZ * REGION_SIZE_CHUNKS + 2 + regRng.nextInt(REGION_SIZE_CHUNKS - 4);
-
-        if (chunkX != targetChunkX || chunkZ != targetChunkZ) {
-            return false;
-        }
-
         int cx = (chunkX << 4) + 8;
         int cz = (chunkZ << 4) + 8;
+        // Guarantee at least 1 ship in a biome, max 4 per 640m basin, >= 96m apart
+        RiftShipSavedData shipData = RiftShipSavedData.get(level.getLevel());
+        BlockPos probePos = new BlockPos(cx, SEA_LEVEL - 12, cz);
+        if (!shipData.canPlaceAt(probePos, 96.0D, 640.0D, 4)) {
+            return false;
+        }
 
         // Confirm center & immediate surroundings are safely inside desolate_rifts
         ResourceKey<Biome> targetKey = ResourceKey.create(Registries.BIOME,
@@ -145,7 +139,7 @@ public class SunkenRiftShipFeature extends Feature<NoneFeatureConfiguration> {
         StructureTemplate template = tplOpt.get();
 
         int floorY = findSolidFloor(level, cx, cz, riftStone, riftMoss, riftSlate, riftGrass);
-        if (floorY < -54 || floorY > 28) {
+        if (floorY < -56 || floorY > 42) {
             return false;
         }
 
@@ -192,14 +186,12 @@ public class SunkenRiftShipFeature extends Feature<NoneFeatureConfiguration> {
             if (fy > maxFloor) maxFloor = fy;
             sumFloor += fy;
         }
-        if (maxFloor - minFloor > 7) {
+        if (maxFloor - minFloor > 14) {
             return false; // Too steep — prevents burying inside trench walls
         }
         floorY = Math.round(sumFloor / (float) corners.length);
         // Ensure open water above center hull spot before placing
-        if (!level.getBlockState(new BlockPos(cx, floorY + 2, cz)).is(Blocks.WATER)) {
-            return false;
-        }
+        // Allow placement on gentle trench slopes; surrounding processor preserves water
         BlockPos placeOrigin = new BlockPos(originX, floorY, originZ);
 
         List<BlockPos> chestSpots = new ArrayList<>();

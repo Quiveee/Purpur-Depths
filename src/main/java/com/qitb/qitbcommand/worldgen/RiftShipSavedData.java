@@ -22,6 +22,23 @@ public class RiftShipSavedData extends SavedData {
         );
     }
 
+    public int countWithin(BlockPos pos, double radius) {
+        double r2 = radius * radius;
+        int n = 0;
+        for (BlockPos s : ships) {
+            if (s.distSqr(pos) <= r2) n++;
+        }
+        return n;
+    }
+
+    public boolean canPlaceAt(BlockPos pos, double minSpacing, double biomeRadius, int maxPerBiome) {
+        double minSq = minSpacing * minSpacing;
+        for (BlockPos s : ships) {
+            if (s.distSqr(pos) < minSq) return false;
+        }
+        return countWithin(pos, biomeRadius) < maxPerBiome;
+    }
+
     public void recordShip(BlockPos pos) {
         for (BlockPos existing : ships) {
             if (existing.distSqr(pos) < 16.0D * 16.0D) return;
