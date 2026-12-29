@@ -50,7 +50,7 @@ public final class RiftGuideBookScreen {
             Component.literal(
                     "Compasses & Wildlife\n\n" +
                     "• Salvage Sonar: Pings nearby crates.\n" +
-                    "• Trench Compass: Real discovered Ships & nearby Vaults.\n" +
+                    "• Trench Compass: Rift Relay Crates & Sunken Rift Ships.\n" +
                     "• Vault Compass: Expensive compass locking Vaults up to 4000m.\n\n" +
                     "Tip: Popping floaters or opening crates alerts nearby Rift Piranha packs!"
             )

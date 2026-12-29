@@ -1,7 +1,6 @@
 package com.qitb.qitbcommand;
 
 import com.qitb.qitbcommand.worldgen.RiftShipSavedData;
-import com.qitb.qitbcommand.worldgen.RiftVaultSavedData;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -19,6 +18,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Block;
 
 import java.util.List;
 
@@ -40,29 +40,54 @@ public class TrenchCompassItem extends Item {
 
         if (!level.isClientSide && level instanceof ServerLevel sl) {
             BlockPos origin = player.blockPosition();
+            Block relayCrate = ModBlocks.RIFT_RELAY_CRATE.get();
 
-            // 1. Real generated Overgrown Rift Vault within 800m
-            BlockPos vaultPos = RiftVaultSavedData.get(sl).findNearest(origin, 800.0D);
-            if (vaultPos != null) {
-                int dist = (int) Math.sqrt(origin.distSqr(vaultPos));
-                String dir = cardinalDirection(origin, vaultPos);
+            // 1. Direct scan for nearest Rift Relay Crate within 48 blocks
+            BlockPos nearestCrate = null;
+            double bestDistSq = Double.MAX_VALUE;
+            BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+            int ox = origin.getX();
+            int oy = origin.getY();
+            int oz = origin.getZ();
+
+            for (int dx = -48; dx <= 48; dx += 2) {
+                for (int dz = -48; dz <= 48; dz += 2) {
+                    int wx = ox + dx;
+                    int wz = oz + dz;
+                    if (!sl.hasChunkAt(cursor.set(wx, oy, wz))) continue;
+                    for (int dy = -28; dy <= 28; dy++) {
+                        cursor.set(wx, oy + dy, wz);
+                        if (sl.getBlockState(cursor).is(relayCrate)) {
+                            double d2 = origin.distSqr(cursor);
+                            if (d2 < bestDistSq) {
+                                bestDistSq = d2;
+                                nearestCrate = cursor.immutable();
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (nearestCrate != null) {
+                int dist = (int) Math.sqrt(bestDistSq);
+                String dir = cardinalDirection(origin, nearestCrate);
                 player.displayClientMessage(
-                        Component.literal("❖ Overgrown Rift Vault: " + dir + " (~" + dist + "m, Y=" + vaultPos.getY() + ")")
-                                .withStyle(ChatFormatting.GOLD),
+                        Component.literal("✦ Rift Relay Crate: " + dir + " (~" + dist + "m, Y=" + nearestCrate.getY() + ")")
+                                .withStyle(ChatFormatting.AQUA),
                         true
                 );
-                sl.playSound(null, origin, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.85F, 0.65F);
-                player.getCooldowns().addCooldown(this, 100);
+                sl.playSound(null, origin, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9F, 1.05F);
+                player.getCooldowns().addCooldown(this, 80); // 4s cooldown
                 return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
             }
 
-            // 2. Real generated Sunken Rift Ship within 1200m (never guesses unspawned chunks!)
-            BlockPos shipPos = RiftShipSavedData.get(sl).findNearest(origin, 1200.0D);
+            // 2. Fallback: nearest real Sunken Rift Ship (which holds Rift Relay Crates)
+            BlockPos shipPos = RiftShipSavedData.get(sl).findNearest(origin, 1600.0D);
             if (shipPos != null) {
                 int dist = (int) Math.sqrt(origin.distSqr(shipPos));
                 String dir = cardinalDirection(origin, shipPos);
                 player.displayClientMessage(
-                        Component.literal("✦ Sunken Rift Ship: " + dir + " (~" + dist + "m, Y=" + shipPos.getY() + ")")
+                        Component.literal("✦ Rift Relay Crate (Ship): " + dir + " (~" + dist + "m, Y=" + shipPos.getY() + ")")
                                 .withStyle(ChatFormatting.LIGHT_PURPLE),
                         true
                 );
@@ -71,19 +96,19 @@ public class TrenchCompassItem extends Item {
                 return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
             }
 
-            // 3. Fallback: tell player honestly to explore further in the basin
+            // 3. Final fallback if player isn't in a Desolate Rifts biome yet
             var found = sl.findClosestBiome3d(b -> b.is(DESOLATE_RIFTS), origin, 1600, 32, 64);
             if (found != null && !sl.getBiome(origin).is(DESOLATE_RIFTS)) {
                 BlockPos bp = found.getFirst();
                 int dist = (int) Math.sqrt(origin.distSqr(bp));
                 String dir = cardinalDirection(origin, bp);
                 player.displayClientMessage(
-                        Component.literal("✦ Nearest Desolate Rifts: " + dir + " (~" + dist + "m)").withStyle(ChatFormatting.DARK_PURPLE),
+                        Component.literal("✦ Desolate Rifts: " + dir + " (~" + dist + "m)").withStyle(ChatFormatting.DARK_PURPLE),
                         true
                 );
             } else {
                 player.displayClientMessage(
-                        Component.literal("No generated Rift Ship discovered yet nearby — explore deeper!").withStyle(ChatFormatting.GRAY),
+                        Component.literal("No Rift Relay Crates detected nearby.").withStyle(ChatFormatting.GRAY),
                         true
                 );
             }
@@ -107,7 +132,7 @@ public class TrenchCompassItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Points ONLY to real discovered Sunken Rift Ships & Vaults").withStyle(ChatFormatting.LIGHT_PURPLE));
-        tooltip.add(Component.literal("Pairs with Salvage Sonar (pings nearby crates)").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.literal("Tracks Rift Relay Crates & Sunken Rift Ships").withStyle(ChatFormatting.AQUA));
+        tooltip.add(Component.literal("Use Abyssal Vault Compass for Vaults").withStyle(ChatFormatting.DARK_GRAY));
     }
 }
