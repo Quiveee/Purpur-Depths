@@ -87,6 +87,7 @@ public class DesolateRiftsBiomeInjector {
                             bs.getClass().getName());
                     if (bs instanceof MultiNoiseBiomeSource mnbs) {
                         if (injectIntoMultiNoise(mnbs, ourBiome)) {
+                            gen.refreshFeaturesPerStep();
                             injected++;
                         }
                     } else {

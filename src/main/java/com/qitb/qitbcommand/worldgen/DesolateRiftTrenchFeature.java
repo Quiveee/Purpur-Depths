@@ -11,6 +11,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.core.QuartPos;
+import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -74,6 +77,8 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
 
         ResourceKey<Biome> targetKey = ResourceKey.create(Registries.BIOME,
                 ResourceLocation.fromNamespaceAndPath("qitbcommand", "desolate_rifts"));
+        BiomeSource biomeSource = ctx.chunkGenerator().getBiomeSource();
+        Climate.Sampler sampler = level.getLevel().getChunkSource().randomState().sampler();
 
         float[] blendArr = new float[256];
         int[] shapedArr = new int[256];
@@ -88,7 +93,7 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                 int wz = baseZ + lz;
                 int idx = lz * 16 + lx;
 
-                float blend = computeBiomeBlend(level, wx, wz, targetKey);
+                float blend = computeBiomeBlend(biomeSource, sampler, wx, wz, targetKey);
                 blendArr[idx] = blend;
 
                 int vanillaFloor = findVanillaFloor(level, wx, wz);
@@ -451,8 +456,8 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
      * Distance-based blend: 0 at the biome boundary (nearest non-biome within 4 blocks)
      * ramping to 1.0 at 48 blocks inside the biome. Guarantees zero vertical chunk cutoffs.
      */
-    private static float computeBiomeBlend(WorldGenLevel level, int wx, int wz,
-            ResourceKey<Biome> targetKey) {
+    private static float computeBiomeBlend(BiomeSource biomeSource, Climate.Sampler sampler,
+            int wx, int wz, ResourceKey<Biome> targetKey) {
         int minOutsideRadius = 64;
         int[] radii = {4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48};
         int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1},
@@ -463,8 +468,11 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
             for (int j = 0; j < dirs.length; j++) {
                 int ddx = dirs[j][0];
                 int ddz = dirs[j][1];
-                BlockPos p = new BlockPos(wx + ddx * r, SEA_LEVEL, wz + ddz * r);
-                Holder<Biome> b = level.getBiome(p);
+                Holder<Biome> b = biomeSource.getNoiseBiome(
+                        QuartPos.fromBlock(wx + ddx * r),
+                        QuartPos.fromBlock(SEA_LEVEL),
+                        QuartPos.fromBlock(wz + ddz * r),
+                        sampler);
                 if (!b.is(targetKey)) {
                     minOutsideRadius = r;
                     break outer;
