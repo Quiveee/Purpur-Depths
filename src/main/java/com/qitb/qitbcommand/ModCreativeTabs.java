@@ -55,6 +55,10 @@ public class ModCreativeTabs {
                         output.accept(ModItems.TIDEHOOK_GRAPPLE.get());
                         output.accept(ModItems.ABYSSAL_REBREATHER.get());
                         output.accept(ModItems.THERMAL_FLARE.get());
+                        output.accept(ModItems.RIFT_GRASS.get());
+                        output.accept(ModItems.RIFT_MOSS.get());
+                        output.accept(ModItems.RIFT_SLATE.get());
+                        output.accept(ModItems.RIFT_LANTERN_BULB.get());
                     })
                     .build()
     );

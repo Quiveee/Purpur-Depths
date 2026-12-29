@@ -1,14 +1,4 @@
 {
-  "type": "minecraft:simple_block",
-  "config": {
-    "to_place": {
-      "type": "minecraft:simple_state_provider",
-      "state": {
-        "Name": "qitbcommand:rift_anemone",
-        "Properties": {
-          "waterlogged": "true"
-        }
-      }
-    }
-  }
+  "type": "qitbcommand:rift_anemone_patch",
+  "config": {}
 }

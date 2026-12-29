@@ -169,4 +169,24 @@ public class ModItems {
     public static final DeferredItem<BlockItem> RIFT_REMAINS_ITEM = ITEMS.registerSimpleBlockItem("rift_remains", ModBlocks.RIFT_REMAINS);
     public static final DeferredItem<BlockItem> VOID_KELP_ITEM = ITEMS.registerSimpleBlockItem("void_kelp", ModBlocks.VOID_KELP);
     public static final DeferredItem<BlockItem> RIFT_TENDRIL_ITEM = ITEMS.registerSimpleBlockItem("rift_tendril", ModBlocks.RIFT_TENDRIL);
+
+    public static final DeferredItem<BlockItem> RIFT_GRASS = ITEMS.register(
+            "rift_grass",
+            () -> new BlockItem(ModBlocks.RIFT_GRASS.get(), new Item.Properties())
+    );
+
+    public static final DeferredItem<BlockItem> RIFT_MOSS = ITEMS.register(
+            "rift_moss",
+            () -> new BlockItem(ModBlocks.RIFT_MOSS.get(), new Item.Properties())
+    );
+
+    public static final DeferredItem<BlockItem> RIFT_SLATE = ITEMS.register(
+            "rift_slate",
+            () -> new BlockItem(ModBlocks.RIFT_SLATE.get(), new Item.Properties())
+    );
+
+    public static final DeferredItem<BlockItem> RIFT_LANTERN_BULB = ITEMS.register(
+            "rift_lantern_bulb",
+            () -> new BlockItem(ModBlocks.RIFT_LANTERN_BULB.get(), new Item.Properties())
+    );
 }

@@ -1,0 +1,61 @@
+package com.qitb.qitbcommand;
+
+import com.qitb.qitbcommand.client.ClientWorldEffects;
+import com.qitb.qitbcommand.client.CombatFxClient;
+import com.qitb.qitbcommand.client.ModClientEvents;
+import com.qitb.qitbcommand.entity.AbyssalMawEntity;
+import com.qitb.qitbcommand.entity.RiftPiranhaEntity;
+import com.qitb.qitbcommand.entity.RiftSharkEntity;
+import com.qitb.qitbcommand.entity.KelpGrazerEntity;
+import net.minecraft.world.entity.SpawnPlacementTypes;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
+import com.qitb.qitbcommand.entity.LuminaRayEntity;
+import com.qitb.qitbcommand.network.ModNetwork;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+
+@Mod(QitBCommandMod.MODID)
+public class QitBCommandMod {
+    public static final String MODID = "qitbcommand";
+
+    public QitBCommandMod(IEventBus modBus, ModContainer container) {
+        ModBlocks.BLOCKS.register(modBus);
+        ModItems.ITEMS.register(modBus);
+        ModCreativeTabs.TABS.register(modBus);
+        ModEntities.ENTITIES.register(modBus);
+        modBus.addListener((EntityAttributeCreationEvent e) -> {
+            e.put(ModEntities.LUMINA_RAY.get(), LuminaRayEntity.createAttributes().build());
+            e.put(ModEntities.ABYSSAL_MAW.get(), AbyssalMawEntity.createAttributes().build());
+            e.put(ModEntities.RIFT_SHARK.get(), RiftSharkEntity.createAttributes().build());
+            e.put(ModEntities.RIFT_PIRANHA.get(), RiftPiranhaEntity.createAttributes().build());
+            e.put(ModEntities.KELP_GRAZER.get(), KelpGrazerEntity.createAttributes().build());
+        });
+        modBus.addListener((RegisterSpawnPlacementsEvent e) -> {
+            e.register(
+                    ModEntities.KELP_GRAZER.get(),
+                    SpawnPlacementTypes.IN_WATER,
+                    Heightmap.Types.OCEAN_FLOOR,
+                    KelpGrazerEntity::checkKelpGrazerSpawnRules,
+                    RegisterSpawnPlacementsEvent.Operation.REPLACE
+            );
+        });
+        modBus.addListener(ModNetwork::register);
+        NeoForge.EVENT_BUS.register(ModEvents.class);
+        NeoForge.EVENT_BUS.register(ModAdminCommands.class);
+        NeoForge.EVENT_BUS.register(OceanSalvageSpawner.class);
+        NeoForge.EVENT_BUS.register(CityBorderRenderer.class);
+        NeoForge.EVENT_BUS.register(WaveEffectManager.class);
+        if (FMLEnvironment.dist == Dist.CLIENT) {
+            modBus.addListener(ModClientEvents::registerLayers);
+            modBus.addListener(ModClientEvents::registerRenderers);
+            NeoForge.EVENT_BUS.register(ClientWorldEffects.class);
+            NeoForge.EVENT_BUS.register(CombatFxClient.class);
+        }
+    }
+}

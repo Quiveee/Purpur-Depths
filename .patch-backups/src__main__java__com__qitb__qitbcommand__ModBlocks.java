@@ -1,0 +1,84 @@
+package com.qitb.qitbcommand;
+
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.block.state.BlockState;
+
+public class ModBlocks {
+    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(QitBCommandMod.MODID);
+
+    public static final DeferredBlock<Block> DISPATCH_DESK = BLOCKS.register(
+            "dispatch_desk",
+            () -> new DispatchDeskBlock(BlockBehaviour.Properties.of()
+                    .strength(3.0f, 6.0f)
+                    .sound(SoundType.METAL)
+                    .requiresCorrectToolForDrops())
+    );
+
+    public static final DeferredBlock<Block> SALVAGE_CRATE = BLOCKS.register(
+            "salvage_crate",
+            SalvageCrateBlock::new
+    );
+
+    public static final DeferredBlock<Block> CITY_FLAG = BLOCKS.register(
+            "city_flag",
+            CityFlagBlock::new
+    );
+
+    public static final DeferredBlock<Block> SUNKEN_RELAY = BLOCKS.register(
+            "sunken_relay",
+            SunkenRelayBlock::new
+    );
+
+    public static final DeferredBlock<Block> MINERAL_OUTCROP = BLOCKS.register(
+            "mineral_outcrop",
+            MineralOutcropBlock::new
+    );
+
+    public static final DeferredBlock<Block> HYDRO_VENT = BLOCKS.register(
+            "hydro_vent",
+            HydroVentBlock::new
+    );
+
+    public static final DeferredBlock<Block> OXYGEN_GEYSER = BLOCKS.register(
+            "oxygen_geyser",
+            OxygenGeyserBlock::new
+    );
+
+    public static final DeferredBlock<Block> GLOW_ANEMONE = BLOCKS.register(
+            "glow_anemone",
+            GlowAnemoneBlock::new
+    );
+    public static final DeferredBlock<CrimsonAnemoneBlock> CRIMSON_ANEMONE = BLOCKS.register("crimson_anemone", CrimsonAnemoneBlock::new);
+    public static final DeferredBlock<RiftAnemoneBlock> RIFT_ANEMONE = BLOCKS.register("rift_anemone", RiftAnemoneBlock::new);
+    public static final DeferredBlock<KelpAnemoneBlock> KELP_ANEMONE = BLOCKS.register("kelp_anemone", KelpAnemoneBlock::new);
+
+
+    public static final DeferredBlock<RiftRemainsBlock> RIFT_REMAINS = BLOCKS.register("rift_remains", RiftRemainsBlock::new);
+    public static final DeferredBlock<VoidKelpBlock> VOID_KELP = BLOCKS.register("void_kelp", VoidKelpBlock::new);
+    public static final DeferredBlock<RiftTendrilBlock> RIFT_TENDRIL = BLOCKS.register("rift_tendril", RiftTendrilBlock::new);
+
+    public static final DeferredBlock<Block> RIFT_GRASS = BLOCKS.register(
+            "rift_grass",
+            () -> new RiftGrassBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_PURPLE)
+                    .strength(1.2F, 3.0F)
+                    .sound(SoundType.MOSS)
+                    .lightLevel((BlockState state) -> 4)
+            )
+    );
+
+    public static final DeferredBlock<Block> RIFT_MOSS = BLOCKS.register(
+            "rift_moss",
+            () -> new RiftMossBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_PURPLE)
+                    .strength(1.5F, 4.0F)
+                    .sound(SoundType.MOSS)
+                    .lightLevel((BlockState state) -> 3)
+            )
+    );
+}

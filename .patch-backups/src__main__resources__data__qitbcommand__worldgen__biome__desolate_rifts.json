@@ -1,0 +1,73 @@
+{
+  "has_precipitation": true,
+  "temperature": 0.25,
+  "downfall": 0.5,
+  "effects": {
+    "sky_color": 657940,
+    "fog_color": 1708080,
+    "water_color": 733240,
+    "water_fog_color": 1972794,
+    "mood_sound": {
+      "sound": "minecraft:ambient.underwater.loop.additions.ultra_rare",
+      "tick_delay": 6000,
+      "block_search_extent": 8,
+      "offset": 2.0
+    },
+    "ambient_sound": "minecraft:ambient.underwater.loop"
+  },
+  "spawners": {
+    "monster": [
+      {
+        "type": "qitbcommand:rift_piranha",
+        "weight": 100,
+        "minCount": 2,
+        "maxCount": 4
+      },
+      {
+        "type": "qitbcommand:rift_shark",
+        "weight": 5,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ],
+    "creature": [],
+    "ambient": [],
+    "axolotls": [],
+    "underground_water_creature": [],
+    "water_creature": [],
+    "water_ambient": [],
+    "misc": []
+  },
+  "spawn_costs": {
+    "qitbcommand:rift_shark": {
+      "energy_budget": 0.15,
+      "charge": 1.4
+    }
+  },
+  "carvers": {
+    "air": [
+      "minecraft:cave",
+      "minecraft:cave_extra_underground",
+      "minecraft:canyon"
+    ]
+  },
+  "features": [
+    [],
+    [
+      "qitbcommand:desolate_rift_trench"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+      "qitbcommand:rift_anemone_patch",
+      "qitbcommand:void_kelp_column",
+      "qitbcommand:rift_tendril_patch"
+    ],
+    []
+  ]
+}

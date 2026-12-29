@@ -12,6 +12,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
 import com.qitb.qitbcommand.entity.LuminaRayEntity;
 import com.qitb.qitbcommand.network.ModNetwork;
+import com.qitb.qitbcommand.worldgen.ModFeatures;
+import com.qitb.qitbcommand.worldgen.DesolateRiftsBiomeInjector;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -29,6 +31,7 @@ public class QitBCommandMod {
         ModItems.ITEMS.register(modBus);
         ModCreativeTabs.TABS.register(modBus);
         ModEntities.ENTITIES.register(modBus);
+        ModFeatures.FEATURES.register(modBus);
         modBus.addListener((EntityAttributeCreationEvent e) -> {
             e.put(ModEntities.LUMINA_RAY.get(), LuminaRayEntity.createAttributes().build());
             e.put(ModEntities.ABYSSAL_MAW.get(), AbyssalMawEntity.createAttributes().build());
@@ -51,6 +54,7 @@ public class QitBCommandMod {
         NeoForge.EVENT_BUS.register(OceanSalvageSpawner.class);
         NeoForge.EVENT_BUS.register(CityBorderRenderer.class);
         NeoForge.EVENT_BUS.register(WaveEffectManager.class);
+        NeoForge.EVENT_BUS.register(DesolateRiftsBiomeInjector.class);
         if (FMLEnvironment.dist == Dist.CLIENT) {
             modBus.addListener(ModClientEvents::registerLayers);
             modBus.addListener(ModClientEvents::registerRenderers);

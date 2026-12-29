@@ -44,5 +44,9 @@
   "item.qitbcommand.kelp_sac": "Kelp Sac",
   "block.qitbcommand.rift_remains": "Rift Remains",
   "block.qitbcommand.void_kelp": "Void Kelp",
-  "block.qitbcommand.rift_tendril": "Rift Tendril"
+  "block.qitbcommand.rift_tendril": "Rift Tendril",
+  "block.qitbcommand.rift_grass": "Rift Grass",
+  "block.qitbcommand.rift_moss": "Rift Moss",
+  "block.qitbcommand.rift_slate": "Rift Slate",
+  "block.qitbcommand.rift_lantern_bulb": "Rift Lantern Bulb"
 }

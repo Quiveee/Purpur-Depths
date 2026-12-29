@@ -5,6 +5,8 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.block.state.BlockState;
 
 public class ModBlocks {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(QitBCommandMod.MODID);
@@ -59,4 +61,43 @@ public class ModBlocks {
     public static final DeferredBlock<RiftRemainsBlock> RIFT_REMAINS = BLOCKS.register("rift_remains", RiftRemainsBlock::new);
     public static final DeferredBlock<VoidKelpBlock> VOID_KELP = BLOCKS.register("void_kelp", VoidKelpBlock::new);
     public static final DeferredBlock<RiftTendrilBlock> RIFT_TENDRIL = BLOCKS.register("rift_tendril", RiftTendrilBlock::new);
+
+    public static final DeferredBlock<Block> RIFT_GRASS = BLOCKS.register(
+            "rift_grass",
+            () -> new RiftGrassBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_PURPLE)
+                    .strength(1.2F, 3.0F)
+                    .sound(SoundType.MOSS)
+                    .lightLevel((BlockState state) -> 4)
+            )
+    );
+
+    public static final DeferredBlock<Block> RIFT_MOSS = BLOCKS.register(
+            "rift_moss",
+            () -> new RiftMossBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_PURPLE)
+                    .strength(1.5F, 4.0F)
+                    .sound(SoundType.MOSS)
+                    .lightLevel((BlockState state) -> 3)
+            )
+    );
+
+    public static final DeferredBlock<Block> RIFT_SLATE = BLOCKS.register(
+            "rift_slate",
+            () -> new RiftSlateBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.DEEPSLATE)
+                    .strength(2.2F, 6.0F)
+                    .sound(SoundType.DEEPSLATE)
+            )
+    );
+
+    public static final DeferredBlock<Block> RIFT_LANTERN_BULB = BLOCKS.register(
+            "rift_lantern_bulb",
+            () -> new RiftLanternBulbBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_PURPLE)
+                    .strength(0.8F, 2.0F)
+                    .sound(SoundType.SHROOMLIGHT)
+                    .lightLevel((BlockState state) -> 9)
+            )
+    );
 }
