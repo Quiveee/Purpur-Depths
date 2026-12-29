@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [" R ", " R ", " S "],
+  "key": {
+    "R": { "item": "qitbcommand:riaftant_ore" },
+    "S": { "item": "minecraft:stick" }
+  },
+  "result": { "id": "qitbcommand:void_trench_sabre", "count": 1 }
+}

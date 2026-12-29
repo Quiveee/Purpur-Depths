@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.qitb.qitbcommand.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "TrialChambersBlockMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

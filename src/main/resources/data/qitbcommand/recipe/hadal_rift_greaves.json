@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "RTR",
+    "R R",
+    "T T"
+  ],
+  "key": {
+    "R": { "item": "qitbcommand:riaftant_ore" },
+    "T": { "item": "qitbcommand:rift_tendril" }
+  },
+  "result": { "id": "qitbcommand:hadal_rift_greaves", "count": 1 }
+}

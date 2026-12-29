@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["R R", "R R"],
+  "key": { "R": { "item": "qitbcommand:riaftant_ore" } },
+  "result": { "id": "qitbcommand:hadal_rift_treads", "count": 1 }
+}

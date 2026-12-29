@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "qitbcommand:item/hadal_rift_greaves"
+  }
+}

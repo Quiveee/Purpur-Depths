@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "qitbcommand:item/void_trench_sabre"
+  }
+}
