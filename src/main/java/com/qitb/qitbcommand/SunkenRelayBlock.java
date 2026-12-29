@@ -8,6 +8,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -29,6 +31,33 @@ public class SunkenRelayBlock extends Block {
                 .strength(2.5f, 6.0f)
                 .sound(SoundType.METAL)
                 .lightLevel(s -> 15));
+    }
+
+    @Override
+    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        long time = level.getGameTime();
+        int depth = Mth.clamp(level.getSeaLevel() - pos.getY(), 0, 192);
+        double depthScale = 1.0D + depth / 100.0D;
+        double pulse = 0.5D + 0.5D * Math.sin(time * 0.11D);
+
+        if (time % 4L == 0L) {
+            level.addParticle(ParticleTypes.GLOW,
+                    pos.getX() + 0.5D + random.nextGaussian() * 0.2D,
+                    pos.getY() + 0.7D + pulse * 0.3D,
+                    pos.getZ() + 0.5D + random.nextGaussian() * 0.2D,
+                    0.0D, 0.012D * depthScale, 0.0D);
+        }
+
+        if (random.nextFloat() < 0.22F + (float)(pulse * 0.15D)) {
+            double angle = random.nextDouble() * Math.PI * 2.0D;
+            level.addParticle(ParticleTypes.ELECTRIC_SPARK,
+                    pos.getX() + 0.5D + Math.cos(angle) * 0.35D,
+                    pos.getY() + 0.7D + random.nextDouble() * 0.5D,
+                    pos.getZ() + 0.5D + Math.sin(angle) * 0.35D,
+                    Math.cos(angle) * 0.015D,
+                    0.01D * depthScale,
+                    Math.sin(angle) * 0.015D);
+        }
     }
 
     @Override

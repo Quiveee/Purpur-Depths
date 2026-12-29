@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -32,13 +33,34 @@ public class OxygenGeyserBlock extends Block {
 
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-        if (!(level instanceof ServerLevel serverLevel) || serverLevel.getGameTime() % 20 != 0) return;
-        serverLevel.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP,
-                pos.getX() + 0.5D, pos.getY() + 1.1D, pos.getZ() + 0.5D,
-                3, 0.2D, 0.35D, 0.2D, 0.05D);
-        serverLevel.sendParticles(ParticleTypes.GLOW,
-                pos.getX() + 0.5D, pos.getY() + 1.2D, pos.getZ() + 0.5D,
-                1, 0.15D, 0.25D, 0.15D, 0.02D);
+        if (!level.getFluidState(pos).isSource()) return;
+
+        long time = level.getGameTime();
+        int depth = Mth.clamp(level.getSeaLevel() - pos.getY(), 0, 160);
+        double depthScale = 1.0D + depth / 100.0D;
+        double pulse = 0.5D + 0.5D * Math.sin(time * 0.18D);
+
+        if (time % 4L == 0L) {
+            int count = 1 + (int)(pulse * 3.0D);
+            level.addParticle(ParticleTypes.BUBBLE_COLUMN_UP,
+                    pos.getX() + 0.5D, pos.getY() + 0.8D, pos.getZ() + 0.5D,
+                    0.0D, 0.10D * depthScale, 0.0D);
+            for (int i = 0; i < count; i++) {
+                level.addParticle(ParticleTypes.BUBBLE,
+                        pos.getX() + 0.5D + random.nextGaussian() * 0.18D,
+                        pos.getY() + 0.9D,
+                        pos.getZ() + 0.5D + random.nextGaussian() * 0.18D,
+                        0.0D, 0.08D + pulse * 0.04D, 0.0D);
+            }
+        }
+
+        if (time % 7L == 0L) {
+            level.addParticle(ParticleTypes.GLOW,
+                    pos.getX() + 0.5D + random.nextDouble() * 0.3D - 0.15D,
+                    pos.getY() + 0.7D + random.nextDouble() * 0.4D,
+                    pos.getZ() + 0.5D + random.nextDouble() * 0.3D - 0.15D,
+                    0.0D, 0.015D * depthScale, 0.0D);
+        }
     }
 
     @Override

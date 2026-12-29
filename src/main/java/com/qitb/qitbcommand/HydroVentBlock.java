@@ -7,6 +7,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -30,6 +32,39 @@ public class HydroVentBlock extends Block {
                 .strength(2.5f, 6.0f)
                 .sound(SoundType.BASALT)
                 .lightLevel(s -> 12));
+    }
+
+    @Override
+    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        long time = level.getGameTime();
+        int depth = Mth.clamp(level.getSeaLevel() - pos.getY(), 0, 160);
+        double depthScale = 1.0D + depth / 80.0D;
+        double pulse = 0.5D + 0.5D * Math.sin(time * 0.16D);
+
+        if (time % 3L == 0L) {
+            double side = random.nextDouble() * 0.6D - 0.3D;
+            level.addParticle(ParticleTypes.BUBBLE_COLUMN_UP,
+                    pos.getX() + 0.5D + side,
+                    pos.getY() + 0.8D,
+                    pos.getZ() + 0.5D + random.nextDouble() * 0.4D - 0.2D,
+                    0.0D, 0.08D * depthScale, 0.0D);
+        }
+
+        if (random.nextFloat() < 0.35F) {
+            level.addParticle(ParticleTypes.SMOKE,
+                    pos.getX() + 0.5D + random.nextGaussian() * 0.25D,
+                    pos.getY() + 0.7D,
+                    pos.getZ() + 0.5D + random.nextGaussian() * 0.25D,
+                    0.0D, 0.015D * depthScale, 0.0D);
+        }
+
+        if (time % 5L == 0L) {
+            level.addParticle(ParticleTypes.GLOW,
+                    pos.getX() + 0.5D + random.nextGaussian() * 0.2D,
+                    pos.getY() + 0.25D + pulse * 0.2D,
+                    pos.getZ() + 0.5D + random.nextGaussian() * 0.2D,
+                    0.0D, 0.01D, 0.0D);
+        }
     }
 
     @Override

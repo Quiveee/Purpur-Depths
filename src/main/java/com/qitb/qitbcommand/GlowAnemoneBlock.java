@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -24,7 +25,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class GlowAnemoneBlock extends Block {
-    private static final VoxelShape SHAPE = Block.box(3.0, 0.0, 3.0, 13.0, 12.0, 13.0);
+    private static final VoxelShape SHAPE = Block.box(3.0, 0.0, 3.0, 13.0, 16.0, 13.0);
 
     public GlowAnemoneBlock() {
         super(BlockBehaviour.Properties.of()
@@ -37,13 +38,31 @@ public class GlowAnemoneBlock extends Block {
 
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-        if (!(level instanceof ServerLevel serverLevel) || serverLevel.getGameTime() % 20 != 0) return;
-        serverLevel.sendParticles(ParticleTypes.GLOW,
-                pos.getX() + 0.5D, pos.getY() + 0.8D, pos.getZ() + 0.5D,
-                2, 0.25D, 0.3D, 0.25D, 0.04D);
-        serverLevel.sendParticles(ParticleTypes.SPLASH,
-                pos.getX() + 0.5D, pos.getY() + 0.7D, pos.getZ() + 0.5D,
-                1, 0.2D, 0.2D, 0.2D, 0.03D);
+        long time = level.getGameTime();
+        int depth = Mth.clamp(level.getSeaLevel() - pos.getY(), 0, 160);
+        double depthScale = 1.0D + depth / 120.0D;
+        double pulse = 0.5D + 0.5D * Math.sin(time * 0.12D);
+
+        if (time % 3L == 0L) {
+            double angle = random.nextDouble() * Math.PI * 2.0D;
+            double radius = 0.15D + random.nextDouble() * 0.35D;
+
+            level.addParticle(ParticleTypes.GLOW,
+                    pos.getX() + 0.5D + Math.cos(angle) * radius,
+                    pos.getY() + 0.5D + random.nextDouble() * 0.9D,
+                    pos.getZ() + 0.5D + Math.sin(angle) * radius,
+                    Math.cos(angle) * 0.008D,
+                    0.015D * depthScale,
+                    Math.sin(angle) * 0.008D);
+        }
+
+        if (random.nextFloat() < 0.18F + (float)(pulse * 0.12D)) {
+            level.addParticle(ParticleTypes.END_ROD,
+                    pos.getX() + 0.5D + random.nextGaussian() * 0.25D,
+                    pos.getY() + 0.7D + random.nextDouble() * 0.7D,
+                    pos.getZ() + 0.5D + random.nextGaussian() * 0.25D,
+                    0.0D, 0.012D, 0.0D);
+        }
     }
 
     @Override
