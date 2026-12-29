@@ -30,6 +30,7 @@ public class SunkenRelayBlock extends Block {
         super(BlockBehaviour.Properties.of()
                 .strength(2.5f, 6.0f)
                 .sound(SoundType.METAL)
+                .noOcclusion()
                 .lightLevel(s -> 15));
     }
 

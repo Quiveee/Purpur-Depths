@@ -31,6 +31,7 @@ public class HydroVentBlock extends Block {
         super(BlockBehaviour.Properties.of()
                 .strength(2.5f, 6.0f)
                 .sound(SoundType.BASALT)
+                .noOcclusion()
                 .lightLevel(s -> 12));
     }
 

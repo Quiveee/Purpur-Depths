@@ -28,6 +28,7 @@ public class MineralOutcropBlock extends Block {
         super(BlockBehaviour.Properties.of()
                 .strength(1.5f, 3.0f)
                 .sound(SoundType.STONE)
+                .noOcclusion()
                 .lightLevel(s -> 5));
     }
 

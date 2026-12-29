@@ -28,6 +28,7 @@ public class OxygenGeyserBlock extends Block {
         super(BlockBehaviour.Properties.of()
                 .strength(1.8f, 4.0f)
                 .sound(SoundType.STONE)
+                .noOcclusion()
                 .lightLevel(s -> 6));
     }
 
