@@ -34,5 +34,7 @@
   "block.qitbcommand.kelp_anemone": "Kelp Anemone",
   "item.qitbcommand.crimson_petals": "Crimson Petals",
   "item.qitbcommand.violet_petals": "Violet Petals",
-  "item.qitbcommand.emerald_petals": "Emerald Petals"
+  "item.qitbcommand.emerald_petals": "Emerald Petals",
+  "item.qitbcommand.abyssal_rebreather": "Abyssal Rebreather",
+  "item.qitbcommand.thermal_flare": "Thermal Flare"
 }

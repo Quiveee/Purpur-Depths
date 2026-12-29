@@ -46,6 +46,8 @@ public class ModCreativeTabs {
                         output.accept(ModItems.RIFTFANG.get());
                         output.accept(ModItems.RIFTCALLER.get());
                         output.accept(ModItems.CAPTAINS_LOG.get());
+                        output.accept(ModItems.ABYSSAL_REBREATHER.get());
+                        output.accept(ModItems.THERMAL_FLARE.get());
                     })
                     .build()
     );

@@ -135,4 +135,14 @@ public class ModItems {
     public static final DeferredItem<net.minecraft.world.item.BlockItem> KELP_ANEMONE_ITEM = ITEMS.registerSimpleBlockItem("kelp_anemone", ModBlocks.KELP_ANEMONE);
 
 
+
+    public static final DeferredItem<Item> ABYSSAL_REBREATHER = ITEMS.register(
+            "abyssal_rebreather",
+            AbyssalRebreatherItem::new
+    );
+
+    public static final DeferredItem<Item> THERMAL_FLARE = ITEMS.register(
+            "thermal_flare",
+            ThermalFlareItem::new
+    );
 }
