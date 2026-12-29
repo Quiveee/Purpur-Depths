@@ -1,6 +1,7 @@
 package com.qitb.qitbcommand;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -15,17 +16,25 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 
 import java.util.Random;
 
-public class HydroVentBlock extends Block {
+public class HydroVentBlock extends Block implements SimpleWaterloggedBlock {
+    public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
     private static final Random RNG = new Random();
     private static final int MAX_PLUME_HEIGHT = 16;
 
@@ -35,16 +44,46 @@ public class HydroVentBlock extends Block {
                 .sound(SoundType.BASALT)
                 .lightLevel(s -> 12)
                 .noOcclusion());
+        this.registerDefaultState(this.stateDefinition.any().setValue(WATERLOGGED, Boolean.FALSE));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(WATERLOGGED);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext ctx) {
+        boolean inWater = ctx.getLevel().getFluidState(ctx.getClickedPos()).getType() == Fluids.WATER;
+        return this.defaultBlockState().setValue(WATERLOGGED, inWater);
+    }
+
+    @Override
+    protected FluidState getFluidState(BlockState state) {
+        return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(state);
+    }
+
+    @Override
+    protected BlockState updateShape(BlockState state, Direction dir, BlockState neighborState,
+                                     LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        if (state.getValue(WATERLOGGED)) {
+            level.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
+        } else if (neighborState.getFluidState().is(Fluids.WATER)) {
+            level.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
+            return state.setValue(WATERLOGGED, Boolean.TRUE);
+        }
+        return super.updateShape(state, dir, neighborState, level, pos, neighborPos);
     }
 
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         if (!level.isClientSide) return;
 
+        boolean submerged = state.getValue(WATERLOGGED) || level.getFluidState(pos).is(FluidTags.WATER);
         BlockPos mouthPos = pos.above();
         FluidState mouthFluid = level.getFluidState(mouthPos);
         BlockState mouthState = level.getBlockState(mouthPos);
-        if (!mouthFluid.is(FluidTags.WATER) || !mouthState.getCollisionShape(level, mouthPos).isEmpty()) {
+        if (!submerged || !mouthFluid.is(FluidTags.WATER) || !mouthState.getCollisionShape(level, mouthPos).isEmpty()) {
             return;
         }
 
@@ -72,12 +111,10 @@ public class HydroVentBlock extends Block {
         double cx = pos.getX() + 0.5;
         double cz = pos.getZ() + 0.5;
 
-        // Primary puff from the recessed chimney mouth
         double ox = (random.nextDouble() - 0.5) * 0.16;
         double oz = (random.nextDouble() - 0.5) * 0.16;
         level.addParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, cx + ox, mouthY, cz + oz, 0.0, scaledVelY, 0.0);
 
-        // Additional submerged plume puffs strictly beneath the water surface / ceiling
         int extraPuffs = Math.min(3, Math.max(1, openWaterBlocks / 3));
         for (int i = 0; i < extraPuffs; i++) {
             double t = random.nextDouble();
