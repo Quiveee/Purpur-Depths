@@ -51,5 +51,12 @@
   "block.qitbcommand.rift_lantern_bulb": "Rift Lantern Bulb",
   "block.qitbcommand.rift_stone": "Rift Stone",
   "block.qitbcommand.rift_salvage_crate": "Rift Salvage Crate",
-  "item.qitbcommand.riaftant_ore": "Riaftant Ore"
+  "item.qitbcommand.riaftant_ore": "Riaftant Ore",
+  "item.qitbcommand.hadal_rift_mask": "Hadal Rift Mask",
+  "item.qitbcommand.hadal_rift_shell": "Hadal Rift Shell",
+  "item.qitbcommand.hadal_rift_greaves": "Hadal Rift Greaves",
+  "item.qitbcommand.hadal_rift_treads": "Hadal Rift Treads",
+  "item.qitbcommand.void_trench_sabre": "Void-Trench Sabre",
+  "key.qitbcommand.hadal_blink": "Hadal Veil Blink",
+  "key.categories.qitbcommand": "QitB: Continental Command"
 }

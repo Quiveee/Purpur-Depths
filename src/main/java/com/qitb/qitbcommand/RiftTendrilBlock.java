@@ -77,6 +77,9 @@ public class RiftTendrilBlock extends Block implements SimpleWaterloggedBlock {
     ) {
         if (state.getValue(WATERLOGGED)) {
             level.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
+        } else if (neighborState.getFluidState().is(Fluids.WATER)) {
+            level.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
+            state = state.setValue(WATERLOGGED, Boolean.TRUE);
         }
         if (direction == Direction.DOWN && !this.canSurvive(state, level, pos)) {
             return state.getValue(WATERLOGGED) ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState();
@@ -90,7 +93,7 @@ public class RiftTendrilBlock extends Block implements SimpleWaterloggedBlock {
             double x = pos.getX() + 0.2D + random.nextDouble() * 0.6D;
             double y = pos.getY() + 0.45D + random.nextDouble() * 0.35D;
             double z = pos.getZ() + 0.2D + random.nextDouble() * 0.6D;
-            level.addParticle(ParticleTypes.REVERSE_PORTAL, x, y, z, 0.0D, -0.02D, 0.0D);
+            level.addParticle(ParticleTypes.REVERSE_PORTAL, x, y, z, 0.0D, 0.02D, 0.0D);
         }
     }
 }

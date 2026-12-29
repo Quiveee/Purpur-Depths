@@ -7,10 +7,13 @@ import com.qitb.qitbcommand.entity.AbyssalMawEntity;
 import com.qitb.qitbcommand.entity.RiftPiranhaEntity;
 import com.qitb.qitbcommand.entity.RiftSharkEntity;
 import com.qitb.qitbcommand.entity.KelpGrazerEntity;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.SpawnPlacementTypes;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
 import com.qitb.qitbcommand.entity.LuminaRayEntity;
+import com.qitb.qitbcommand.client.HadalRiftClientEvents;
+import com.qitb.qitbcommand.network.HadalRiftNetwork;
 import com.qitb.qitbcommand.network.ModNetwork;
 import com.qitb.qitbcommand.worldgen.ModFeatures;
 import com.qitb.qitbcommand.worldgen.DesolateRiftsBiomeInjector;
@@ -29,6 +32,7 @@ public class QitBCommandMod {
     public QitBCommandMod(IEventBus modBus, ModContainer container) {
         ModBlocks.BLOCKS.register(modBus);
         ModItems.ITEMS.register(modBus);
+        ModArmorMaterials.ARMOR_MATERIALS.register(modBus);
         ModCreativeTabs.TABS.register(modBus);
         ModEntities.ENTITIES.register(modBus);
         ModFeatures.FEATURES.register(modBus);
@@ -47,9 +51,49 @@ public class QitBCommandMod {
                     KelpGrazerEntity::checkKelpGrazerSpawnRules,
                     RegisterSpawnPlacementsEvent.Operation.REPLACE
             );
+            e.register(
+                    ModEntities.RIFT_SHARK.get(),
+                    SpawnPlacementTypes.IN_WATER,
+                    Heightmap.Types.OCEAN_FLOOR,
+                    (type, level, spawnType, pos, random) ->
+                            pos.getY() < level.getSeaLevel() - 1
+                                    && level.getFluidState(pos).is(FluidTags.WATER)
+                                    && level.getFluidState(pos.above()).is(FluidTags.WATER),
+                    RegisterSpawnPlacementsEvent.Operation.REPLACE
+            );
+            e.register(
+                    ModEntities.RIFT_PIRANHA.get(),
+                    SpawnPlacementTypes.IN_WATER,
+                    Heightmap.Types.OCEAN_FLOOR,
+                    (type, level, spawnType, pos, random) ->
+                            pos.getY() < level.getSeaLevel() - 1
+                                    && level.getFluidState(pos).is(FluidTags.WATER),
+                    RegisterSpawnPlacementsEvent.Operation.REPLACE
+            );
+            e.register(
+                    ModEntities.ABYSSAL_MAW.get(),
+                    SpawnPlacementTypes.IN_WATER,
+                    Heightmap.Types.OCEAN_FLOOR,
+                    (type, level, spawnType, pos, random) ->
+                            pos.getY() < level.getSeaLevel() - 6
+                                    && level.getFluidState(pos).is(FluidTags.WATER)
+                                    && level.getFluidState(pos.above()).is(FluidTags.WATER),
+                    RegisterSpawnPlacementsEvent.Operation.REPLACE
+            );
+            e.register(
+                    ModEntities.LUMINA_RAY.get(),
+                    SpawnPlacementTypes.IN_WATER,
+                    Heightmap.Types.OCEAN_FLOOR,
+                    (type, level, spawnType, pos, random) ->
+                            pos.getY() < level.getSeaLevel() - 2
+                                    && level.getFluidState(pos).is(FluidTags.WATER),
+                    RegisterSpawnPlacementsEvent.Operation.REPLACE
+            );
         });
         modBus.addListener(ModNetwork::register);
+        modBus.addListener(HadalRiftNetwork::register);
         NeoForge.EVENT_BUS.register(ModEvents.class);
+        NeoForge.EVENT_BUS.register(HadalRiftEvents.class);
         NeoForge.EVENT_BUS.register(ModAdminCommands.class);
         NeoForge.EVENT_BUS.register(OceanSalvageSpawner.class);
         NeoForge.EVENT_BUS.register(CityBorderRenderer.class);
@@ -57,6 +101,10 @@ public class QitBCommandMod {
         NeoForge.EVENT_BUS.register(DesolateRiftsBiomeInjector.class);
         if (FMLEnvironment.dist == Dist.CLIENT) {
             modBus.addListener(ModClientEvents::registerLayers);
+            modBus.addListener(HadalRiftClientEvents::registerLayers);
+            modBus.addListener(HadalRiftClientEvents::registerKeys);
+            modBus.addListener(HadalRiftClientEvents::registerClientExtensions);
+            NeoForge.EVENT_BUS.addListener(HadalRiftClientEvents::onClientTick);
             modBus.addListener(ModClientEvents::registerRenderers);
             NeoForge.EVENT_BUS.register(ClientWorldEffects.class);
             NeoForge.EVENT_BUS.register(CombatFxClient.class);

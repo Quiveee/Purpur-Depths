@@ -202,4 +202,33 @@ public class ModItems {
             "rift_lantern_bulb",
             () -> new BlockItem(ModBlocks.RIFT_LANTERN_BULB.get(), new Item.Properties())
     );
+
+    public static final DeferredItem<Item> HADAL_RIFT_MASK = ITEMS.register(
+            "hadal_rift_mask",
+            () -> new HadalRiftArmorItem(ModArmorMaterials.HADAL_RIFT, ArmorItem.Type.HELMET,
+                    new Item.Properties().durability(ArmorItem.Type.HELMET.getDurability(33)))
+    );
+
+    public static final DeferredItem<Item> HADAL_RIFT_SHELL = ITEMS.register(
+            "hadal_rift_shell",
+            () -> new HadalRiftArmorItem(ModArmorMaterials.HADAL_RIFT, ArmorItem.Type.CHESTPLATE,
+                    new Item.Properties().durability(ArmorItem.Type.CHESTPLATE.getDurability(33)))
+    );
+
+    public static final DeferredItem<Item> HADAL_RIFT_GREAVES = ITEMS.register(
+            "hadal_rift_greaves",
+            () -> new HadalRiftArmorItem(ModArmorMaterials.HADAL_RIFT, ArmorItem.Type.LEGGINGS,
+                    new Item.Properties().durability(ArmorItem.Type.LEGGINGS.getDurability(33)))
+    );
+
+    public static final DeferredItem<Item> HADAL_RIFT_TREADS = ITEMS.register(
+            "hadal_rift_treads",
+            () -> new HadalRiftArmorItem(ModArmorMaterials.HADAL_RIFT, ArmorItem.Type.BOOTS,
+                    new Item.Properties().durability(ArmorItem.Type.BOOTS.getDurability(33)))
+    );
+
+    public static final DeferredItem<Item> VOID_TRENCH_SABRE = ITEMS.register(
+            "void_trench_sabre",
+            () -> new VoidTrenchSabreItem(new Item.Properties().durability(650))
+    );
 }

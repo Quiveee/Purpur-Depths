@@ -75,6 +75,9 @@ public class VoidKelpBlock extends Block implements SimpleWaterloggedBlock {
     ) {
         if (state.getValue(WATERLOGGED)) {
             level.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
+        } else if (neighborState.getFluidState().is(Fluids.WATER)) {
+            level.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
+            state = state.setValue(WATERLOGGED, Boolean.TRUE);
         }
         if (direction == Direction.DOWN && !this.canSurvive(state, level, pos)) {
             return state.getValue(WATERLOGGED) ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState();

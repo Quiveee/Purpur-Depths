@@ -59,8 +59,14 @@ public class ModCreativeTabs {
                         output.accept(ModItems.RIFT_GRASS.get());
                         output.accept(ModItems.RIFT_MOSS.get());
                         output.accept(ModItems.RIFT_SLATE.get());
+                        output.accept(ModItems.RIFT_STONE.get());
                         output.accept(ModItems.RIFT_LANTERN_BULB.get());
                         output.accept(ModItems.RIAFTANT_ORE.get());
+                        output.accept(ModItems.HADAL_RIFT_MASK.get());
+                        output.accept(ModItems.HADAL_RIFT_SHELL.get());
+                        output.accept(ModItems.HADAL_RIFT_GREAVES.get());
+                        output.accept(ModItems.HADAL_RIFT_TREADS.get());
+                        output.accept(ModItems.VOID_TRENCH_SABRE.get());
                     })
                     .build()
     );

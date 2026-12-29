@@ -44,10 +44,21 @@ public class RiftTendrilFeature extends Feature<NoneFeatureConfiguration> {
         for (int i = 0; i < attempts; i++) {
             BlockPos pos = origin.offset(random.nextInt(7) - 3, 0, random.nextInt(7) - 3);
             if (!level.getBlockState(pos).is(Blocks.WATER)) continue;
-            if (!level.getBlockState(pos.below()).is(riftRemainsBlock)) continue;
+            if (!isRiftFloor(level, pos.below(), riftRemainsBlock)) continue;
             level.setBlock(pos, base, 2);
             placed++;
         }
         return placed > 0;
+    }
+
+    private static boolean isRiftFloor(WorldGenLevel level, BlockPos floorPos, Block riftRemainsBlock) {
+        BlockState s = level.getBlockState(floorPos);
+        if (s.is(riftRemainsBlock)) return true;
+        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(s.getBlock());
+        return id.getNamespace().equals("qitbcommand")
+                && (id.getPath().equals("rift_moss")
+                || id.getPath().equals("rift_grass")
+                || id.getPath().equals("rift_slate")
+                || id.getPath().equals("rift_stone"));
     }
 }

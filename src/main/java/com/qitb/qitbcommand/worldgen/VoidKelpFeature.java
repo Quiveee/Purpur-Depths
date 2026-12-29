@@ -39,7 +39,7 @@ public class VoidKelpFeature extends Feature<NoneFeatureConfiguration> {
             base = base.setValue(BlockStateProperties.WATERLOGGED, true);
         }
 
-        if (!level.getBlockState(origin.below()).is(riftRemainsBlock)) return false;
+        if (!isRiftFloor(level, origin.below(), riftRemainsBlock)) return false;
         if (!level.getBlockState(origin).is(Blocks.WATER)) return false;
 
         int height = 2 + random.nextInt(5); // 2..6
@@ -52,5 +52,16 @@ public class VoidKelpFeature extends Feature<NoneFeatureConfiguration> {
             placed++;
         }
         return placed > 0;
+    }
+
+    private static boolean isRiftFloor(WorldGenLevel level, BlockPos floorPos, Block riftRemainsBlock) {
+        BlockState s = level.getBlockState(floorPos);
+        if (s.is(riftRemainsBlock)) return true;
+        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(s.getBlock());
+        return id.getNamespace().equals("qitbcommand")
+                && (id.getPath().equals("rift_moss")
+                || id.getPath().equals("rift_grass")
+                || id.getPath().equals("rift_slate")
+                || id.getPath().equals("rift_stone"));
     }
 }
