@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "minecraft:book" },
+    { "item": "qitbcommand:void_kelp" }
+  ],
+  "result": { "id": "qitbcommand:rift_guide_book", "count": 1 }
+}

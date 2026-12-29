@@ -127,6 +127,8 @@ public class SunkenRiftShipFeature extends Feature<NoneFeatureConfiguration> {
                 ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_lantern_bulb"));
         Block riftCrate = BuiltInRegistries.BLOCK.get(
                 ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_salvage_crate"));
+        Block riftRelayCrate = BuiltInRegistries.BLOCK.get(
+                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_relay_crate"));
 
         if (riftStone == null || riftStone == Blocks.AIR) return false;
         if (riftMoss == null || riftMoss == Blocks.AIR) return false;
@@ -157,15 +159,23 @@ public class SunkenRiftShipFeature extends Feature<NoneFeatureConfiguration> {
         if (crateState != null && crateState.hasProperty(BlockStateProperties.WATERLOGGED)) {
             crateState = crateState.setValue(BlockStateProperties.WATERLOGGED, true);
         }
+        BlockState relayCrateState = (riftRelayCrate != null && riftRelayCrate != Blocks.AIR)
+                ? riftRelayCrate.defaultBlockState() : crateState;
+        if (relayCrateState != null && relayCrateState.hasProperty(BlockStateProperties.WATERLOGGED)) {
+            relayCrateState = relayCrateState.setValue(BlockStateProperties.WATERLOGGED, true);
+        }
 
         Rotation rotation = Rotation.getRandom(random);
         Vec3i size = template.getSize(rotation);
         int originX = cx - size.getX() / 2;
         int originZ = cz - size.getZ() / 2;
 
-        // Sample center + 4 corners of the footprint and anchor to the lowest solid floor
-        // so the hull sits firmly on the seabed instead of hanging/floating over a trench drop.
+        // Sample center + 4 corners of the footprint.
+        // Reject steep cliffs so the hull never gets buried inside a trench wall or floor,
+        // and anchor to the average seabed height so it rests cleanly on top of the floor.
         int minFloor = floorY;
+        int maxFloor = floorY;
+        int sumFloor = 0;
         int[][] corners = {
                 {cx, cz},
                 {originX + 1, originZ + 1},
@@ -178,15 +188,22 @@ public class SunkenRiftShipFeature extends Feature<NoneFeatureConfiguration> {
             if (fy < -56) {
                 return false; // Avoid placing over a bottomless void shaft
             }
-            if (fy < minFloor) {
-                minFloor = fy;
-            }
+            if (fy < minFloor) minFloor = fy;
+            if (fy > maxFloor) maxFloor = fy;
+            sumFloor += fy;
         }
-        floorY = minFloor;
-        BlockPos placeOrigin = new BlockPos(originX, floorY - 1, originZ);
+        if (maxFloor - minFloor > 7) {
+            return false; // Too steep — prevents burying inside trench walls
+        }
+        floorY = Math.round(sumFloor / (float) corners.length);
+        // Ensure open water above center hull spot before placing
+        if (!level.getBlockState(new BlockPos(cx, floorY + 2, cz)).is(Blocks.WATER)) {
+            return false;
+        }
+        BlockPos placeOrigin = new BlockPos(originX, floorY, originZ);
 
         List<BlockPos> chestSpots = new ArrayList<>();
-        BlockState finalCrateState = crateState;
+        BlockState finalRelayState = relayCrateState;
 
         StructurePlaceSettings settings = new StructurePlaceSettings()
                 .setRotation(rotation)
@@ -206,11 +223,11 @@ public class SunkenRiftShipFeature extends Feature<NoneFeatureConfiguration> {
                             return null; // Preserve surrounding rift water
                         }
 
-                        // Replace vanilla chests with Rift Salvage Crates
+                        // Replace vanilla shipwreck chests/barrels with OP Rift Relay Crates
                         if (bs.is(Blocks.CHEST) || bs.is(Blocks.TRAPPED_CHEST) || bs.is(Blocks.BARREL)) {
                             chestSpots.add(relInfo.pos());
-                            if (finalCrateState != null) {
-                                return new StructureTemplate.StructureBlockInfo(relInfo.pos(), finalCrateState, null);
+                            if (finalRelayState != null) {
+                                return new StructureTemplate.StructureBlockInfo(relInfo.pos(), finalRelayState, null);
                             }
                             return null;
                         }
@@ -234,6 +251,7 @@ public class SunkenRiftShipFeature extends Feature<NoneFeatureConfiguration> {
                 });
 
         template.placeInWorld(level, placeOrigin, placeOrigin, settings, random, BLOCK_FLAGS);
+        RiftShipSavedData.get(serverLevel).recordShip(new BlockPos(cx, floorY, cz));
 
         // Scatter additional waterlogged Rift Salvage Crates so the wreck always has 4-10 total
         if (crateState != null) {

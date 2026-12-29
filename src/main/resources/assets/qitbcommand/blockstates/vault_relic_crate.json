@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "qitbcommand:block/vault_relic_crate" }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "qitbcommand:desolate_rifts",
+  "spawners": {
+    "type": "qitbcommand:rift_piranha",
+    "weight": 28,
+    "minCount": 3,
+    "maxCount": 6
+  }
+}

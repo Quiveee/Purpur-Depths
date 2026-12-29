@@ -25,56 +25,65 @@ public class RiftFloaterFeature extends Feature<NoneFeatureConfiguration> {
         RandomSource random = ctx.random();
         BlockPos origin = ctx.origin();
         Block floater = ModBlocks.RIFT_FLOATER.get();
-
-        // Pick a floating height in the mid-water column of the trench
         int seaLevel = level.getSeaLevel();
-        int x = origin.getX() + random.nextInt(12) - 6;
-        int z = origin.getZ() + random.nextInt(12) - 6;
 
-        // Scan upward from seabed to find the floor
-        int floorY = Integer.MIN_VALUE;
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(x, seaLevel - 3, z);
-        while (cursor.getY() > level.getMinBuildHeight() + 4) {
-            BlockState s = level.getBlockState(cursor);
-            if (!s.is(Blocks.WATER) && !s.isAir() && s.isSolid()) {
-                floorY = cursor.getY();
-                break;
+        for (int attempt = 0; attempt < 4; attempt++) {
+            int x = origin.getX() + random.nextInt(16);
+            int z = origin.getZ() + random.nextInt(16);
+
+            // Scan downward from just under sea level to locate solid seabed
+            int floorY = Integer.MIN_VALUE;
+            BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(x, seaLevel - 2, z);
+            while (cursor.getY() > level.getMinBuildHeight() + 3) {
+                BlockState s = level.getBlockState(cursor);
+                if (!s.is(Blocks.WATER) && !s.isAir() && s.isSolid()) {
+                    floorY = cursor.getY();
+                    break;
+                }
+                cursor.move(0, -1, 0);
             }
-            cursor.move(0, -1, 0);
-        }
-        if (floorY == Integer.MIN_VALUE) return false;
+            if (floorY == Integer.MIN_VALUE) continue;
 
-        int minY = floorY + 6; // strictly >= 5 open water blocks beneath (floorY+1..floorY+5)
-        int maxY = seaLevel - 4;
-        if (maxY <= minY) return false;
+            // Strictly >= 5 open water blocks beneath (floorY+1..floorY+5)
+            int minY = floorY + 6;
+            int maxY = seaLevel - 2;
+            if (maxY < minY) continue;
 
-        int targetY = minY + random.nextInt(Math.max(1, maxY - minY));
-        BlockPos pos = new BlockPos(x, targetY, z);
+            int targetY = (maxY == minY) ? minY : minY + random.nextInt(maxY - minY + 1);
+            BlockPos pos = new BlockPos(x, targetY, z);
 
-        // Ensure open water at target, above, and all 5 blocks below
-        if (!level.getBlockState(pos).is(Blocks.WATER)) return false;
-        if (!level.getBlockState(pos.above()).is(Blocks.WATER)) return false;
-        for (int dy = 1; dy <= 5; dy++) {
-            if (!level.getBlockState(pos.below(dy)).is(Blocks.WATER)) {
-                return false;
+            if (!level.getBlockState(pos).is(Blocks.WATER)) continue;
+            if (!level.getBlockState(pos.above()).is(Blocks.WATER)) continue;
+
+            boolean clearBelow = true;
+            for (int dy = 1; dy <= 5; dy++) {
+                if (!level.getBlockState(pos.below(dy)).is(Blocks.WATER)) {
+                    clearBelow = false;
+                    break;
+                }
             }
-        }
+            if (!clearBelow) continue;
 
-        // Anti-clutter spacing check inside current chunk neighborhood
-        BlockPos.MutableBlockPos scan = new BlockPos.MutableBlockPos();
-        for (int dx = -6; dx <= 6; dx += 2) {
-            for (int dz = -6; dz <= 6; dz += 2) {
-                for (int dy = -6; dy <= 6; dy += 2) {
-                    scan.set(x + dx, targetY + dy, z + dz);
-                    if (level.getBlockState(scan).is(floater)) {
-                        return false;
+            // Anti-clutter spacing check
+            boolean crowded = false;
+            BlockPos.MutableBlockPos scan = new BlockPos.MutableBlockPos();
+            for (int dx = -8; dx <= 8 && !crowded; dx += 2) {
+                for (int dz = -8; dz <= 8 && !crowded; dz += 2) {
+                    for (int dy = -4; dy <= 4; dy += 2) {
+                        scan.set(x + dx, targetY + dy, z + dz);
+                        if (level.getBlockState(scan).is(floater)) {
+                            crowded = true;
+                            break;
+                        }
                     }
                 }
             }
-        }
+            if (crowded) continue;
 
-        BlockState state = floater.defaultBlockState().setValue(RiftFloaterBlock.WATERLOGGED, Boolean.TRUE);
-        level.setBlock(pos, state, 2);
-        return true;
+            BlockState state = floater.defaultBlockState().setValue(RiftFloaterBlock.WATERLOGGED, Boolean.TRUE);
+            level.setBlock(pos, state, 2);
+            return true;
+        }
+        return false;
     }
 }

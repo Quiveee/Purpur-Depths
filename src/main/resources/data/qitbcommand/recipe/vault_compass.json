@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "DRD",
+    "ECE",
+    "DRD"
+  ],
+  "key": {
+    "D": { "item": "minecraft:diamond" },
+    "R": { "item": "qitbcommand:riaftant_ore" },
+    "E": { "item": "minecraft:ender_eye" },
+    "C": { "item": "qitbcommand:trench_compass" }
+  },
+  "result": { "id": "qitbcommand:vault_compass", "count": 1 }
+}

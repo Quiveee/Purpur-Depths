@@ -127,7 +127,12 @@ public class OvergrownRiftVaultFeature extends Feature<NoneFeatureConfiguration>
 
         // Central glowing buoy pedestal
         level.setBlock(center.offset(0, -ry + 1, 0), slate, 2);
-        level.setBlock(center.offset(0, -ry + 2, 0), buoy, 2);
+        BlockState relicCrate = ModBlocks.VAULT_RELIC_CRATE.get().defaultBlockState();
+        if (relicCrate.hasProperty(BlockStateProperties.WATERLOGGED)) {
+            relicCrate = relicCrate.setValue(BlockStateProperties.WATERLOGGED, Boolean.TRUE);
+        }
+        level.setBlock(center.offset(0, -ry + 2, 0), relicCrate, 2);
+        level.setBlock(center.offset(0, -ry + 3, 0), buoy, 2);
 
         // 4 guaranteed waterlogged Rift Salvage Crates
         level.setBlock(center.offset(-2, -ry + 1, 4), crate, 2);

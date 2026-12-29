@@ -253,4 +253,22 @@ public class ModItems {
             "hadal_tonic",
             HadalTonicItem::new
     );
+
+    public static final DeferredItem<BlockItem> RIFT_RELAY_CRATE = ITEMS.registerSimpleBlockItem(
+            "rift_relay_crate", ModBlocks.RIFT_RELAY_CRATE
+    );
+
+    public static final DeferredItem<BlockItem> VAULT_RELIC_CRATE = ITEMS.registerSimpleBlockItem(
+            "vault_relic_crate", ModBlocks.VAULT_RELIC_CRATE
+    );
+
+    public static final DeferredItem<Item> VAULT_COMPASS = ITEMS.register(
+            "vault_compass",
+            VaultCompassItem::new
+    );
+
+    public static final DeferredItem<Item> RIFT_GUIDE_BOOK = ITEMS.register(
+            "rift_guide_book",
+            RiftGuideBookItem::new
+    );
 }

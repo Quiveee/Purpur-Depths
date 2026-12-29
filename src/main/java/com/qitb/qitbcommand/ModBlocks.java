@@ -125,4 +125,14 @@ public class ModBlocks {
             "rift_buoy",
             RiftBuoyBlock::new
     );
+
+    public static final DeferredBlock<Block> RIFT_RELAY_CRATE = BLOCKS.register(
+            "rift_relay_crate",
+            RiftRelayCrateBlock::new
+    );
+
+    public static final DeferredBlock<Block> VAULT_RELIC_CRATE = BLOCKS.register(
+            "vault_relic_crate",
+            VaultRelicCrateBlock::new
+    );
 }

@@ -23,6 +23,7 @@ public class ModCreativeTabs {
                 output.accept(ModItems.CRIMSON_ANEMONE_ITEM.get());
                 output.accept(ModItems.RIFT_ANEMONE_ITEM.get());
                 output.accept(ModItems.KELP_ANEMONE_ITEM.get());
+                        output.accept(ModItems.RIFT_GUIDE_BOOK.get());
                         output.accept(ModItems.DISPATCH_DESK.get());
                         output.accept(ModItems.SALVAGE_CRATE.get());
                         output.accept(ModItems.RIFT_SALVAGE_CRATE.get());
@@ -54,6 +55,9 @@ public class ModCreativeTabs {
                         output.accept(ModItems.RIFT_FLOATER_MEMBRANE.get());
                         output.accept(ModItems.RIFT_BUOY.get());
                         output.accept(ModItems.TRENCH_COMPASS.get());
+                        output.accept(ModItems.VAULT_COMPASS.get());
+                        output.accept(ModItems.RIFT_RELAY_CRATE.get());
+                        output.accept(ModItems.VAULT_RELIC_CRATE.get());
                         output.accept(ModItems.HADAL_TONIC.get());
                         output.accept(ModItems.KELP_GRAZER_SPAWN_EGG.get());
                         output.accept(ModItems.KELP_SAC.get());
