@@ -17,7 +17,7 @@ import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterList;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,64 +31,85 @@ import java.util.function.Supplier;
 
 /**
  * Injects qitbcommand:desolate_rifts into the Overworld MultiNoiseBiomeSource
- * as a single contiguous, very rare climate pocket (~0.14% of the world,
- * comparable to mushroom fields).
+ * as a single contiguous, very rare climate pocket (~0.14%, mushroom-island rarity).
  *
- * Strategy:
- *  - Pick ONE existing deep_ocean parameter point.
- *  - Remove it from its old position and insert a narrowed ParameterPoint at
- *    index 0 (so it wins ties inside its tiny climate box) mapped to our biome.
- *  - Shrink continentalness / erosion / weirdness spans around the original
- *    center (~0.42x each axis => ~0.074x volume of one ocean point).
- *  - Rebuild BiomeSource's cached possibleBiomes supplier so /locate biome works.
- *  - Only Overworld is touched; all failures are logged and swallowed.
+ * IMPORTANT: This class subscribes to ServerStartedEvent, NOT ServerAboutToStartEvent.
+ * ServerAboutToStartEvent fires BEFORE MinecraftServer.loadLevel(), so at that time
+ * server.getAllLevels() is empty and the Overworld ServerLevel does not exist yet.
+ * ServerStartedEvent fires AFTER all levels are loaded, so the Overworld biome source
+ * exists and /locate biome will work.
+ *
+ * Idempotent: if our biome is already in possibleBiomes, the injection is skipped.
  */
 @EventBusSubscriber(modid = "qitbcommand")
 public class DesolateRiftsBiomeInjector {
     private static final Logger LOGGER = LoggerFactory.getLogger("qitbcommand");
 
+    /**
+     * Per-axis shrink factor for the chosen ocean parameter point.
+     * 0.42 -> volume ~0.074x -> roughly 0.14% of the world (like mushroom fields).
+     * For testing, temporarily raise this to 0.85 (biome becomes very common)
+     * and revert afterwards.
+     */
+    private static final double SHRINK_FACTOR = 0.42;
+
     @SubscribeEvent
-    public static void onServerAboutToStart(ServerAboutToStartEvent event) {
-        LOGGER.info("DesolateRiftsBiomeInjector: ServerAboutToStartEvent handler fired");
+    public static void onServerStarted(ServerStartedEvent event) {
+        LOGGER.info("DesolateRiftsBiomeInjector: ServerStartedEvent handler fired (SHRINK_FACTOR={})",
+                SHRINK_FACTOR);
         try {
             MinecraftServer server = event.getServer();
+
             ResourceKey<Biome> key = ResourceKey.create(Registries.BIOME,
                     ResourceLocation.fromNamespaceAndPath("qitbcommand", "desolate_rifts"));
             Optional<Holder.Reference<Biome>> holderOpt = server.registryAccess()
                     .registryOrThrow(Registries.BIOME).getHolder(key);
+            LOGGER.info("DesolateRiftsBiomeInjector: biome registry lookup present={}", holderOpt.isPresent());
             if (holderOpt.isEmpty()) {
                 LOGGER.warn("qitbcommand:desolate_rifts biome not present in registry; skipping injection");
                 return;
             }
             Holder<Biome> ourBiome = holderOpt.get();
 
+            int levelsSeen = 0;
+            int overworldsSeen = 0;
+            int injected = 0;
             for (ServerLevel level : server.getAllLevels()) {
+                levelsSeen++;
                 if (level.dimension() != Level.OVERWORLD) {
                     continue;
                 }
+                overworldsSeen++;
                 try {
                     ChunkGenerator gen = level.getChunkSource().getGenerator();
-                    if (gen.getBiomeSource() instanceof MultiNoiseBiomeSource mnbs) {
-                        injectIntoMultiNoise(mnbs, ourBiome);
+                    BiomeSource bs = gen.getBiomeSource();
+                    LOGGER.info("DesolateRiftsBiomeInjector: Overworld biome source class = {}",
+                            bs.getClass().getName());
+                    if (bs instanceof MultiNoiseBiomeSource mnbs) {
+                        if (injectIntoMultiNoise(mnbs, ourBiome)) {
+                            injected++;
+                        }
                     } else {
-                        LOGGER.info("Overworld biome source is not MultiNoiseBiomeSource (was {}); skipping",
-                                gen.getBiomeSource().getClass().getName());
+                        LOGGER.warn("Overworld biome source is not MultiNoiseBiomeSource (was {}); skipping",
+                                bs.getClass().getName());
                     }
                 } catch (Throwable t) {
-                    LOGGER.warn("Failed biome injection for Overworld: {}", t.toString());
+                    LOGGER.warn("Failed biome injection for Overworld: {}", t.toString(), t);
                 }
             }
+            LOGGER.info("DesolateRiftsBiomeInjector: levelsSeen={} overworldsSeen={} injected={}",
+                    levelsSeen, overworldsSeen, injected);
         } catch (Throwable t) {
-            LOGGER.warn("Failed desolate_rifts biome injection: {}", t.toString());
+            LOGGER.warn("Failed desolate_rifts biome injection: {}", t.toString(), t);
         }
     }
 
     @SuppressWarnings("unchecked")
-    private static void injectIntoMultiNoise(MultiNoiseBiomeSource source, Holder<Biome> ourBiome) {
+    private static boolean injectIntoMultiNoise(MultiNoiseBiomeSource source, Holder<Biome> ourBiome) {
         try {
             if (source.possibleBiomes().contains(ourBiome)) {
-                LOGGER.info("desolate_rifts already present in possibleBiomes; skipping injection");
-                return;
+                LOGGER.info("desolate_rifts already present in possibleBiomes; skipping injection (idempotent)");
+                return false;
             }
 
             Field eitherField = null;
@@ -100,13 +121,13 @@ public class DesolateRiftsBiomeInjector {
             }
             if (eitherField == null) {
                 LOGGER.warn("Could not locate Either-typed field on MultiNoiseBiomeSource; skipping");
-                return;
+                return false;
             }
             eitherField.setAccessible(true);
             Either<?, ?> either = (Either<?, ?>) eitherField.get(source);
             if (either == null) {
                 LOGGER.warn("MultiNoiseBiomeSource parameters field is null; skipping");
-                return;
+                return false;
             }
 
             Climate.ParameterList<Holder<Biome>> parameterList = null;
@@ -123,14 +144,14 @@ public class DesolateRiftsBiomeInjector {
             }
             if (parameterList == null) {
                 LOGGER.warn("Could not resolve Climate.ParameterList from MultiNoiseBiomeSource; skipping");
-                return;
+                return false;
             }
 
             List<Pair<Climate.ParameterPoint, Holder<Biome>>> original = parameterList.values();
             int chosenIdx = -1;
             for (int idx = 0; idx < original.size(); idx++) {
-                Pair<Climate.ParameterPoint, Holder<Biome>> entry = original.get(idx);
-                Optional<ResourceLocation> loc = entry.getSecond().unwrapKey().map(k -> k.location());
+                Optional<ResourceLocation> loc = original.get(idx).getSecond()
+                        .unwrapKey().map(k -> k.location());
                 if (loc.isPresent() && loc.get().getPath().equals("deep_ocean")) {
                     chosenIdx = idx;
                     break;
@@ -138,8 +159,8 @@ public class DesolateRiftsBiomeInjector {
             }
             if (chosenIdx == -1) {
                 for (int idx = 0; idx < original.size(); idx++) {
-                    Pair<Climate.ParameterPoint, Holder<Biome>> entry = original.get(idx);
-                    Optional<ResourceLocation> loc = entry.getSecond().unwrapKey().map(k -> k.location());
+                    Optional<ResourceLocation> loc = original.get(idx).getSecond()
+                            .unwrapKey().map(k -> k.location());
                     if (loc.isPresent() && loc.get().getPath().equals("deep_lukewarm_ocean")) {
                         chosenIdx = idx;
                         break;
@@ -148,14 +169,13 @@ public class DesolateRiftsBiomeInjector {
             }
             if (chosenIdx == -1) {
                 LOGGER.warn("No deep_ocean / deep_lukewarm_ocean parameter point found; skipping");
-                return;
+                return false;
             }
 
             Climate.ParameterPoint origPoint = original.get(chosenIdx).getFirst();
-            double shrink = 0.42;
-            Climate.Parameter narrowCont = narrow(origPoint.continentalness(), shrink);
-            Climate.Parameter narrowErosion = narrow(origPoint.erosion(), shrink);
-            Climate.Parameter narrowWeird = narrow(origPoint.weirdness(), shrink);
+            Climate.Parameter narrowCont = narrow(origPoint.continentalness(), SHRINK_FACTOR);
+            Climate.Parameter narrowErosion = narrow(origPoint.erosion(), SHRINK_FACTOR);
+            Climate.Parameter narrowWeird = narrow(origPoint.weirdness(), SHRINK_FACTOR);
 
             Climate.ParameterPoint rarePoint = new Climate.ParameterPoint(
                     origPoint.temperature(),
@@ -169,7 +189,6 @@ public class DesolateRiftsBiomeInjector {
 
             List<Pair<Climate.ParameterPoint, Holder<Biome>>> newList =
                     new ArrayList<>(original.size());
-            // Insert at index 0 to win ties inside the narrow climate box.
             newList.add(Pair.of(rarePoint, ourBiome));
             for (int idx = 0; idx < original.size(); idx++) {
                 if (idx == chosenIdx) continue;
@@ -180,7 +199,6 @@ public class DesolateRiftsBiomeInjector {
                     new Climate.ParameterList<>(newList);
             eitherField.set(source, Either.left(newParamList));
 
-            // Rebuild BiomeSource.possibleBiomes cache so /locate biome sees our biome.
             Field supplierField = null;
             for (Field f : BiomeSource.class.getDeclaredFields()) {
                 if (Supplier.class.isAssignableFrom(f.getType())) {
@@ -190,7 +208,7 @@ public class DesolateRiftsBiomeInjector {
             }
             if (supplierField == null) {
                 LOGGER.warn("Could not locate possibleBiomes Supplier field on BiomeSource");
-                return;
+                return false;
             }
             supplierField.setAccessible(true);
             Supplier<?> curSupplier = (Supplier<?>) supplierField.get(source);
@@ -207,10 +225,12 @@ public class DesolateRiftsBiomeInjector {
             supplierField.set(source, (Supplier<Set<Holder<Biome>>>) () -> updated);
 
             boolean verified = source.possibleBiomes().contains(ourBiome);
-            LOGGER.info("Injected rare desolate_rifts at index 0 (removed ocean entry {}, shrink={} per axis); possibleBiomes contains biome = {}",
-                    chosenIdx, shrink, verified);
+            LOGGER.info("Injected rare desolate_rifts at index 0 (removed ocean entry {}, shrink={} per axis); "
+                    + "possibleBiomes contains biome = {}", chosenIdx, SHRINK_FACTOR, verified);
+            return verified;
         } catch (Throwable t) {
-            LOGGER.warn("Reflection-based biome injection failed: {}", t.toString());
+            LOGGER.warn("Reflection-based biome injection failed: {}", t.toString(), t);
+            return false;
         }
     }
 

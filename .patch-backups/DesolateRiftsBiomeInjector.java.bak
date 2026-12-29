@@ -30,26 +30,22 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * Injects qitbcommand:desolate_rifts into the Overworld MultiNoiseBiomeSource.
+ * Injects qitbcommand:desolate_rifts into the Overworld MultiNoiseBiomeSource
+ * as a single contiguous, very rare climate pocket (~0.14% of the world,
+ * comparable to mushroom fields).
  *
- * Registering with @EventBusSubscriber (game bus by default in NeoForge 1.21.1)
- * guarantees ServerAboutToStartEvent fires here. We:
- *   1. replace every 3rd ocean parameter point (deep_ocean, deep_cold_ocean,
- *      deep_lukewarm_ocean, deep_frozen_ocean) with desolate_rifts so /locate
- *      biome can actually find it;
- *   2. rebuild BiomeSource's cached possibleBiomes supplier so /locate biome
- *      sees our biome before scanning chunks (without this /locate always fails
- *      with "could not find a biome ... within reasonable distance");
- *   3. swallow all failures via LOGGER.warn so server startup can never crash.
+ * Strategy:
+ *  - Pick ONE existing deep_ocean parameter point.
+ *  - Remove it from its old position and insert a narrowed ParameterPoint at
+ *    index 0 (so it wins ties inside its tiny climate box) mapped to our biome.
+ *  - Shrink continentalness / erosion / weirdness spans around the original
+ *    center (~0.42x each axis => ~0.074x volume of one ocean point).
+ *  - Rebuild BiomeSource's cached possibleBiomes supplier so /locate biome works.
+ *  - Only Overworld is touched; all failures are logged and swallowed.
  */
 @EventBusSubscriber(modid = "qitbcommand")
 public class DesolateRiftsBiomeInjector {
     private static final Logger LOGGER = LoggerFactory.getLogger("qitbcommand");
-    private static final Set<String> OCEAN_PATHS = Set.of(
-            "deep_ocean",
-            "deep_cold_ocean",
-            "deep_lukewarm_ocean",
-            "deep_frozen_ocean");
 
     @SubscribeEvent
     public static void onServerAboutToStart(ServerAboutToStartEvent event) {
@@ -91,11 +87,10 @@ public class DesolateRiftsBiomeInjector {
     private static void injectIntoMultiNoise(MultiNoiseBiomeSource source, Holder<Biome> ourBiome) {
         try {
             if (source.possibleBiomes().contains(ourBiome)) {
-                LOGGER.info("desolate_rifts already present in possibleBiomes; skipping injection (idempotent)");
+                LOGGER.info("desolate_rifts already present in possibleBiomes; skipping injection");
                 return;
             }
 
-            // Locate the Either-typed parameters field on MultiNoiseBiomeSource.
             Field eitherField = null;
             for (Field f : MultiNoiseBiomeSource.class.getDeclaredFields()) {
                 if (Either.class.isAssignableFrom(f.getType())) {
@@ -114,7 +109,6 @@ public class DesolateRiftsBiomeInjector {
                 return;
             }
 
-            // Resolve the active Climate.ParameterList from either side of the Either.
             Climate.ParameterList<Holder<Biome>> parameterList = null;
             Object leftVal = either.left().orElse(null);
             if (leftVal instanceof Climate.ParameterList<?> pl) {
@@ -132,40 +126,61 @@ public class DesolateRiftsBiomeInjector {
                 return;
             }
 
-            // Replace every 3rd ocean parameter point with our biome.
             List<Pair<Climate.ParameterPoint, Holder<Biome>>> original = parameterList.values();
-            List<Pair<Climate.ParameterPoint, Holder<Biome>>> newList =
-                    new ArrayList<>(original.size());
-            int oceanCount = 0;
-            int replaced = 0;
-            for (Pair<Climate.ParameterPoint, Holder<Biome>> entry : original) {
-                boolean isOcean = entry.getSecond().unwrapKey()
-                        .map(k -> OCEAN_PATHS.contains(k.location().getPath()))
-                        .orElse(false);
-                if (isOcean) {
-                    if (oceanCount % 3 == 0) {
-                        newList.add(Pair.of(entry.getFirst(), ourBiome));
-                        replaced++;
-                    } else {
-                        newList.add(entry);
-                    }
-                    oceanCount++;
-                } else {
-                    newList.add(entry);
+            int chosenIdx = -1;
+            for (int idx = 0; idx < original.size(); idx++) {
+                Pair<Climate.ParameterPoint, Holder<Biome>> entry = original.get(idx);
+                Optional<ResourceLocation> loc = entry.getSecond().unwrapKey().map(k -> k.location());
+                if (loc.isPresent() && loc.get().getPath().equals("deep_ocean")) {
+                    chosenIdx = idx;
+                    break;
                 }
             }
-            LOGGER.info("Replaced {} of {} ocean parameter points with qitbcommand:desolate_rifts",
-                    replaced, oceanCount);
-            if (replaced == 0) {
-                LOGGER.warn("No ocean parameter points matched; skipping injection");
+            if (chosenIdx == -1) {
+                for (int idx = 0; idx < original.size(); idx++) {
+                    Pair<Climate.ParameterPoint, Holder<Biome>> entry = original.get(idx);
+                    Optional<ResourceLocation> loc = entry.getSecond().unwrapKey().map(k -> k.location());
+                    if (loc.isPresent() && loc.get().getPath().equals("deep_lukewarm_ocean")) {
+                        chosenIdx = idx;
+                        break;
+                    }
+                }
+            }
+            if (chosenIdx == -1) {
+                LOGGER.warn("No deep_ocean / deep_lukewarm_ocean parameter point found; skipping");
                 return;
+            }
+
+            Climate.ParameterPoint origPoint = original.get(chosenIdx).getFirst();
+            double shrink = 0.42;
+            Climate.Parameter narrowCont = narrow(origPoint.continentalness(), shrink);
+            Climate.Parameter narrowErosion = narrow(origPoint.erosion(), shrink);
+            Climate.Parameter narrowWeird = narrow(origPoint.weirdness(), shrink);
+
+            Climate.ParameterPoint rarePoint = new Climate.ParameterPoint(
+                    origPoint.temperature(),
+                    origPoint.humidity(),
+                    narrowCont,
+                    narrowErosion,
+                    origPoint.depth(),
+                    narrowWeird,
+                    origPoint.offset()
+            );
+
+            List<Pair<Climate.ParameterPoint, Holder<Biome>>> newList =
+                    new ArrayList<>(original.size());
+            // Insert at index 0 to win ties inside the narrow climate box.
+            newList.add(Pair.of(rarePoint, ourBiome));
+            for (int idx = 0; idx < original.size(); idx++) {
+                if (idx == chosenIdx) continue;
+                newList.add(original.get(idx));
             }
 
             Climate.ParameterList<Holder<Biome>> newParamList =
                     new Climate.ParameterList<>(newList);
             eitherField.set(source, Either.left(newParamList));
 
-            // Fix /locate biome: rebuild BiomeSource's cached possibleBiomes supplier.
+            // Rebuild BiomeSource.possibleBiomes cache so /locate biome sees our biome.
             Field supplierField = null;
             for (Field f : BiomeSource.class.getDeclaredFields()) {
                 if (Supplier.class.isAssignableFrom(f.getType())) {
@@ -192,9 +207,21 @@ public class DesolateRiftsBiomeInjector {
             supplierField.set(source, (Supplier<Set<Holder<Biome>>>) () -> updated);
 
             boolean verified = source.possibleBiomes().contains(ourBiome);
-            LOGGER.info("possibleBiomes supplier updated; desolate_rifts present = {}", verified);
+            LOGGER.info("Injected rare desolate_rifts at index 0 (removed ocean entry {}, shrink={} per axis); possibleBiomes contains biome = {}",
+                    chosenIdx, shrink, verified);
         } catch (Throwable t) {
             LOGGER.warn("Reflection-based biome injection failed: {}", t.toString());
         }
+    }
+
+    private static Climate.Parameter narrow(Climate.Parameter p, double factor) {
+        long span = p.max() - p.min();
+        if (span <= 1) return p;
+        long center = p.min() + span / 2;
+        long newHalf = Math.max(1L, Math.round(span * factor / 2.0));
+        long newMin = Math.max(p.min(), center - newHalf);
+        long newMax = Math.min(p.max(), center + newHalf);
+        if (newMin >= newMax) return p;
+        return new Climate.Parameter(newMin, newMax);
     }
 }
