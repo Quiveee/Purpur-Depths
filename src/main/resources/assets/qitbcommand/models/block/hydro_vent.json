@@ -1,1 +1,204 @@
-{ "parent": "minecraft:block/cube_all", "textures": { "all": "qitbcommand:block/hydro_vent" } }
+{
+  "textures": {
+    "chimney": "qitbcommand:block/hydro_vent_chimney",
+    "cap": "qitbcommand:block/hydro_vent_cap",
+    "core": "qitbcommand:block/hydro_vent_core",
+    "particle": "qitbcommand:block/hydro_vent_chimney"
+  },
+  "elements": [
+    {
+      "name": "base_mound_lower",
+      "from": [3, 0, 3],
+      "to": [13, 1.5, 13],
+      "faces": {
+        "north": { "uv": [3, 14, 13, 16], "texture": "#cap" },
+        "east":  { "uv": [3, 14, 13, 16], "texture": "#cap" },
+        "south": { "uv": [3, 14, 13, 16], "texture": "#cap" },
+        "west":  { "uv": [3, 14, 13, 16], "texture": "#cap" },
+        "up":    { "uv": [3, 3, 13, 13],  "texture": "#cap" },
+        "down":  { "uv": [3, 3, 13, 13],  "texture": "#cap", "cullface": "down" }
+      }
+    },
+    {
+      "name": "base_mound_upper",
+      "from": [4, 1.5, 4],
+      "to": [12, 3, 12],
+      "faces": {
+        "north": { "uv": [4, 12, 12, 14], "texture": "#cap" },
+        "east":  { "uv": [4, 12, 12, 14], "texture": "#cap" },
+        "south": { "uv": [4, 12, 12, 14], "texture": "#cap" },
+        "west":  { "uv": [4, 12, 12, 14], "texture": "#cap" },
+        "up":    { "uv": [4, 4, 12, 12],  "texture": "#cap" }
+      }
+    },
+    {
+      "name": "chimney_lower",
+      "from": [5, 3, 5],
+      "to": [11, 14, 11],
+      "faces": {
+        "north": { "uv": [5, 5, 11, 16], "texture": "#chimney" },
+        "east":  { "uv": [5, 5, 11, 16], "texture": "#chimney" },
+        "south": { "uv": [5, 5, 11, 16], "texture": "#chimney" },
+        "west":  { "uv": [5, 5, 11, 16], "texture": "#chimney" },
+        "up":    { "uv": [5, 5, 11, 11], "texture": "#cap" }
+      }
+    },
+    {
+      "name": "chimney_upper",
+      "from": [5.5, 14, 5.5],
+      "to": [10.5, 22, 10.5],
+      "faces": {
+        "north": { "uv": [5, 0, 10, 8],  "texture": "#chimney" },
+        "east":  { "uv": [5, 0, 10, 8],  "texture": "#chimney" },
+        "south": { "uv": [5, 0, 10, 8],  "texture": "#chimney" },
+        "west":  { "uv": [5, 0, 10, 8],  "texture": "#chimney" }
+      }
+    },
+    {
+      "name": "flange_cap_body",
+      "from": [4, 22, 4],
+      "to": [12, 24.5, 12],
+      "faces": {
+        "north": { "uv": [4, 6, 12, 9],  "texture": "#cap" },
+        "east":  { "uv": [4, 6, 12, 9],  "texture": "#cap" },
+        "south": { "uv": [4, 6, 12, 9],  "texture": "#cap" },
+        "west":  { "uv": [4, 6, 12, 9],  "texture": "#cap" },
+        "up":    { "uv": [4, 4, 12, 12], "texture": "#cap" },
+        "down":  { "uv": [4, 4, 12, 12], "texture": "#cap" }
+      }
+    },
+    {
+      "name": "flange_cap_shoulder_n",
+      "from": [4, 24.5, 4],
+      "to": [12, 25, 6.5],
+      "faces": {
+        "north": { "uv": [4, 5, 12, 6],  "texture": "#cap" },
+        "east":  { "uv": [4, 5, 7, 6],   "texture": "#cap" },
+        "south": { "uv": [4, 5, 12, 6],  "texture": "#cap" },
+        "west":  { "uv": [4, 5, 7, 6],   "texture": "#cap" },
+        "up":    { "uv": [4, 4, 12, 7],  "texture": "#cap" }
+      }
+    },
+    {
+      "name": "flange_cap_shoulder_s",
+      "from": [4, 24.5, 9.5],
+      "to": [12, 25, 12],
+      "faces": {
+        "north": { "uv": [4, 5, 12, 6],  "texture": "#cap" },
+        "east":  { "uv": [9, 5, 12, 6],  "texture": "#cap" },
+        "south": { "uv": [4, 5, 12, 6],  "texture": "#cap" },
+        "west":  { "uv": [9, 5, 12, 6],  "texture": "#cap" },
+        "up":    { "uv": [4, 9, 12, 12], "texture": "#cap" }
+      }
+    },
+    {
+      "name": "flange_cap_shoulder_w",
+      "from": [4, 24.5, 6.5],
+      "to": [6.5, 25, 9.5],
+      "faces": {
+        "west":  { "uv": [6, 5, 9, 6], "texture": "#cap" },
+        "east":  { "uv": [6, 5, 9, 6], "texture": "#cap" },
+        "up":    { "uv": [4, 6, 7, 9], "texture": "#cap" }
+      }
+    },
+    {
+      "name": "flange_cap_shoulder_e",
+      "from": [9.5, 24.5, 6.5],
+      "to": [12, 25, 9.5],
+      "faces": {
+        "west":  { "uv": [6, 5, 9, 6],  "texture": "#cap" },
+        "east":  { "uv": [6, 5, 9, 6],  "texture": "#cap" },
+        "up":    { "uv": [9, 6, 12, 9], "texture": "#cap" }
+      }
+    },
+    {
+      "name": "vent_throat_core",
+      "from": [6.5, 24.5, 6.5],
+      "to": [9.5, 24.8, 9.5],
+      "faces": {
+        "up": { "uv": [2, 2, 14, 14], "texture": "#core" }
+      }
+    },
+    {
+      "name": "rim_lip_n",
+      "from": [5.5, 25, 5.5],
+      "to": [10.5, 26, 6.5],
+      "faces": {
+        "north": { "uv": [5, 0, 10, 1], "texture": "#cap" },
+        "east":  { "uv": [5, 0, 6, 1],  "texture": "#cap" },
+        "south": { "uv": [5, 0, 10, 1], "texture": "#cap" },
+        "west":  { "uv": [5, 0, 6, 1],  "texture": "#cap" },
+        "up":    { "uv": [5, 5, 10, 6], "texture": "#cap" }
+      }
+    },
+    {
+      "name": "rim_lip_s",
+      "from": [5.5, 25, 9.5],
+      "to": [10.5, 26, 10.5],
+      "faces": {
+        "north": { "uv": [5, 0, 10, 1],  "texture": "#cap" },
+        "east":  { "uv": [9, 0, 10, 1],  "texture": "#cap" },
+        "south": { "uv": [5, 0, 10, 1],  "texture": "#cap" },
+        "west":  { "uv": [9, 0, 10, 1],  "texture": "#cap" },
+        "up":    { "uv": [5, 9, 10, 10], "texture": "#cap" }
+      }
+    },
+    {
+      "name": "rim_lip_w",
+      "from": [5.5, 25, 6.5],
+      "to": [6.5, 26, 9.5],
+      "faces": {
+        "west": { "uv": [6, 0, 9, 1], "texture": "#cap" },
+        "east": { "uv": [6, 0, 9, 1], "texture": "#cap" },
+        "up":   { "uv": [5, 6, 6, 9], "texture": "#cap" }
+      }
+    },
+    {
+      "name": "rim_lip_e",
+      "from": [9.5, 25, 6.5],
+      "to": [10.5, 26, 9.5],
+      "faces": {
+        "west": { "uv": [6, 0, 9, 1],  "texture": "#cap" },
+        "east": { "uv": [6, 0, 9, 1],  "texture": "#cap" },
+        "up":   { "uv": [9, 6, 10, 9], "texture": "#cap" }
+      }
+    }
+  ],
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [65, 45, 0],
+      "translation": [0, 2, 1],
+      "scale": [0.35, 0.35, 0.35]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [65, 45, 0],
+      "translation": [0, 2, 1],
+      "scale": [0.35, 0.35, 0.35]
+    },
+    "firstperson_righthand": {
+      "rotation": [0, 45, 0],
+      "translation": [0, 1, 0],
+      "scale": [0.38, 0.38, 0.38]
+    },
+    "firstperson_lefthand": {
+      "rotation": [0, 225, 0],
+      "translation": [0, 1, 0],
+      "scale": [0.38, 0.38, 0.38]
+    },
+    "gui": {
+      "rotation": [28, 225, 0],
+      "translation": [0, -2, 0],
+      "scale": [0.55, 0.55, 0.55]
+    },
+    "ground": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 2, 0],
+      "scale": [0.3, 0.3, 0.3]
+    },
+    "fixed": {
+      "rotation": [0, 0, 0],
+      "translation": [0, -2, 0],
+      "scale": [0.45, 0.45, 0.45]
+    }
+  }
+}

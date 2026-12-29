@@ -7,7 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -20,51 +20,81 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.BlockHitResult;
 
 import java.util.Random;
 
 public class HydroVentBlock extends Block {
     private static final Random RNG = new Random();
+    private static final int MAX_PLUME_HEIGHT = 16;
 
     public HydroVentBlock() {
         super(BlockBehaviour.Properties.of()
                 .strength(2.5f, 6.0f)
                 .sound(SoundType.BASALT)
-                .noOcclusion()
-                .lightLevel(s -> 12));
+                .lightLevel(s -> 12)
+                .noOcclusion());
     }
 
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-        long time = level.getGameTime();
-        int depth = Mth.clamp(level.getSeaLevel() - pos.getY(), 0, 160);
-        double depthScale = 1.0D + depth / 80.0D;
-        double pulse = 0.5D + 0.5D * Math.sin(time * 0.16D);
+        if (!level.isClientSide) return;
 
-        if (time % 3L == 0L) {
-            double side = random.nextDouble() * 0.6D - 0.3D;
-            level.addParticle(ParticleTypes.BUBBLE_COLUMN_UP,
-                    pos.getX() + 0.5D + side,
-                    pos.getY() + 0.8D,
-                    pos.getZ() + 0.5D + random.nextDouble() * 0.4D - 0.2D,
-                    0.0D, 0.08D * depthScale, 0.0D);
+        BlockPos mouthPos = pos.above();
+        FluidState mouthFluid = level.getFluidState(mouthPos);
+        BlockState mouthState = level.getBlockState(mouthPos);
+        if (!mouthFluid.is(FluidTags.WATER) || !mouthState.getCollisionShape(level, mouthPos).isEmpty()) {
+            return;
         }
 
-        if (random.nextFloat() < 0.35F) {
-            level.addParticle(ParticleTypes.SMOKE,
-                    pos.getX() + 0.5D + random.nextGaussian() * 0.25D,
-                    pos.getY() + 0.7D,
-                    pos.getZ() + 0.5D + random.nextGaussian() * 0.25D,
-                    0.0D, 0.015D * depthScale, 0.0D);
+        double mouthY = pos.getY() + 1.65;
+        int openWaterBlocks = 0;
+        for (int dy = 1; dy <= MAX_PLUME_HEIGHT; dy++) {
+            BlockPos checkPos = pos.above(dy);
+            FluidState fs = level.getFluidState(checkPos);
+            BlockState bs = level.getBlockState(checkPos);
+            if (!fs.is(FluidTags.WATER) || !bs.getCollisionShape(level, checkPos).isEmpty()) {
+                break;
+            }
+            openWaterBlocks++;
         }
 
-        if (time % 5L == 0L) {
-            level.addParticle(ParticleTypes.GLOW,
-                    pos.getX() + 0.5D + random.nextGaussian() * 0.2D,
-                    pos.getY() + 0.25D + pulse * 0.2D,
-                    pos.getZ() + 0.5D + random.nextGaussian() * 0.2D,
-                    0.0D, 0.01D, 0.0D);
+        double waterCeilingY = pos.getY() + 1.0 + openWaterBlocks;
+        double maxSpawnY = waterCeilingY - 0.35;
+        if (maxSpawnY <= mouthY - 0.1) {
+            return;
+        }
+
+        double availableHeight = Math.max(0.0, waterCeilingY - mouthY);
+        double scaledVelY = Math.min(0.06, Math.max(0.015, availableHeight * 0.008));
+
+        double cx = pos.getX() + 0.5;
+        double cz = pos.getZ() + 0.5;
+
+        // Primary puff from the recessed chimney mouth
+        double ox = (random.nextDouble() - 0.5) * 0.16;
+        double oz = (random.nextDouble() - 0.5) * 0.16;
+        level.addParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, cx + ox, mouthY, cz + oz, 0.0, scaledVelY, 0.0);
+
+        // Additional submerged plume puffs strictly beneath the water surface / ceiling
+        int extraPuffs = Math.min(3, Math.max(1, openWaterBlocks / 3));
+        for (int i = 0; i < extraPuffs; i++) {
+            double t = random.nextDouble();
+            double py = mouthY + t * (maxSpawnY - mouthY);
+            if (py >= maxSpawnY) continue;
+
+            double spread = 0.12 + t * 0.25;
+            double px = cx + (random.nextDouble() - 0.5) * spread;
+            double pz = cz + (random.nextDouble() - 0.5) * spread;
+            double remaining = Math.max(0.0, maxSpawnY - py);
+            double puffVelY = Math.min(0.045, Math.max(0.01, remaining * 0.008));
+
+            level.addParticle(
+                    random.nextBoolean() ? ParticleTypes.CAMPFIRE_COSY_SMOKE : ParticleTypes.LARGE_SMOKE,
+                    px, py, pz,
+                    0.0, puffVelY, 0.0
+            );
         }
     }
 

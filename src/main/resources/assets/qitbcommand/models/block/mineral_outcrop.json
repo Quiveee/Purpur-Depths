@@ -1,1 +1,159 @@
-{ "parent": "minecraft:block/cube_all", "textures": { "all": "qitbcommand:block/mineral_outcrop" } }
+{
+  "textures": {
+    "slab": "qitbcommand:block/mineral_outcrop_slab",
+    "ore": "qitbcommand:block/mineral_outcrop_ore",
+    "crystal": "qitbcommand:block/mineral_outcrop_crystal",
+    "particle": "qitbcommand:block/mineral_outcrop_slab"
+  },
+  "elements": [
+    {
+      "name": "slab_base",
+      "from": [1, 0, 1],
+      "to": [15, 5, 15],
+      "faces": {
+        "north": { "uv": [1, 11, 15, 16], "texture": "#slab" },
+        "east":  { "uv": [1, 11, 15, 16], "texture": "#slab" },
+        "south": { "uv": [1, 11, 15, 16], "texture": "#slab" },
+        "west":  { "uv": [1, 11, 15, 16], "texture": "#slab" },
+        "up":    { "uv": [1, 1, 15, 15],  "texture": "#slab" },
+        "down":  { "uv": [1, 1, 15, 15],  "texture": "#slab", "cullface": "down" }
+      }
+    },
+    {
+      "name": "slab_ledge",
+      "from": [2, 5, 2],
+      "to": [12, 7, 13],
+      "faces": {
+        "north": { "uv": [2, 8, 12, 10], "texture": "#slab" },
+        "east":  { "uv": [2, 8, 13, 10], "texture": "#slab" },
+        "south": { "uv": [2, 8, 12, 10], "texture": "#slab" },
+        "west":  { "uv": [2, 8, 13, 10], "texture": "#slab" },
+        "up":    { "uv": [2, 2, 12, 13], "texture": "#slab" }
+      }
+    },
+    {
+      "name": "ore_nodule_a",
+      "from": [3, 7, 3.5],
+      "to": [5.5, 9, 6],
+      "faces": {
+        "north": { "uv": [1, 1, 6, 6],   "texture": "#ore" },
+        "east":  { "uv": [6, 1, 11, 6],  "texture": "#ore" },
+        "south": { "uv": [2, 6, 7, 11],  "texture": "#ore" },
+        "west":  { "uv": [8, 6, 13, 11], "texture": "#ore" },
+        "up":    { "uv": [1, 8, 6, 13],  "texture": "#ore" }
+      }
+    },
+    {
+      "name": "ore_nodule_b",
+      "from": [9, 7, 9],
+      "to": [11.5, 8.8, 11.5],
+      "faces": {
+        "north": { "uv": [2, 2, 8, 7],   "texture": "#ore" },
+        "east":  { "uv": [5, 5, 11, 10], "texture": "#ore" },
+        "south": { "uv": [8, 2, 14, 7],  "texture": "#ore" },
+        "west":  { "uv": [1, 9, 7, 14],  "texture": "#ore" },
+        "up":    { "uv": [4, 4, 10, 10], "texture": "#ore" }
+      }
+    },
+    {
+      "name": "ore_nodule_c",
+      "from": [12, 5, 4],
+      "to": [14.5, 7.2, 6.5],
+      "faces": {
+        "north": { "uv": [0, 3, 6, 9],   "texture": "#ore" },
+        "east":  { "uv": [6, 3, 12, 9],  "texture": "#ore" },
+        "south": { "uv": [3, 8, 9, 14],  "texture": "#ore" },
+        "west":  { "uv": [9, 8, 15, 14], "texture": "#ore" },
+        "up":    { "uv": [2, 2, 8, 8],   "texture": "#ore" }
+      }
+    },
+    {
+      "name": "ore_nodule_d",
+      "from": [4, 7, 10],
+      "to": [6.2, 8.5, 12.2],
+      "faces": {
+        "north": { "uv": [4, 1, 9, 5],   "texture": "#ore" },
+        "east":  { "uv": [7, 4, 12, 8],  "texture": "#ore" },
+        "south": { "uv": [1, 7, 6, 11],  "texture": "#ore" },
+        "west":  { "uv": [9, 1, 14, 5],  "texture": "#ore" },
+        "up":    { "uv": [5, 5, 10, 10], "texture": "#ore" }
+      }
+    },
+    {
+      "name": "crystal_spire_main",
+      "from": [6.5, 6.5, 6],
+      "to": [8.5, 14, 8],
+      "rotation": { "origin": [7.5, 6.5, 7], "axis": "z", "angle": -22.5 },
+      "faces": {
+        "north": { "uv": [2, 0, 14, 16], "texture": "#crystal" },
+        "east":  { "uv": [2, 0, 14, 16], "texture": "#crystal" },
+        "south": { "uv": [2, 0, 14, 16], "texture": "#crystal" },
+        "west":  { "uv": [2, 0, 14, 16], "texture": "#crystal" },
+        "up":    { "uv": [2, 2, 10, 10], "texture": "#crystal" }
+      }
+    },
+    {
+      "name": "crystal_spire_east",
+      "from": [12.3, 4.8, 10],
+      "to": [14.0, 11.2, 11.7],
+      "rotation": { "origin": [13.15, 4.8, 10.85], "axis": "x", "angle": 22.5 },
+      "faces": {
+        "north": { "uv": [2, 1, 14, 15], "texture": "#crystal" },
+        "east":  { "uv": [2, 1, 14, 15], "texture": "#crystal" },
+        "south": { "uv": [2, 1, 14, 15], "texture": "#crystal" },
+        "west":  { "uv": [2, 1, 14, 15], "texture": "#crystal" },
+        "up":    { "uv": [2, 2, 10, 10], "texture": "#crystal" }
+      }
+    },
+    {
+      "name": "crystal_spire_west",
+      "from": [4.2, 6.6, 4.2],
+      "to": [5.7, 11.8, 5.7],
+      "rotation": { "origin": [4.95, 6.6, 4.95], "axis": "z", "angle": 22.5 },
+      "faces": {
+        "north": { "uv": [2, 1, 14, 15], "texture": "#crystal" },
+        "east":  { "uv": [2, 1, 14, 15], "texture": "#crystal" },
+        "south": { "uv": [2, 1, 14, 15], "texture": "#crystal" },
+        "west":  { "uv": [2, 1, 14, 15], "texture": "#crystal" },
+        "up":    { "uv": [2, 2, 10, 10], "texture": "#crystal" }
+      }
+    }
+  ],
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [75, 45, 0],
+      "translation": [0, 2.5, 0],
+      "scale": [0.375, 0.375, 0.375]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [75, 45, 0],
+      "translation": [0, 2.5, 0],
+      "scale": [0.375, 0.375, 0.375]
+    },
+    "firstperson_righthand": {
+      "rotation": [0, 45, 0],
+      "translation": [0, 1, 0],
+      "scale": [0.45, 0.45, 0.45]
+    },
+    "firstperson_lefthand": {
+      "rotation": [0, 225, 0],
+      "translation": [0, 1, 0],
+      "scale": [0.45, 0.45, 0.45]
+    },
+    "gui": {
+      "rotation": [30, 225, 0],
+      "translation": [0, 1, 0],
+      "scale": [0.7, 0.7, 0.7]
+    },
+    "ground": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 3, 0],
+      "scale": [0.35, 0.35, 0.35]
+    },
+    "fixed": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 1, 0],
+      "scale": [0.55, 0.55, 0.55]
+    }
+  }
+}
