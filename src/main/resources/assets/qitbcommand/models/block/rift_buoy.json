@@ -1,0 +1,118 @@
+{
+  "textures": {
+    "metal": "qitbcommand:block/rift_buoy_metal",
+    "core": "qitbcommand:block/rift_buoy_core",
+    "particle": "qitbcommand:block/rift_buoy_metal"
+  },
+  "elements": [
+    {
+      "name": "anchor_base",
+      "from": [4, 0, 4],
+      "to": [12, 2.5, 12],
+      "faces": {
+        "north": { "texture": "#metal" },
+        "south": { "texture": "#metal" },
+        "east":  { "texture": "#metal" },
+        "west":  { "texture": "#metal" },
+        "up":    { "texture": "#metal" },
+        "down":  { "texture": "#metal" }
+      }
+    },
+    {
+      "name": "base_neck",
+      "from": [5.5, 2.5, 5.5],
+      "to": [10.5, 4.5, 10.5],
+      "faces": {
+        "north": { "texture": "#metal" },
+        "south": { "texture": "#metal" },
+        "east":  { "texture": "#metal" },
+        "west":  { "texture": "#metal" },
+        "up":    { "texture": "#metal" },
+        "down":  { "texture": "#metal" }
+      }
+    },
+    {
+      "name": "beacon_core",
+      "from": [4.5, 4.5, 4.5],
+      "to": [11.5, 11, 11.5],
+      "faces": {
+        "north": { "texture": "#core" },
+        "south": { "texture": "#core" },
+        "east":  { "texture": "#core" },
+        "west":  { "texture": "#core" },
+        "up":    { "texture": "#core" },
+        "down":  { "texture": "#core" }
+      }
+    },
+    {
+      "name": "strut_nw",
+      "from": [3.75, 4.5, 3.75],
+      "to": [4.75, 11, 4.75],
+      "faces": {
+        "north": { "texture": "#metal" },
+        "south": { "texture": "#metal" },
+        "east":  { "texture": "#metal" },
+        "west":  { "texture": "#metal" }
+      }
+    },
+    {
+      "name": "strut_ne",
+      "from": [11.25, 4.5, 3.75],
+      "to": [12.25, 11, 4.75],
+      "faces": {
+        "north": { "texture": "#metal" },
+        "south": { "texture": "#metal" },
+        "east":  { "texture": "#metal" },
+        "west":  { "texture": "#metal" }
+      }
+    },
+    {
+      "name": "strut_sw",
+      "from": [3.75, 4.5, 11.25],
+      "to": [4.75, 11, 12.25],
+      "faces": {
+        "north": { "texture": "#metal" },
+        "south": { "texture": "#metal" },
+        "east":  { "texture": "#metal" },
+        "west":  { "texture": "#metal" }
+      }
+    },
+    {
+      "name": "strut_se",
+      "from": [11.25, 4.5, 11.25],
+      "to": [12.25, 11, 12.25],
+      "faces": {
+        "north": { "texture": "#metal" },
+        "south": { "texture": "#metal" },
+        "east":  { "texture": "#metal" },
+        "west":  { "texture": "#metal" }
+      }
+    },
+    {
+      "name": "top_cap",
+      "from": [3.5, 11, 3.5],
+      "to": [12.5, 13, 12.5],
+      "faces": {
+        "north": { "texture": "#metal" },
+        "south": { "texture": "#metal" },
+        "east":  { "texture": "#metal" },
+        "west":  { "texture": "#metal" },
+        "up":    { "texture": "#metal" },
+        "down":  { "texture": "#metal" }
+      }
+    },
+    {
+      "name": "finial_knob",
+      "from": [6, 13, 6],
+      "to": [10, 15, 10],
+      "faces": {
+        "north": { "texture": "#core" },
+        "south": { "texture": "#core" },
+        "east":  { "texture": "#core" },
+        "west":  { "texture": "#core" },
+        "up":    { "texture": "#metal" },
+        "down":  { "texture": "#metal" }
+      }
+    }
+  ]
+}

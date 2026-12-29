@@ -231,4 +231,26 @@ public class ModItems {
             "void_trench_sabre",
             () -> new VoidTrenchSabreItem(new Item.Properties().durability(650))
     );
+
+    public static final DeferredItem<BlockItem> RIFT_FLOATER = ITEMS.registerSimpleBlockItem(
+            "rift_floater", ModBlocks.RIFT_FLOATER
+    );
+
+    public static final DeferredItem<Item> RIFT_FLOATER_MEMBRANE = ITEMS.registerSimpleItem(
+            "rift_floater_membrane", new Item.Properties()
+    );
+
+    public static final DeferredItem<BlockItem> RIFT_BUOY = ITEMS.registerSimpleBlockItem(
+            "rift_buoy", ModBlocks.RIFT_BUOY
+    );
+
+    public static final DeferredItem<Item> TRENCH_COMPASS = ITEMS.register(
+            "trench_compass",
+            TrenchCompassItem::new
+    );
+
+    public static final DeferredItem<Item> HADAL_TONIC = ITEMS.register(
+            "hadal_tonic",
+            HadalTonicItem::new
+    );
 }

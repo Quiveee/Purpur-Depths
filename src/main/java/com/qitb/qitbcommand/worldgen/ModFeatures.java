@@ -38,4 +38,10 @@ public class ModFeatures {
     public static final DeferredHolder<Feature<?>, SunkenRiftShipFeature> SUNKEN_RIFT_SHIP =
             FEATURES.register("sunken_rift_ship",
                     () -> new SunkenRiftShipFeature(NoneFeatureConfiguration.CODEC));
+
+    public static final DeferredHolder<Feature<?>, Feature<NoneFeatureConfiguration>> RIFT_FLOATER =
+            FEATURES.register("rift_floater", () -> new RiftFloaterFeature(NoneFeatureConfiguration.CODEC));
+
+    public static final DeferredHolder<Feature<?>, Feature<NoneFeatureConfiguration>> OVERGROWN_RIFT_VAULT =
+            FEATURES.register("overgrown_rift_vault", () -> new OvergrownRiftVaultFeature(NoneFeatureConfiguration.CODEC));
 }

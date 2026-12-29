@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " R ",
+    "MCM",
+    " R "
+  ],
+  "key": {
+    "R": { "item": "qitbcommand:riaftant_ore" },
+    "M": { "item": "qitbcommand:rift_floater_membrane" },
+    "C": { "item": "minecraft:compass" }
+  },
+  "result": { "id": "qitbcommand:trench_compass", "count": 1 }
+}

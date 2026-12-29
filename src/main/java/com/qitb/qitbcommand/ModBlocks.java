@@ -115,4 +115,14 @@ public class ModBlocks {
                     .lightLevel((BlockState state) -> 9)
             )
     );
+
+    public static final DeferredBlock<Block> RIFT_FLOATER = BLOCKS.register(
+            "rift_floater",
+            RiftFloaterBlock::new
+    );
+
+    public static final DeferredBlock<Block> RIFT_BUOY = BLOCKS.register(
+            "rift_buoy",
+            RiftBuoyBlock::new
+    );
 }

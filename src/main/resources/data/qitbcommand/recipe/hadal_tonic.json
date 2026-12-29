@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "qitbcommand:rift_floater_membrane" },
+    { "item": "qitbcommand:void_kelp" },
+    { "item": "minecraft:glass_bottle" }
+  ],
+  "result": { "id": "qitbcommand:hadal_tonic", "count": 1 }
+}

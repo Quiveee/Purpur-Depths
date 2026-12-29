@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " M ",
+    "RTR",
+    " T "
+  ],
+  "key": {
+    "M": { "item": "qitbcommand:rift_floater_membrane" },
+    "R": { "item": "qitbcommand:riaftant_ore" },
+    "T": { "item": "qitbcommand:rift_tendril" }
+  },
+  "result": { "id": "qitbcommand:rift_buoy", "count": 2 }
+}

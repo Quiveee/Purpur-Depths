@@ -50,6 +50,11 @@ public class ModCreativeTabs {
                         output.accept(ModItems.RIFT_REMAINS_ITEM.get());
                         output.accept(ModItems.VOID_KELP_ITEM.get());
                         output.accept(ModItems.RIFT_TENDRIL_ITEM.get());
+                        output.accept(ModItems.RIFT_FLOATER.get());
+                        output.accept(ModItems.RIFT_FLOATER_MEMBRANE.get());
+                        output.accept(ModItems.RIFT_BUOY.get());
+                        output.accept(ModItems.TRENCH_COMPASS.get());
+                        output.accept(ModItems.HADAL_TONIC.get());
                         output.accept(ModItems.KELP_GRAZER_SPAWN_EGG.get());
                         output.accept(ModItems.KELP_SAC.get());
                         output.accept(ModItems.BRINE_FLASK.get());

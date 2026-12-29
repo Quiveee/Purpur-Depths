@@ -3,6 +3,7 @@ package com.qitb.qitbcommand;
 import com.qitb.qitbcommand.client.ClientWorldEffects;
 import com.qitb.qitbcommand.client.CombatFxClient;
 import com.qitb.qitbcommand.client.ModClientEvents;
+import com.qitb.qitbcommand.client.DesolateRiftsAtmosphere;
 import com.qitb.qitbcommand.entity.AbyssalMawEntity;
 import com.qitb.qitbcommand.entity.RiftPiranhaEntity;
 import com.qitb.qitbcommand.entity.RiftSharkEntity;
@@ -93,6 +94,7 @@ public class QitBCommandMod {
         modBus.addListener(ModNetwork::register);
         modBus.addListener(HadalRiftNetwork::register);
         NeoForge.EVENT_BUS.register(ModEvents.class);
+        NeoForge.EVENT_BUS.register(RiftMobIdentityEvents.class);
         NeoForge.EVENT_BUS.register(HadalRiftEvents.class);
         NeoForge.EVENT_BUS.register(ModAdminCommands.class);
         NeoForge.EVENT_BUS.register(OceanSalvageSpawner.class);
@@ -108,6 +110,7 @@ public class QitBCommandMod {
             modBus.addListener(ModClientEvents::registerRenderers);
             NeoForge.EVENT_BUS.register(ClientWorldEffects.class);
             NeoForge.EVENT_BUS.register(CombatFxClient.class);
+            NeoForge.EVENT_BUS.addListener(DesolateRiftsAtmosphere::onClientTick);
         }
     }
 }
