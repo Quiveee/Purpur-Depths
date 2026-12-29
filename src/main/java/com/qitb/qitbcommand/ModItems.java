@@ -125,4 +125,14 @@ public class ModItems {
 
     public static final DeferredItem<Item> RIFTCALLER =
             ITEMS.register("riftcaller", RiftcallerItem::new);
+    public static final DeferredItem<Item> ANEMONE_PETALS = ITEMS.registerSimpleItem(
+            "anemone_petals", new Item.Properties());
+    public static final DeferredItem<Item> CRIMSON_PETALS = ITEMS.registerSimpleItem("crimson_petals", new Item.Properties());
+    public static final DeferredItem<Item> VIOLET_PETALS = ITEMS.registerSimpleItem("violet_petals", new Item.Properties());
+    public static final DeferredItem<Item> EMERALD_PETALS = ITEMS.registerSimpleItem("emerald_petals", new Item.Properties());
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> CRIMSON_ANEMONE_ITEM = ITEMS.registerSimpleBlockItem("crimson_anemone", ModBlocks.CRIMSON_ANEMONE);
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> RIFT_ANEMONE_ITEM = ITEMS.registerSimpleBlockItem("rift_anemone", ModBlocks.RIFT_ANEMONE);
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> KELP_ANEMONE_ITEM = ITEMS.registerSimpleBlockItem("kelp_anemone", ModBlocks.KELP_ANEMONE);
+
+
 }

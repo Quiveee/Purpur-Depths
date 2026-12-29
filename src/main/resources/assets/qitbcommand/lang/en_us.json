@@ -27,5 +27,12 @@
   "item.qitbcommand.rift_shark_spawn_egg": "Rift Shark Spawn Egg",
   "item.qitbcommand.riftfang": "Riftfang Cleaver",
   "entity.qitbcommand.rift_piranha": "Rift Piranha",
-  "item.qitbcommand.riftcaller": "Riftcaller"
+  "item.qitbcommand.riftcaller": "Riftcaller",
+  "item.qitbcommand.anemone_petals": "Anemone Petals",
+  "block.qitbcommand.crimson_anemone": "Crimson Anemone",
+  "block.qitbcommand.rift_anemone": "Rift Anemone",
+  "block.qitbcommand.kelp_anemone": "Kelp Anemone",
+  "item.qitbcommand.crimson_petals": "Crimson Petals",
+  "item.qitbcommand.violet_petals": "Violet Petals",
+  "item.qitbcommand.emerald_petals": "Emerald Petals"
 }

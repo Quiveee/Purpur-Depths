@@ -16,6 +16,13 @@ public class ModCreativeTabs {
                     .title(Component.translatable("itemGroup.qitbcommand"))
                     .icon(() -> ModItems.DISPATCH_DESK.get().getDefaultInstance())
                     .displayItems((params, output) -> {
+                output.accept(ModItems.ANEMONE_PETALS.get());
+                output.accept(ModItems.CRIMSON_PETALS.get());
+                output.accept(ModItems.VIOLET_PETALS.get());
+                output.accept(ModItems.EMERALD_PETALS.get());
+                output.accept(ModItems.CRIMSON_ANEMONE_ITEM.get());
+                output.accept(ModItems.RIFT_ANEMONE_ITEM.get());
+                output.accept(ModItems.KELP_ANEMONE_ITEM.get());
                         output.accept(ModItems.DISPATCH_DESK.get());
                         output.accept(ModItems.SALVAGE_CRATE.get());
                         output.accept(ModItems.SUPPLY_FLARE_GUN.get());

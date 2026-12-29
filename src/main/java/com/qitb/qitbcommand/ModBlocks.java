@@ -51,4 +51,8 @@ public class ModBlocks {
             "glow_anemone",
             GlowAnemoneBlock::new
     );
+    public static final DeferredBlock<CrimsonAnemoneBlock> CRIMSON_ANEMONE = BLOCKS.register("crimson_anemone", CrimsonAnemoneBlock::new);
+    public static final DeferredBlock<RiftAnemoneBlock> RIFT_ANEMONE = BLOCKS.register("rift_anemone", RiftAnemoneBlock::new);
+    public static final DeferredBlock<KelpAnemoneBlock> KELP_ANEMONE = BLOCKS.register("kelp_anemone", KelpAnemoneBlock::new);
+
 }

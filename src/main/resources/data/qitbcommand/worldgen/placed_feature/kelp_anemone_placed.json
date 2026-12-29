@@ -1,0 +1,162 @@
+{
+  "feature": "qitbcommand:kelp_anemone_patch",
+  "placement": [
+    {
+      "type": "minecraft:count",
+      "count": 6
+    },
+    {
+      "type": "minecraft:in_square"
+    },
+    {
+      "type": "minecraft:heightmap",
+      "heightmap": "OCEAN_FLOOR_WG"
+    },
+    {
+      "type": "minecraft:block_predicate_filter",
+      "predicate": {
+        "type": "minecraft:all_of",
+        "predicates": [
+          {
+            "type": "minecraft:matching_fluids",
+            "offset": [
+              0,
+              0,
+              0
+            ],
+            "fluids": "minecraft:water"
+          },
+          {
+            "type": "minecraft:has_sturdy_face",
+            "offset": [
+              0,
+              -1,
+              0
+            ],
+            "direction": "up"
+          },
+          {
+            "type": "minecraft:any_of",
+            "predicates": [
+              {
+                "type": "minecraft:matching_blocks",
+                "offset": [
+                  1,
+                  0,
+                  0
+                ],
+                "blocks": [
+                  "minecraft:kelp",
+                  "minecraft:kelp_plant",
+                  "minecraft:seagrass",
+                  "minecraft:tall_seagrass"
+                ]
+              },
+              {
+                "type": "minecraft:matching_blocks",
+                "offset": [
+                  -1,
+                  0,
+                  0
+                ],
+                "blocks": [
+                  "minecraft:kelp",
+                  "minecraft:kelp_plant",
+                  "minecraft:seagrass",
+                  "minecraft:tall_seagrass"
+                ]
+              },
+              {
+                "type": "minecraft:matching_blocks",
+                "offset": [
+                  0,
+                  0,
+                  1
+                ],
+                "blocks": [
+                  "minecraft:kelp",
+                  "minecraft:kelp_plant",
+                  "minecraft:seagrass",
+                  "minecraft:tall_seagrass"
+                ]
+              },
+              {
+                "type": "minecraft:matching_blocks",
+                "offset": [
+                  0,
+                  0,
+                  -1
+                ],
+                "blocks": [
+                  "minecraft:kelp",
+                  "minecraft:kelp_plant",
+                  "minecraft:seagrass",
+                  "minecraft:tall_seagrass"
+                ]
+              },
+              {
+                "type": "minecraft:matching_blocks",
+                "offset": [
+                  2,
+                  0,
+                  0
+                ],
+                "blocks": [
+                  "minecraft:kelp",
+                  "minecraft:kelp_plant",
+                  "minecraft:seagrass",
+                  "minecraft:tall_seagrass"
+                ]
+              },
+              {
+                "type": "minecraft:matching_blocks",
+                "offset": [
+                  -2,
+                  0,
+                  0
+                ],
+                "blocks": [
+                  "minecraft:kelp",
+                  "minecraft:kelp_plant",
+                  "minecraft:seagrass",
+                  "minecraft:tall_seagrass"
+                ]
+              },
+              {
+                "type": "minecraft:matching_blocks",
+                "offset": [
+                  0,
+                  0,
+                  2
+                ],
+                "blocks": [
+                  "minecraft:kelp",
+                  "minecraft:kelp_plant",
+                  "minecraft:seagrass",
+                  "minecraft:tall_seagrass"
+                ]
+              },
+              {
+                "type": "minecraft:matching_blocks",
+                "offset": [
+                  0,
+                  0,
+                  -2
+                ],
+                "blocks": [
+                  "minecraft:kelp",
+                  "minecraft:kelp_plant",
+                  "minecraft:seagrass",
+                  "minecraft:tall_seagrass"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}
