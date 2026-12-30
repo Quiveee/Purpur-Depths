@@ -22,6 +22,7 @@ final class RiftKrakenModEvents {
     @SubscribeEvent
     public static void onAttributes(EntityAttributeCreationEvent event) {
         event.put(ModEntities.RIFT_KRAKEN.get(), RiftKrakenEntity.createAttributes().build());
+        event.put(ModEntities.RIFT_ARENA_TENTACLE.get(), RiftArenaTentacleEntity.createAttributes().build());
     }
 }
 
@@ -38,6 +39,8 @@ public final class RiftKrakenEvents {
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
+        RiftKrakenEntity.flushPendingDisplayDiscards();
+        RiftArenaTentacleEntity.flushPendingDisplayDiscards();
         if (event.getServer().getTickCount() % 80 != 0) {
             return;
         }

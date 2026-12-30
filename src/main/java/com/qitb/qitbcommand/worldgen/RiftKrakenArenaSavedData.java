@@ -22,6 +22,9 @@ import java.util.Set;
 public class RiftKrakenArenaSavedData extends SavedData {
 
     private static final String DATA_NAME = "qitbcommand_kraken_arenas";
+    public static final double ARENA_INNER_RADIUS = 17.0D;
+    public static final double ARENA_RADIUS = 24.0D;
+    public static final double ARENA_TENTACLE_RING_RADIUS = 22.0D;
     public static final double MIN_SEPARATION_SQ = 1024.0D * 1024.0D;
 
     private final List<BlockPos> arenas = new ArrayList<>();
@@ -48,7 +51,7 @@ public class RiftKrakenArenaSavedData extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
+    public synchronized CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
         ListTag list = new ListTag();
         for (BlockPos p : arenas) {
             list.add(LongTag.valueOf(p.asLong()));
@@ -62,8 +65,13 @@ public class RiftKrakenArenaSavedData extends SavedData {
         return tag;
     }
 
-    public boolean canPlaceAt(BlockPos candidate) {
+    public synchronized boolean canPlaceAt(BlockPos candidate) {
         for (BlockPos p : arenas) {
+            // The deterministic arena center is recorded as soon as any of its chunks
+            // generates, so the arena's own chunks must still be allowed to finish.
+            if (p.equals(candidate)) {
+                continue;
+            }
             if (p.distSqr(candidate) < MIN_SEPARATION_SQ) {
                 return false;
             }
@@ -71,26 +79,29 @@ public class RiftKrakenArenaSavedData extends SavedData {
         return true;
     }
 
-    public void recordArena(BlockPos center) {
-        arenas.add(center.immutable());
-        setDirty();
+    public synchronized void recordArena(BlockPos center) {
+        BlockPos immutable = center.immutable();
+        if (!arenas.contains(immutable)) {
+            arenas.add(immutable);
+            setDirty();
+        }
     }
 
-    public boolean hasAltarPlaced(BlockPos center) {
+    public synchronized boolean hasAltarPlaced(BlockPos center) {
         return altarPlaced.contains(center.asLong());
     }
 
-    public void markAltarPlaced(BlockPos center) {
+    public synchronized void markAltarPlaced(BlockPos center) {
         if (altarPlaced.add(center.asLong())) {
             setDirty();
         }
     }
 
-    public List<BlockPos> getAll() {
-        return Collections.unmodifiableList(arenas);
+    public synchronized List<BlockPos> getAll() {
+        return Collections.unmodifiableList(new ArrayList<>(arenas));
     }
 
-    public BlockPos findNearest(BlockPos origin, double maxRadius) {
+    public synchronized BlockPos findNearest(BlockPos origin, double maxRadius) {
         double bestSq = maxRadius * maxRadius;
         BlockPos best = null;
         for (BlockPos p : arenas) {
