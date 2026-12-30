@@ -67,6 +67,7 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
     private static final double[] DIR_X = new double[8];
     private static final double[] DIR_Z = new double[8];
     private static final double[] REQUIRED_BIOME_RADII = {RIM_OUTER_RADIUS, 36.0D};
+    private static final double FALLBACK_BIOME_RADIUS = 18.0D;
     private static final int[][] CANDIDATE_OFFSETS = buildCandidateOffsets();
 
     private static final ConcurrentHashMap<SiteKey, Optional<ArenaSite>> SITE_CACHE =
@@ -340,22 +341,12 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
         int cellCenterX = regionX * REGION_SIZE + REGION_SIZE / 2;
         int cellCenterZ = regionZ * REGION_SIZE + REGION_SIZE / 2;
 
-        ArenaSite best = null;
-        double bestClearance = -1.0D;
-        for (int[] off : CANDIDATE_OFFSETS) {
-            int cx = cellCenterX + off[0];
-            int cz = cellCenterZ + off[1];
-            if (!isArenaSiteInBiome(biomeSource, sampler, qy, cx, cz)) {
-                continue;
-            }
-            double clearance = measureBiomeClearance(biomeSource, sampler, qy, cx, cz);
-            if (clearance > bestClearance) {
-                bestClearance = clearance;
-                best = new ArenaSite(cx, cz, 0, 0.0D);
-            }
-            if (bestClearance >= MAX_CLEARANCE) {
-                break;
-            }
+        // First pass: strict full-arena footprint (center + radii 24 and 36).
+        CandidateChoice best = findBestCandidate(biomeSource, sampler, qy, cellCenterX, cellCenterZ, true);
+        if (best == null) {
+            // Fallback: slightly narrower basins still fit the arena when its center and
+            // radius-18 ring are inside desolate_rifts; pick the highest-clearance site.
+            best = findBestCandidate(biomeSource, sampler, qy, cellCenterX, cellCenterZ, false);
         }
         if (best == null) {
             return null;
@@ -378,6 +369,30 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
         return new ArenaSite(best.centerX(), best.centerZ(), arenaY, phase);
     }
 
+    private static CandidateChoice findBestCandidate(BiomeSource biomeSource, Climate.Sampler sampler,
+                                                     int qy, int cellCenterX, int cellCenterZ, boolean strict) {
+        CandidateChoice best = null;
+        double requiredRadius = strict ? 36.0D : FALLBACK_BIOME_RADIUS;
+        for (int[] off : CANDIDATE_OFFSETS) {
+            int cx = cellCenterX + off[0];
+            int cz = cellCenterZ + off[1];
+            boolean inside = strict
+                    ? isArenaSiteInBiome(biomeSource, sampler, qy, cx, cz)
+                    : isFallbackSiteInBiome(biomeSource, sampler, qy, cx, cz);
+            if (!inside) {
+                continue;
+            }
+            double clearance = measureBiomeClearance(biomeSource, sampler, qy, cx, cz, requiredRadius);
+            if (best == null || clearance > best.clearance()) {
+                best = new CandidateChoice(cx, cz, clearance);
+            }
+            if (clearance >= MAX_CLEARANCE) {
+                break;
+            }
+        }
+        return best;
+    }
+
     private static boolean isArenaSiteInBiome(BiomeSource biomeSource, Climate.Sampler sampler,
                                               int qy, int cx, int cz) {
         if (!isTargetBiome(biomeSource, sampler, qy, cx, cz)) {
@@ -389,6 +404,12 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
             }
         }
         return true;
+    }
+
+    private static boolean isFallbackSiteInBiome(BiomeSource biomeSource, Climate.Sampler sampler,
+                                                 int qy, int cx, int cz) {
+        return isTargetBiome(biomeSource, sampler, qy, cx, cz)
+                && isBiomeRingClear(biomeSource, sampler, qy, cx, cz, FALLBACK_BIOME_RADIUS);
     }
 
     private static boolean isBiomeRingClear(BiomeSource biomeSource, Climate.Sampler sampler,
@@ -404,19 +425,25 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
     }
 
     /**
-     * Returns how far (in 8-block rings, capped at MAX_CLEARANCE) the target biome extends in
+     * Returns how far (in 4-block rings, capped at MAX_CLEARANCE) the target biome extends in
      * every compass direction around an already-validated candidate center.
      */
     private static double measureBiomeClearance(BiomeSource biomeSource, Climate.Sampler sampler,
-                                                 int qy, int cx, int cz) {
-        double clearance = 36.0D;
-        for (double radius = 40.0D; radius <= MAX_CLEARANCE; radius += 8.0D) {
-            if (!isBiomeRingClear(biomeSource, sampler, qy, cx, cz, radius)) {
+                                                 int qy, int cx, int cz, double requiredRadius) {
+        double clearance = requiredRadius;
+        for (double radius = requiredRadius + 4.0D; ; radius += 4.0D) {
+            double probe = Math.min(radius, MAX_CLEARANCE);
+            if (probe <= clearance) {
                 return clearance;
             }
-            clearance = radius;
+            if (!isBiomeRingClear(biomeSource, sampler, qy, cx, cz, probe)) {
+                return clearance;
+            }
+            clearance = probe;
+            if (clearance >= MAX_CLEARANCE) {
+                return MAX_CLEARANCE;
+            }
         }
-        return clearance;
     }
 
     private static boolean isTargetBiome(BiomeSource biomeSource, Climate.Sampler sampler,
@@ -478,5 +505,8 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
     }
 
     private record ArenaSite(int centerX, int centerZ, int arenaY, double phase) {
+    }
+
+    private record CandidateChoice(int centerX, int centerZ, double clearance) {
     }
 }

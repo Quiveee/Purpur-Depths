@@ -2,7 +2,9 @@ package com.qitb.qitbcommand.entity;
 
 import com.qitb.qitbcommand.ModEntities;
 import com.qitb.qitbcommand.ModItems;
+import com.qitb.qitbcommand.QitBCommandMod;
 import com.qitb.qitbcommand.network.CombatFxPayload;
+import com.qitb.qitbcommand.worldgen.RiftKrakenArenaSavedData;
 import com.qitb.qitbcommand.network.RiftPullPayload;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -11,7 +13,11 @@ import java.util.List;
 import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -35,7 +41,6 @@ import net.minecraft.world.entity.ai.control.SmoothSwimmingMoveControl;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomSwimmingGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
-import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation;
 import net.minecraft.world.entity.animal.WaterAnimal;
@@ -45,6 +50,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -56,8 +62,14 @@ import org.joml.Vector3f;
 public class RiftSharkEntity extends Monster {
     private enum Special { NONE, DASH, WAVE, MAELSTROM, FISSURE }
 
-    private static final int RECOVERY_TICKS = 25;
+    private static final int RECOVERY_TICKS = 10;
     private static final int DEATH_TICKS = 30;
+    private static final double TARGET_ACQUIRE_RADIUS = 64.0D;
+    private static final double TARGET_LEASH_RADIUS = 72.0D;
+    private static final double ARENA_TARGET_MARGIN = 24.0D;
+    private static final ResourceKey<Biome> DESOLATE_RIFTS_BIOME = ResourceKey.create(
+            Registries.BIOME,
+            ResourceLocation.fromNamespaceAndPath(QitBCommandMod.MODID, "desolate_rifts"));
     private static final int DASH_WINDUP = 14;
     private static final int DASH_LUNGE = 12;
     private static final int WAVE_CHARGE = 12;
@@ -87,11 +99,12 @@ public class RiftSharkEntity extends Monster {
     private Special special = Special.NONE;
     private int specialTicks;
     private int recoveryTicks;
-    private int dashCooldown = 40;
-    private int waveCooldown = 80;
-    private int maelstromCooldown = 120;
-    private int fissureCooldown = 40;
-    private int piranhaCooldown = 140;
+    private int dashCooldown = 20;
+    private int waveCooldown = 45;
+    private int maelstromCooldown = 70;
+    private int fissureCooldown = 20;
+    private int piranhaCooldown = 80;
+    private int targetRescanCooldown;
     private boolean spawnedEnragePack;
     private Vec3 aimDir = new Vec3(0.0, 0.0, 1.0);
     private Vec3 attackPos = Vec3.ZERO;
@@ -112,7 +125,7 @@ public class RiftSharkEntity extends Monster {
                 .add(Attributes.MAX_HEALTH, 165.0)
                 .add(Attributes.ATTACK_DAMAGE, 8.0)
                 .add(Attributes.MOVEMENT_SPEED, 1.45)
-                .add(Attributes.FOLLOW_RANGE, 48.0)
+                .add(Attributes.FOLLOW_RANGE, 80.0)
                 .add(Attributes.ARMOR, 5.0)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.65)
                 .add(Attributes.SCALE, 2.65);
@@ -148,7 +161,6 @@ public class RiftSharkEntity extends Monster {
             }
         });
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
-        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
 
     @Override
@@ -266,6 +278,7 @@ public class RiftSharkEntity extends Monster {
         if (!(this.level() instanceof ServerLevel level)) {
             return;
         }
+        this.updateAggressiveTarget(level);
         float health = Mth.clamp(this.getHealth() / this.getMaxHealth(), 0.0F, 1.0F);
         boolean enraged = health < 0.5F;
         if (enraged && this.bossEvent.getColor() != BossBarColor.RED) {
@@ -310,13 +323,77 @@ public class RiftSharkEntity extends Monster {
             this.startFissure(level, target);
         } else if (this.maelstromCooldown <= 0 && dist >= 6.0 && dist <= 18.0) {
             this.startMaelstrom(level, target, enraged);
-        } else if (this.waveCooldown <= 0 && dist >= 12.0 && dist <= 34.0) {
+        } else if (this.waveCooldown <= 0 && dist >= 12.0 && dist <= 40.0) {
             this.begin(Special.WAVE, target);
-            this.waveCooldown = enraged ? 85 : 120;
-        } else if (this.dashCooldown <= 0 && dist >= 5.0 && dist <= 16.0) {
+            this.waveCooldown = enraged ? 50 : 75;
+        } else if (this.dashCooldown <= 0 && dist >= 4.0 && dist <= 19.0) {
             this.begin(Special.DASH, target);
-            this.dashCooldown = enraged ? 65 : 95;
+            this.dashCooldown = enraged ? 40 : 60;
         }
+    }
+
+    private void updateAggressiveTarget(ServerLevel level) {
+        LivingEntity current = this.getTarget();
+        if (current != null && (!current.isAlive() || !this.isValidAggroTarget(level, current))) {
+            this.setTarget(null);
+            current = null;
+            this.targetRescanCooldown = 0;
+        }
+        if (this.targetRescanCooldown > 0) {
+            --this.targetRescanCooldown;
+        }
+        if (current != null || this.targetRescanCooldown > 0) {
+            return;
+        }
+        this.targetRescanCooldown = 4;
+        Player best = null;
+        double bestDistSq = TARGET_ACQUIRE_RADIUS * TARGET_ACQUIRE_RADIUS;
+        AABB search = new AABB(
+                this.getX() - TARGET_ACQUIRE_RADIUS, this.getY() - 32.0D, this.getZ() - TARGET_ACQUIRE_RADIUS,
+                this.getX() + TARGET_ACQUIRE_RADIUS, this.getY() + 32.0D, this.getZ() + TARGET_ACQUIRE_RADIUS);
+        for (Player player : level.getEntitiesOfClass(Player.class, search,
+                p -> p.isAlive() && !p.isCreative() && !p.isSpectator())) {
+            if (!isInsideTargetZone(level, player.blockPosition())) {
+                continue;
+            }
+            double distSq = this.distanceToSqr(player);
+            if (distSq <= bestDistSq) {
+                bestDistSq = distSq;
+                best = player;
+            }
+        }
+        if (best != null) {
+            this.setTarget(best);
+        }
+    }
+
+    private boolean isValidAggroTarget(ServerLevel level, LivingEntity target) {
+        if (target == null || !target.isAlive() || target == this) {
+            return false;
+        }
+        if (target instanceof Player player && (player.isCreative() || player.isSpectator())) {
+            return false;
+        }
+        if (this.distanceToSqr(target) > TARGET_LEASH_RADIUS * TARGET_LEASH_RADIUS) {
+            return false;
+        }
+        return !(target instanceof Player) || isInsideTargetZone(level, target.blockPosition());
+    }
+
+    private static boolean isInsideTargetZone(ServerLevel level, BlockPos pos) {
+        if (level.getBiome(pos).is(DESOLATE_RIFTS_BIOME)) {
+            return true;
+        }
+        double arenaLeash = RiftKrakenArenaSavedData.ARENA_RADIUS + ARENA_TARGET_MARGIN;
+        double arenaLeashSq = arenaLeash * arenaLeash;
+        for (BlockPos center : RiftKrakenArenaSavedData.get(level).getAll()) {
+            double dx = pos.getX() + 0.5D - (center.getX() + 0.5D);
+            double dz = pos.getZ() + 0.5D - (center.getZ() + 0.5D);
+            if (dx * dx + dz * dz <= arenaLeashSq) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void begin(Special next, LivingEntity target) {
@@ -505,7 +582,7 @@ public class RiftSharkEntity extends Monster {
 
     private void startMaelstrom(ServerLevel level, LivingEntity target, boolean enraged) {
         this.begin(Special.MAELSTROM, target);
-        this.maelstromCooldown = enraged ? 180 : 240;
+        this.maelstromCooldown = enraged ? 110 : 150;
         this.attackPos = target.position();
         BlockState glass = Blocks.MAGENTA_STAINED_GLASS.defaultBlockState();
         for (int i = 0; i < RING_PLATES; i++) {
@@ -599,7 +676,7 @@ public class RiftSharkEntity extends Monster {
 
     private void startFissure(ServerLevel level, LivingEntity target) {
         this.begin(Special.FISSURE, target);
-        this.fissureCooldown = 260;
+        this.fissureCooldown = 160;
         this.attackPos = target.position();
         this.fissureAngle = this.random.nextDouble() * Math.PI * 2.0;
         BlockState glass = Blocks.MAGENTA_STAINED_GLASS.defaultBlockState();
@@ -695,7 +772,7 @@ public class RiftSharkEntity extends Monster {
                 LivingEntity::isAlive).size();
         int count = Math.min(2, 3 - alive);
         if (count <= 0) {
-            this.piranhaCooldown = 40;
+            this.piranhaCooldown = 20;
             return false;
         }
         this.sound(level, SoundEvents.EVOKER_PREPARE_SUMMON, 1.3F, 0.7F);
@@ -711,7 +788,7 @@ public class RiftSharkEntity extends Monster {
                 level.addFreshEntity(piranha);
             }
         }
-        this.piranhaCooldown = enraged ? 280 : 380;
+        this.piranhaCooldown = enraged ? 180 : 260;
         this.recoveryTicks = RECOVERY_TICKS;
         return true;
     }

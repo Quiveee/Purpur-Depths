@@ -2,12 +2,14 @@ package com.qitb.qitbcommand.entity;
 
 import com.mojang.math.Transformation;
 import com.qitb.qitbcommand.ModBlocks;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Brightness;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -17,6 +19,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
@@ -45,13 +48,30 @@ public class RiftArenaTentacleEntity extends Monster {
     private static final int SLAM_TICKS = 8;
     private static final int SLAM_IMPACT_TICK = 3;
     private static final int RECOVER_TICKS = 20;
+    private static final int HIT_RECOIL_TICKS = 8;
+    private static final int DEATH_ANIM_TICKS = 16;
+    private static final DustParticleOptions VIOLET_DUST =
+            new DustParticleOptions(new Vector3f(0.61F, 0.30F, 1.0F), 1.0F);
+    private static final DustParticleOptions RED_DUST =
+            new DustParticleOptions(new Vector3f(1.0F, 0.19F, 0.24F), 1.05F);
     private static final double DETECT_RADIUS = 13.0D;
     private static final double SLAM_RADIUS = 2.8D;
+    private static final double HITBOX_HALF_WIDTH = 1.5D;
+    private static final double HITBOX_INWARD_REACH = 4.4D;
+    private static final double HITBOX_TOP = 4.2D;
+    /** Deck surface relative to the rim-ledge anchor (the rim ledge is one block above the deck). */
+    private static final double ARENA_DECK_Y = -1.02D;
+    private static final double SLAM_TIP_Y = ARENA_DECK_Y + 0.34D;
 
     private static final Queue<RiftArenaTentacleEntity> PENDING_DISPLAY_DISCARDS = new ArrayDeque<>();
 
     private final RiftDisplayPart[] parts = new RiftDisplayPart[PART_COUNT];
+    private final BlockState[] displayedStates = new BlockState[PART_COUNT];
+    private final Vec3[] partCenters = new Vec3[PART_COUNT];
     private boolean displayCleanupQueued;
+    private boolean flashActive;
+    private int hitRecoilTicks;
+    private double hitRecoilSide = 1.0D;
 
     private UUID ownerKrakenId;
     private boolean homeSet;
@@ -110,6 +130,24 @@ public class RiftArenaTentacleEntity extends Monster {
         }
         this.setPos(pos.x, pos.y, pos.z);
         this.setDeltaMovement(Vec3.ZERO);
+    }
+
+    @Override
+    protected AABB makeBoundingBox() {
+        if (!this.homeSet) {
+            return super.makeBoundingBox();
+        }
+        double inwardX = -this.outwardX;
+        double inwardZ = -this.outwardZ;
+        double reachX = this.homeX + inwardX * HITBOX_INWARD_REACH;
+        double reachZ = this.homeZ + inwardZ * HITBOX_INWARD_REACH;
+        double minX = Math.min(this.homeX, reachX) - HITBOX_HALF_WIDTH;
+        double maxX = Math.max(this.homeX, reachX) + HITBOX_HALF_WIDTH;
+        double minZ = Math.min(this.homeZ, reachZ) - HITBOX_HALF_WIDTH;
+        double maxZ = Math.max(this.homeZ, reachZ) + HITBOX_HALF_WIDTH;
+        double minY = this.homeY + ARENA_DECK_Y - 0.05D;
+        double maxY = this.homeY + HITBOX_TOP;
+        return new AABB(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
     @Override
@@ -176,11 +214,14 @@ public class RiftArenaTentacleEntity extends Monster {
     @Override
     public void tick() {
         super.tick();
-        if (!(this.level() instanceof ServerLevel sl)) {
+        if (!(this.level() instanceof ServerLevel sl) || this.isRemoved()) {
             return;
         }
         this.setAirSupply(this.getMaxAirSupply());
         this.setDeltaMovement(Vec3.ZERO);
+        if (this.hitRecoilTicks > 0) {
+            this.hitRecoilTicks--;
+        }
 
         if (!this.homeSet) {
             this.setHomeAnchor(this.position(), 1.0D, 0.0D);
@@ -197,11 +238,54 @@ public class RiftArenaTentacleEntity extends Monster {
         }
 
         if (this.isDeadOrDying()) {
+            this.tickDisplay(sl);
+            this.tickDeathBurst(sl);
             return;
         }
 
         this.tickAttack(sl);
         this.tickDisplay(sl);
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        boolean damaged = super.hurt(source, amount);
+        if (damaged && this.level() instanceof ServerLevel sl) {
+            this.hitRecoilTicks = HIT_RECOIL_TICKS;
+            this.hitRecoilSide = this.random.nextBoolean() ? 1.0D : -1.0D;
+            Vec3 hitPos = this.pickHitPosition(source);
+            sl.sendParticles(RED_DUST, hitPos.x, hitPos.y, hitPos.z,
+                    10, 0.45D, 0.55D, 0.45D, 0.02D);
+            sl.sendParticles(VIOLET_DUST, hitPos.x, hitPos.y, hitPos.z,
+                    12, 0.50D, 0.60D, 0.50D, 0.03D);
+            sl.sendParticles(ParticleTypes.REVERSE_PORTAL, hitPos.x, hitPos.y, hitPos.z,
+                    8, 0.35D, 0.45D, 0.35D, 0.05D);
+            sl.playSound(null, hitPos.x, hitPos.y, hitPos.z,
+                    SoundEvents.ELDER_GUARDIAN_HURT, SoundSource.HOSTILE, 0.85F, 1.18F);
+            sl.playSound(null, hitPos.x, hitPos.y, hitPos.z,
+                    SoundEvents.AMETHYST_BLOCK_HIT, SoundSource.HOSTILE, 0.9F, 1.25F);
+        }
+        return damaged;
+    }
+
+    private Vec3 pickHitPosition(DamageSource source) {
+        Entity attacker = source.getDirectEntity();
+        Vec3 reference = attacker != null
+                ? attacker.position().add(0.0D, attacker.getBbHeight() * 0.5D, 0.0D)
+                : new Vec3(this.homeX, this.homeY + 1.0D, this.homeZ);
+        Vec3 best = null;
+        double bestDistSq = Double.MAX_VALUE;
+        for (Vec3 center : this.partCenters) {
+            if (center == null) {
+                continue;
+            }
+            double distSq = center.distanceToSqr(reference);
+            if (distSq < bestDistSq) {
+                bestDistSq = distSq;
+                best = center;
+            }
+        }
+        return best != null ? best : reference;
     }
 
     @Override
@@ -248,16 +332,48 @@ public class RiftArenaTentacleEntity extends Monster {
                     28, 0.9D, 1.3D, 0.9D, 0.08D);
             sl.sendParticles(ParticleTypes.REVERSE_PORTAL, this.homeX, this.homeY + 1.2D, this.homeZ,
                     22, 0.7D, 1.1D, 0.7D, 0.12D);
+            sl.sendParticles(VIOLET_DUST, this.homeX, this.homeY + 1.2D, this.homeZ,
+                    16, 0.65D, 1.0D, 0.65D, 0.03D);
             sl.playSound(null, this.homeX, this.homeY, this.homeZ, SoundEvents.ELDER_GUARDIAN_HURT,
                     SoundSource.HOSTILE, 1.1F, 0.58F);
+            sl.playSound(null, this.homeX, this.homeY, this.homeZ, SoundEvents.SQUID_SQUIRT,
+                    SoundSource.HOSTILE, 1.15F, 0.55F);
         }
     }
 
     @Override
     protected void tickDeath() {
         ++this.deathTime;
-        if (!this.level().isClientSide && this.deathTime >= 12 && !this.isRemoved()) {
+        if (!this.level().isClientSide && this.deathTime >= DEATH_ANIM_TICKS && !this.isRemoved()) {
             this.remove(RemovalReason.KILLED);
+        }
+    }
+
+    private void tickDeathBurst(ServerLevel sl) {
+        int step = this.deathTime - 1;
+        if (step < 0 || step >= PART_COUNT) {
+            return;
+        }
+        // Cascade from the tip down to the base as the tentacle curls in on itself.
+        int segment = PART_COUNT - 1 - step;
+        Vec3 center = this.partCenters[segment];
+        if (center == null) {
+            center = new Vec3(this.homeX, this.homeY + 1.0D, this.homeZ);
+        }
+        sl.sendParticles(ParticleTypes.SQUID_INK, center.x, center.y, center.z,
+                10, 0.35D, 0.35D, 0.35D, 0.08D);
+        sl.sendParticles(ParticleTypes.REVERSE_PORTAL, center.x, center.y, center.z,
+                8, 0.30D, 0.30D, 0.30D, 0.10D);
+        sl.sendParticles(VIOLET_DUST, center.x, center.y, center.z,
+                8, 0.25D, 0.30D, 0.25D, 0.02D);
+        sl.sendParticles(ParticleTypes.END_ROD, center.x, center.y, center.z,
+                3, 0.15D, 0.20D, 0.15D, 0.02D);
+        float pitch = 0.55F + step * 0.09F;
+        sl.playSound(null, center.x, center.y, center.z,
+                SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.HOSTILE, 0.8F, pitch);
+        if (step % 2 == 0) {
+            sl.playSound(null, center.x, center.y, center.z,
+                    SoundEvents.SQUID_SQUIRT, SoundSource.HOSTILE, 0.7F, 0.6F + step * 0.05F);
         }
     }
 
@@ -347,7 +463,7 @@ public class RiftArenaTentacleEntity extends Monster {
 
     private Vec3 impactPoint() {
         return new Vec3(this.homeX + this.slamDir.x * this.slamReach,
-                this.homeY + 0.12D,
+                this.homeY + ARENA_DECK_Y + 0.12D,
                 this.homeZ + this.slamDir.z * this.slamReach);
     }
 
@@ -363,10 +479,12 @@ public class RiftArenaTentacleEntity extends Monster {
                     impact.z + Math.sin(a) * SLAM_RADIUS,
                     1, 0.01D, 0.01D, 0.01D, 0.0D);
         }
+        double trailY = this.homeY + ARENA_DECK_Y + 0.14D;
         for (int i = 1; i <= 4; i++) {
             double d = this.slamReach * i / 4.0D;
+            double t = i / 4.0D;
             sl.sendParticles(ParticleTypes.REVERSE_PORTAL,
-                    this.homeX + this.slamDir.x * d, this.homeY + 0.16D,
+                    this.homeX + this.slamDir.x * d, Mth.lerp(t, this.homeY + 0.08D, trailY),
                     this.homeZ + this.slamDir.z * d,
                     1, 0.02D, 0.02D, 0.02D, 0.0D);
         }
@@ -416,11 +534,14 @@ public class RiftArenaTentacleEntity extends Monster {
             return;
         }
         double phase = this.tickCount * 0.085D + this.swayPhase;
-        double idleReach = 1.55D + 0.35D * Math.sin(phase);
-        double idleTipY = 1.05D + 0.35D * Math.sin(phase * 0.8D + 1.1D);
-        double idlePeak = 4.4D + 0.25D * Math.sin(phase * 0.6D);
-        double idlePeakFwd = 0.80D;
-        double idleSide = 0.85D * Math.sin(phase * 0.72D);
+        double idleReach = 4.6D + 0.5D * Math.sin(phase);
+        double idleTipY = -0.28D + 0.35D * Math.sin(phase * 0.8D + 1.1D);
+        double idlePeak = 6.4D + 0.3D * Math.sin(phase * 0.6D);
+        double idlePeakFwd = 0.90D;
+        double idleSide = 1.45D * Math.sin(phase * 0.72D);
+
+        double inwardX = -this.outwardX;
+        double inwardZ = -this.outwardZ;
 
         double dirX;
         double dirZ;
@@ -432,8 +553,8 @@ public class RiftArenaTentacleEntity extends Monster {
         double tipSide;
 
         if (this.attackState == STATE_IDLE) {
-            dirX = this.outwardX;
-            dirZ = this.outwardZ;
+            dirX = inwardX;
+            dirZ = inwardZ;
             reach = idleReach;
             tipY = idleTipY;
             peak = idlePeak;
@@ -445,34 +566,60 @@ public class RiftArenaTentacleEntity extends Monster {
             dirZ = this.slamDir.z;
             double p = Mth.clamp(this.stateTicks / (double) WINDUP_TICKS, 0.0D, 1.0D);
             double e = p * p * (3.0D - 2.0D * p);
-            reach = Mth.lerp(e, 1.4D, -1.7D);
-            tipY = Mth.lerp(e, 1.0D, 2.8D);
-            peak = Mth.lerp(e, 4.4D, 5.7D);
-            peakFwd = Mth.lerp(e, 0.6D, -0.7D);
-            side = Math.sin(phase * 2.0D) * (1.0D - e) * 0.3D;
+            reach = Mth.lerp(e, idleReach, -1.8D);
+            tipY = Mth.lerp(e, idleTipY, 3.6D);
+            peak = Mth.lerp(e, idlePeak, 7.6D);
+            peakFwd = Mth.lerp(e, idlePeakFwd, -1.1D);
+            side = Math.sin(phase * 2.0D) * (1.0D - e) * 0.45D;
             tipSide = -side * 0.5D;
         } else if (this.attackState == STATE_SLAM) {
             dirX = this.slamDir.x;
             dirZ = this.slamDir.z;
             double p = Mth.clamp((this.stateTicks - 1) / 2.0D, 0.0D, 1.0D);
             double e = p * p * (3.0D - 2.0D * p);
-            reach = Mth.lerp(e, -1.7D, this.slamReach + 0.35D);
-            tipY = Mth.lerp(e, 2.8D, 0.25D);
-            peak = Mth.lerp(e, 5.7D, 3.25D);
-            peakFwd = Mth.lerp(e, -0.7D, this.slamReach * 0.45D);
+            reach = Mth.lerp(e, -1.8D, this.slamReach + 0.45D);
+            tipY = Mth.lerp(e, 3.6D, SLAM_TIP_Y);
+            peak = Mth.lerp(e, 7.6D, 4.2D);
+            peakFwd = Mth.lerp(e, -1.1D, this.slamReach * 0.35D);
             side = 0.0D;
             tipSide = 0.0D;
         } else {
-            dirX = this.outwardX;
-            dirZ = this.outwardZ;
+            dirX = inwardX;
+            dirZ = inwardZ;
             double p = Mth.clamp(this.stateTicks / (double) RECOVER_TICKS, 0.0D, 1.0D);
             double e = p * p * (3.0D - 2.0D * p);
-            reach = Mth.lerp(e, this.slamReach + 0.35D, idleReach);
-            tipY = Mth.lerp(e, 0.25D, idleTipY);
-            peak = Mth.lerp(e, 3.25D, idlePeak);
-            peakFwd = Mth.lerp(e, this.slamReach * 0.45D, idlePeakFwd);
+            reach = Mth.lerp(e, this.slamReach + 0.45D, idleReach);
+            tipY = Mth.lerp(e, SLAM_TIP_Y, idleTipY);
+            peak = Mth.lerp(e, 4.2D, idlePeak);
+            peakFwd = Mth.lerp(e, this.slamReach * 0.35D, idlePeakFwd);
             side = Mth.lerp(e, 0.0D, idleSide);
             tipSide = Mth.lerp(e, 0.0D, idleSide * 0.55D);
+        }
+
+        double deathProgress = this.isDeadOrDying()
+                ? Mth.clamp(this.deathTime / (double) DEATH_ANIM_TICKS, 0.0D, 1.0D)
+                : 0.0D;
+        if (deathProgress > 0.0D) {
+            double e = deathProgress * deathProgress * (3.0D - 2.0D * deathProgress);
+            double curlSide = Math.sin(this.deathTime * 0.65D + this.swayPhase) * 2.2D * e;
+            dirX = inwardX;
+            dirZ = inwardZ;
+            reach = Mth.lerp(e, 4.6D, 1.2D);
+            tipY = Mth.lerp(e, -0.28D, SLAM_TIP_Y);
+            peak = Mth.lerp(e, 6.4D, 2.2D);
+            peakFwd = Mth.lerp(e, 0.90D, 1.6D);
+            side = curlSide;
+            tipSide = -curlSide * 1.35D;
+        }
+
+        double recoilEnvelope = this.hitRecoilTicks > 0
+                ? this.hitRecoilTicks / (double) HIT_RECOIL_TICKS : 0.0D;
+        if (recoilEnvelope > 0.0D && deathProgress <= 0.0D) {
+            double flinch = Mth.sin((float) recoilEnvelope * Mth.HALF_PI) * this.hitRecoilSide;
+            side += flinch * 2.4D;
+            tipSide -= flinch * 1.8D;
+            peak -= Math.abs(flinch) * 1.1D;
+            reach -= Math.abs(flinch) * 0.55D;
         }
 
         double perpX = -dirZ;
@@ -493,6 +640,12 @@ public class RiftArenaTentacleEntity extends Monster {
         BlockState bulb = ModBlocks.RIFT_LANTERN_BULB.get().defaultBlockState();
         BlockState tendril = ModBlocks.RIFT_TENDRIL.get().defaultBlockState()
                 .setValue(BlockStateProperties.WATERLOGGED, true);
+        BlockState redFlash = Blocks.REDSTONE_BLOCK.defaultBlockState();
+        BlockState violetFlash = Blocks.AMETHYST_BLOCK.defaultBlockState();
+        boolean flashing = this.hitRecoilTicks > 0 || this.isDeadOrDying();
+        boolean flashChanged = flashing != this.flashActive;
+        this.flashActive = flashing;
+        float deathScale = 1.0F - 0.30F * (float) deathProgress;
 
         Vec3 anchor = new Vec3(this.homeX, this.homeY, this.homeZ);
         Vector3f previous = new Vector3f(p0);
@@ -501,14 +654,14 @@ public class RiftArenaTentacleEntity extends Monster {
             Vector3f next = bezier(p0, p1, p2, t);
             Vector3f mid = new Vector3f(previous).add(next).mul(0.5F);
             Vector3f seg = new Vector3f(next).sub(previous);
-            float segLen = Math.max(seg.length(), 0.14F);
+            float segLen = Math.max(seg.length(), 0.28F);
             Vector3f unit = seg.lengthSquared() > 1.0E-6F
                     ? new Vector3f(seg).normalize()
                     : new Vector3f(0.0F, 1.0F, 0.0F);
             Quaternionf rot = new Quaternionf().rotationTo(new Vector3f(0.0F, 1.0F, 0.0F), unit);
             float taper = 1.0F - (i / (float) (PART_COUNT - 1)) * 0.62F;
-            float thickness = 0.92F * taper;
-            Vector3f size = new Vector3f(thickness, segLen + 0.16F, thickness);
+            float thickness = 1.84F * taper * deathScale;
+            Vector3f size = new Vector3f(thickness, segLen + 0.32F, thickness);
 
             BlockState state;
             boolean glow;
@@ -528,15 +681,27 @@ public class RiftArenaTentacleEntity extends Monster {
                 state = remains;
                 glow = false;
             }
+            if (flashing) {
+                state = ((this.tickCount / 2) + i) % 2 == 0 ? redFlash : violetFlash;
+            }
 
             Transformation transform = RiftDisplayPart.box(mid, rot, size);
             RiftDisplayPart part = this.parts[i];
             if (part == null || part.isRemoved()) {
-                this.parts[i] = RiftDisplayPart.spawn(sl, state, anchor, transform, glow, 2);
+                this.parts[i] = RiftDisplayPart.spawn(sl, state, anchor, transform, glow || flashing, 2);
+                this.displayedStates[i] = state;
             } else {
                 part.setPos(anchor.x, anchor.y, anchor.z);
+                if (flashChanged) {
+                    part.setBrightnessOverride(glow || flashing ? new Brightness(15, 15) : null);
+                }
+                if (this.displayedStates[i] != state) {
+                    part.setBlockState(state);
+                    this.displayedStates[i] = state;
+                }
                 part.morph(transform);
             }
+            this.partCenters[i] = new Vec3(anchor.x + mid.x, anchor.y + mid.y, anchor.z + mid.z);
             previous = next;
         }
     }

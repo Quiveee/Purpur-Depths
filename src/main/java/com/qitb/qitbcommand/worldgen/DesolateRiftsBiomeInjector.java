@@ -31,7 +31,10 @@ import java.util.function.Supplier;
 
 /**
  * Injects qitbcommand:desolate_rifts into the Overworld MultiNoiseBiomeSource
- * as a single contiguous, very rare climate pocket (~0.14%, mushroom-island rarity).
+ * by replacing every vanilla ocean biome parameter point (all temperatures,
+ * deep/normal ocean continentalness, full erosion/weirdness). This makes
+ * desolate_rifts one huge contiguous expanse over the world's oceans while
+ * leaving land, beach, river, and mushroom_fields points untouched.
  *
  * IMPORTANT: This class subscribes to ServerStartedEvent, NOT ServerAboutToStartEvent.
  * ServerAboutToStartEvent fires BEFORE MinecraftServer.loadLevel(), so at that time
@@ -46,17 +49,25 @@ public class DesolateRiftsBiomeInjector {
     private static final Logger LOGGER = LoggerFactory.getLogger("qitbcommand");
 
     /**
-     * Per-axis shrink factor for the chosen ocean parameter point.
-     * 0.42 -> volume ~0.074x -> roughly 0.14% of the world (like mushroom fields).
-     * For testing, temporarily raise this to 0.85 (biome becomes very common)
-     * and revert afterwards.
+     * Vanilla ocean biome paths (equivalent to minecraft:is_ocean, including warm_ocean).
+     * Only these parameter points are replaced; beaches, rivers, mushroom_fields, and all
+     * land biomes keep their original parameter points.
      */
-    private static final double SHRINK_FACTOR = 0.85;
+    private static final Set<String> OCEAN_BIOME_PATHS = Set.of(
+            "deep_ocean",
+            "deep_cold_ocean",
+            "deep_lukewarm_ocean",
+            "deep_frozen_ocean",
+            "ocean",
+            "cold_ocean",
+            "lukewarm_ocean",
+            "frozen_ocean",
+            "warm_ocean"
+    );
 
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
-        LOGGER.info("DesolateRiftsBiomeInjector: ServerStartedEvent handler fired (SHRINK_FACTOR={})",
-                SHRINK_FACTOR);
+        LOGGER.info("DesolateRiftsBiomeInjector: ServerStartedEvent handler fired");
         try {
             MinecraftServer server = event.getServer();
 
@@ -149,51 +160,27 @@ public class DesolateRiftsBiomeInjector {
             }
 
             List<Pair<Climate.ParameterPoint, Holder<Biome>>> original = parameterList.values();
-            int chosenIdx = -1;
-            for (int idx = 0; idx < original.size(); idx++) {
-                Optional<ResourceLocation> loc = original.get(idx).getSecond()
-                        .unwrapKey().map(k -> k.location());
-                if (loc.isPresent() && loc.get().getPath().equals("deep_ocean")) {
-                    chosenIdx = idx;
-                    break;
-                }
-            }
-            if (chosenIdx == -1) {
-                for (int idx = 0; idx < original.size(); idx++) {
-                    Optional<ResourceLocation> loc = original.get(idx).getSecond()
-                            .unwrapKey().map(k -> k.location());
-                    if (loc.isPresent() && loc.get().getPath().equals("deep_lukewarm_ocean")) {
-                        chosenIdx = idx;
-                        break;
-                    }
-                }
-            }
-            if (chosenIdx == -1) {
-                LOGGER.warn("No deep_ocean / deep_lukewarm_ocean parameter point found; skipping");
-                return false;
-            }
-
-            Climate.ParameterPoint origPoint = original.get(chosenIdx).getFirst();
-            Climate.Parameter narrowCont = narrow(origPoint.continentalness(), SHRINK_FACTOR);
-            Climate.Parameter narrowErosion = narrow(origPoint.erosion(), SHRINK_FACTOR);
-            Climate.Parameter narrowWeird = origPoint.weirdness();
-
-            Climate.ParameterPoint rarePoint = new Climate.ParameterPoint(
-                    origPoint.temperature(),
-                    origPoint.humidity(),
-                    narrowCont,
-                    narrowErosion,
-                    origPoint.depth(),
-                    narrowWeird,
-                    origPoint.offset()
-            );
-
             List<Pair<Climate.ParameterPoint, Holder<Biome>>> newList =
                     new ArrayList<>(original.size());
-            newList.add(Pair.of(rarePoint, ourBiome));
-            for (int idx = 0; idx < original.size(); idx++) {
-                if (idx == chosenIdx) continue;
-                newList.add(original.get(idx));
+            Set<String> replacedBiomes = new LinkedHashSet<>();
+            int replacedPoints = 0;
+            for (Pair<Climate.ParameterPoint, Holder<Biome>> entry : original) {
+                Optional<ResourceLocation> loc = entry.getSecond()
+                        .unwrapKey().map(k -> k.location());
+                boolean replace = loc.isPresent()
+                        && "minecraft".equals(loc.get().getNamespace())
+                        && OCEAN_BIOME_PATHS.contains(loc.get().getPath());
+                if (replace) {
+                    newList.add(Pair.of(entry.getFirst(), ourBiome));
+                    replacedBiomes.add(loc.get().getPath());
+                    replacedPoints++;
+                } else {
+                    newList.add(entry);
+                }
+            }
+            if (replacedPoints == 0) {
+                LOGGER.warn("No vanilla ocean parameter points found; skipping desolate_rifts injection");
+                return false;
             }
 
             Climate.ParameterList<Holder<Biome>> newParamList =
@@ -226,23 +213,13 @@ public class DesolateRiftsBiomeInjector {
             supplierField.set(source, (Supplier<Set<Holder<Biome>>>) () -> updated);
 
             boolean verified = source.possibleBiomes().contains(ourBiome);
-            LOGGER.info("Injected rare desolate_rifts at index 0 (removed ocean entry {}, shrink={} per axis); "
-                    + "possibleBiomes contains biome = {}", chosenIdx, SHRINK_FACTOR, verified);
+            LOGGER.info("Injected desolate_rifts across {} ocean parameter points covering {} ({} biomes); "
+                    + "possibleBiomes contains biome = {}",
+                    replacedPoints, replacedBiomes, replacedBiomes.size(), verified);
             return verified;
         } catch (Throwable t) {
             LOGGER.warn("Reflection-based biome injection failed: {}", t.toString(), t);
             return false;
         }
-    }
-
-    private static Climate.Parameter narrow(Climate.Parameter p, double factor) {
-        long span = p.max() - p.min();
-        if (span <= 1) return p;
-        long center = p.min() + span / 2;
-        long newHalf = Math.max(1L, Math.round(span * factor / 2.0));
-        long newMin = Math.max(p.min(), center - newHalf);
-        long newMax = Math.min(p.max(), center + newHalf);
-        if (newMin >= newMax) return p;
-        return new Climate.Parameter(newMin, newMax);
     }
 }
