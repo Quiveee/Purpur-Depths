@@ -1,42 +1,51 @@
 package com.qitb.qitbcommand;
 
+import com.qitb.qitbcommand.network.CombatFxPayload;
+import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.Tiers;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
-
-import java.util.List;
+import net.minecraft.world.phys.HitResult;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 public class VoidTrenchSabreItem extends SwordItem {
     public static final ResourceLocation SLIPSTREAM_MINING_ID =
             ResourceLocation.fromNamespaceAndPath(QitBCommandMod.MODID, "void_sabre_submerged_mining");
+
     public static final int SIPHON_COOLDOWN_TICKS = 100; // 5s
-    public static final double SIPHON_RANGE = 8.0D;
-    public static final float SIPHON_DAMAGE = 4.0F;
-    public static final int AIR_PER_HIT = 60; // 2 bubbles (30 air ticks each)
+    public static final int DASH_COOLDOWN_TICKS = 160;   // 8s
+
+    // Each ability has its own timer: the vanilla item cooldown would lock both at once
+    private static final String SIPHON_READY = "qitb_sabre_siphon_ready";
+    private static final String DASH_READY = "qitb_sabre_dash_ready";
+    private static final String LAST_CAST = "qitb_sabre_last_cast";
+    private static final String LAST_SWING = "qitb_sabre_last_swing";
+    private static final String LAST_WHOOSH = "qitb_sabre_last_whoosh";
 
     public VoidTrenchSabreItem(Properties properties) {
         // Iron-tier base: 1 (base) + 2 (iron) + 3 = 6 attack damage; 4.0 - 2.4 = 1.6 attack speed
-        super(Tiers.IRON, properties.attributes(
+        super(Tiers.IRON, properties.rarity(Rarity.RARE).attributes(
                 SwordItem.createAttributes(Tiers.IRON, 3, -2.4F)
                         .withModifierAdded(
                                 Attributes.SUBMERGED_MINING_SPEED,
@@ -51,70 +60,142 @@ public class VoidTrenchSabreItem extends SwordItem {
         if (attacker.isInWater()) {
             attacker.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, 20, 0, false, false, true));
         }
+        if (attacker.level() instanceof ServerLevel sl) {
+            double y = target.getY() + target.getBbHeight() * 0.6;
+            PacketDistributor.sendToPlayersNear(sl, null, target.getX(), y, target.getZ(), 24.0,
+                    new CombatFxPayload(4, target.getX(), y, target.getZ(), attacker.getYRot(),
+                            SabreEffectManager.PURPLE, 1.5F, 0.0F, 7));
+            if (attacker.isInWater() || target.isInWater()) {
+                sl.playSound(null, target.blockPosition(), ModSounds.SABRE_UNDERWATER_HIT.get(),
+                        SoundSource.PLAYERS, 1.0F, 0.95F + sl.random.nextFloat() * 0.12F);
+                sl.sendParticles(ParticleTypes.BUBBLE, target.getX(), y, target.getZ(), 16, 0.3, 0.3, 0.3, 0.15);
+                sl.sendParticles(ParticleTypes.BUBBLE_POP, target.getX(), y, target.getZ(), 8, 0.35, 0.35, 0.35, 0.02);
+            }
+            sl.sendParticles(SabreEffectManager.PURPLE_DUST, target.getX(), y, target.getZ(), 8, 0.25, 0.25, 0.25, 0.0);
+        }
         return super.hurtEnemy(stack, target, attacker);
+    }
+
+    @Override
+    public boolean onEntitySwing(ItemStack stack, LivingEntity entity) {
+        if (entity instanceof ServerPlayer sp) {
+            playWhoosh(sp);
+        }
+        return false;
+    }
+
+    private static void playWhoosh(ServerPlayer sp) {
+        CompoundTag data = sp.getPersistentData();
+        long now = sp.level().getGameTime();
+        long sinceSwing = now - data.getLong(LAST_SWING);
+        data.putLong(LAST_SWING, now);
+        if (now - data.getLong(LAST_CAST) <= 1) {
+            return; // the ability has its own sound
+        }
+        // Holding attack on a block swings every tick; that is mining, not slashing
+        if (sinceSwing >= 0 && sinceSwing < 4
+                && sp.pick(sp.blockInteractionRange(), 0.0F, false).getType() == HitResult.Type.BLOCK) {
+            return;
+        }
+        long sinceWhoosh = now - data.getLong(LAST_WHOOSH);
+        if (sinceWhoosh >= 0 && sinceWhoosh < 5) {
+            return;
+        }
+        data.putLong(LAST_WHOOSH, now);
+        sp.level().playSound(null, sp.blockPosition(), ModSounds.SABRE_SWING.get(), SoundSource.PLAYERS,
+                0.7F, 0.94F + sp.getRandom().nextFloat() * 0.14F);
     }
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (player.getCooldowns().isOnCooldown(this)) {
+        if (!(player instanceof ServerPlayer sp)) {
+            // The server swings the arm only when an ability actually fires
+            return InteractionResultHolder.consume(stack);
+        }
+
+        boolean dash = sp.isShiftKeyDown();
+        String name = dash ? "Trench Dash" : "Siphon Rift";
+        String key = dash ? DASH_READY : SIPHON_READY;
+        int cooldown = dash ? DASH_COOLDOWN_TICKS : SIPHON_COOLDOWN_TICKS;
+        if (HadalRiftArmorItem.hasFullSet(sp)) {
+            cooldown = Math.max(10, Math.round(cooldown * 0.30F)); // 70% shorter with full Hadal set
+        }
+
+        int left = remaining(sp, key, cooldown);
+        if (left > 0) {
+            sp.displayClientMessage(Component.literal(
+                    "§5" + name + " §7recharging: " + String.format("%.1f", left / 20.0F) + "s"), true);
+            return InteractionResultHolder.fail(stack);
+        }
+        if (dash && sp.isPassenger()) {
+            sp.displayClientMessage(Component.literal("§5Trench Dash §7can't be used while riding"), true);
             return InteractionResultHolder.fail(stack);
         }
 
-        if (!level.isClientSide && level instanceof ServerLevel serverLevel) {
-            Vec3 eye = player.getEyePosition();
-            Vec3 look = player.getLookAngle().normalize();
-
-            for (double d = 1.0D; d <= SIPHON_RANGE; d += 0.5D) {
-                Vec3 pos = eye.add(look.scale(d));
-                serverLevel.sendParticles(ParticleTypes.PORTAL, pos.x, pos.y, pos.z, 6, 0.35, 0.25, 0.35, 0.08);
-                serverLevel.sendParticles(ParticleTypes.REVERSE_PORTAL, pos.x, pos.y, pos.z, 3, 0.25, 0.2, 0.25, 0.04);
-                serverLevel.sendParticles(ParticleTypes.SQUID_INK, pos.x, pos.y, pos.z, 1, 0.2, 0.15, 0.2, 0.01);
-            }
-
-            AABB box = new AABB(eye, eye.add(look.scale(SIPHON_RANGE))).inflate(1.6D);
-            List<LivingEntity> candidates = serverLevel.getEntitiesOfClass(LivingEntity.class, box,
-                    e -> e != player && e.isAlive());
-
-            int hitCount = 0;
-            for (LivingEntity target : candidates) {
-                Vec3 center = target.position().add(0, target.getBbHeight() * 0.5, 0);
-                Vec3 toTarget = center.subtract(eye);
-                double proj = toTarget.dot(look);
-                if (proj < 0.0D || proj > SIPHON_RANGE) continue;
-                Vec3 closest = eye.add(look.scale(proj));
-                if (closest.distanceTo(center) > 2.0D) continue;
-
-                Vec3 pullDir = player.position().subtract(target.position());
-                double dist = pullDir.length();
-                if (dist > 0.1D) {
-                    double pullDist = Math.min(3.0D, dist);
-                    Vec3 norm = pullDir.normalize();
-                    Vec3 dest = target.position().add(norm.scale(pullDist));
-                    target.setDeltaMovement(target.getDeltaMovement().add(norm.scale(0.55D)).add(0, 0.12D, 0));
-                    target.moveTo(dest.x, dest.y, dest.z, target.getYRot(), target.getXRot());
-                    target.hurtMarked = true;
-                }
-
-                target.hurt(serverLevel.damageSources().indirectMagic(player, player), SIPHON_DAMAGE);
-                hitCount++;
-            }
-
-            if (hitCount > 0) {
-                player.setAirSupply(Math.min(player.getMaxAirSupply(), player.getAirSupply() + hitCount * AIR_PER_HIT));
-            }
-
-            serverLevel.playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.85F, 0.65F);
-            player.getCooldowns().addCooldown(this, SIPHON_COOLDOWN_TICKS);
-            stack.hurtAndBreak(1, player, LivingEntity.getSlotForHand(hand));
+        long now = sp.level().getGameTime();
+        sp.getPersistentData().putLong(key, now + cooldown);
+        sp.getPersistentData().putLong(LAST_CAST, now);
+        if (dash) {
+            SabreEffectManager.startDash(sp.serverLevel(), sp);
+        } else {
+            SabreEffectManager.castSiphon(sp.serverLevel(), sp);
         }
+        sp.swing(hand, true);
+        stack.hurtAndBreak(dash ? 2 : 1, sp, LivingEntity.getSlotForHand(hand));
 
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        // Show the vanilla cooldown sweep only while neither ability is usable
+        int wait = Math.min(remaining(sp, SIPHON_READY, SIPHON_COOLDOWN_TICKS),
+                remaining(sp, DASH_READY, DASH_COOLDOWN_TICKS));
+        if (wait > 0) {
+            sp.getCooldowns().addCooldown(this, wait);
+        }
+        return InteractionResultHolder.consume(stack);
+    }
+
+    private static int remaining(ServerPlayer sp, String key, int max) {
+        long left = sp.getPersistentData().getLong(key) - sp.level().getGameTime();
+        return left > 0 && left <= max ? (int) left : 0;
+    }
+
+    /** A Void Execution kill hands Siphon Rift back immediately. */
+    static void resetSiphon(ServerPlayer sp) {
+        sp.getPersistentData().remove(SIPHON_READY);
+        sp.getCooldowns().removeCooldown(ModItems.VOID_TRENCH_SABRE.get());
+    }
+
+    @Override
+    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
+        if (selected && entity instanceof ServerPlayer sp) {
+            long now = level.getGameTime();
+            if (sp.getPersistentData().getLong(SIPHON_READY) == now) {
+                sp.displayClientMessage(Component.literal("§dSiphon Rift ready"), true);
+            } else if (sp.getPersistentData().getLong(DASH_READY) == now) {
+                sp.displayClientMessage(Component.literal("§dTrench Dash ready"), true);
+            }
+        }
+    }
+
+    @Override
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        // Durability changes must not dip the blade in the middle of an ability
+        return slotChanged || !newStack.is(oldStack.getItem());
     }
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Slipstream Edge: Submerged mining boost & 1s Dolphin's Grace on hit").withStyle(ChatFormatting.LIGHT_PURPLE));
-        tooltip.add(Component.literal("Right-Click (Siphon Rift): 8m wave, pulls 3m, 4 magic dmg, +2 air/hit (5s)").withStyle(ChatFormatting.DARK_PURPLE));
+        tooltip.add(Component.literal("Full Hadal Set: -70% ability cooldowns").withStyle(ChatFormatting.AQUA));
+        tooltip.add(Component.literal("Slipstream Edge: underwater mining & Dolphin's Grace on hit")
+                .withStyle(ChatFormatting.LIGHT_PURPLE));
+        tooltip.add(Component.literal("Right-Click: Siphon Rift (5s)").withStyle(ChatFormatting.DARK_PURPLE));
+        tooltip.add(Component.literal(" 8m wave, pulls 3m, 4-6 magic dmg, +2 air per foe")
+                .withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.literal("Sneak + Right-Click: Trench Dash (8s)").withStyle(ChatFormatting.DARK_PURPLE));
+        tooltip.add(Component.literal(" 5 dmg lunge slash through everything in the way")
+                .withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.literal("Void Execution: dash through a siphoned foe for +4 to +10")
+                .withStyle(ChatFormatting.LIGHT_PURPLE));
+        tooltip.add(Component.literal(" More on wounded prey; a kill resets Siphon Rift")
+                .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
     }
 }

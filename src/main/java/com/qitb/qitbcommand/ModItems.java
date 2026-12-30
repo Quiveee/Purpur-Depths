@@ -276,4 +276,17 @@ public class ModItems {
             "rift_piranha_spawn_egg",
             () -> new DeferredSpawnEggItem(ModEntities.RIFT_PIRANHA, 0x2A1B3D, 0xD890E8, new Item.Properties())
     );
+
+    public static final DeferredItem<Item> ABYSSAL_SHARK_SCALE = ITEMS.registerSimpleItem(
+            "abyssal_shark_scale", new Item.Properties()
+    );
+
+    public static final DeferredItem<Item> RIFT_SMITHING_TEMPLATE = ITEMS.registerSimpleItem(
+            "rift_smithing_template", new Item.Properties()
+    );
+
+    public static final DeferredItem<Item> ABYSSAL_SLASHER = ITEMS.register(
+            "abyssal_slasher",
+            () -> new AbyssalSlasherItem(new Item.Properties().durability(2031))
+    );
 }

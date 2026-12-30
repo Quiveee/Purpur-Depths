@@ -764,6 +764,7 @@ public class RiftSharkEntity extends Monster {
     protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean recentlyHit) {
         super.dropCustomDeathLoot(level, source, recentlyHit);
         this.spawnAtLocation(new ItemStack((ItemLike) ModItems.RIFTFANG.get()));
+        this.spawnAtLocation(new ItemStack(ModItems.ABYSSAL_SHARK_SCALE.get(), 1 + this.random.nextInt(3)));
         this.spawnAtLocation(new ItemStack(Items.PRISMARINE_CRYSTALS, 2 + this.random.nextInt(3)));
         this.spawnAtLocation(new ItemStack(Items.COD, 2 + this.random.nextInt(2)));
     }

@@ -1,0 +1,35 @@
+{
+  "item.void_sabre.swing": {
+    "subtitle": "subtitles.qitbcommand.void_sabre.swing",
+    "sounds": [
+      "qitbcommand:item/void_sabre/swing1",
+      "qitbcommand:item/void_sabre/swing2",
+      "qitbcommand:item/void_sabre/swing3"
+    ]
+  },
+  "item.void_sabre.underwater_hit": {
+    "subtitle": "subtitles.qitbcommand.void_sabre.underwater_hit",
+    "sounds": [
+      "qitbcommand:item/void_sabre/underwater_hit1",
+      "qitbcommand:item/void_sabre/underwater_hit2"
+    ]
+  },
+  "item.void_sabre.siphon_rift": {
+    "subtitle": "subtitles.qitbcommand.void_sabre.siphon_rift",
+    "sounds": [
+      "qitbcommand:item/void_sabre/siphon_rift"
+    ]
+  },
+  "item.void_sabre.trench_dash": {
+    "subtitle": "subtitles.qitbcommand.void_sabre.trench_dash",
+    "sounds": [
+      "qitbcommand:item/void_sabre/trench_dash"
+    ]
+  },
+  "item.void_sabre.void_execution": {
+    "subtitle": "subtitles.qitbcommand.void_sabre.void_execution",
+    "sounds": [
+      "qitbcommand:item/void_sabre/void_execution"
+    ]
+  }
+}

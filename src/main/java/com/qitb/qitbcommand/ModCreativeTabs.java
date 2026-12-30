@@ -77,6 +77,9 @@ public class ModCreativeTabs {
                         output.accept(ModItems.HADAL_RIFT_GREAVES.get());
                         output.accept(ModItems.HADAL_RIFT_TREADS.get());
                         output.accept(ModItems.VOID_TRENCH_SABRE.get());
+                        output.accept(ModItems.ABYSSAL_SLASHER.get());
+                        output.accept(ModItems.ABYSSAL_SHARK_SCALE.get());
+                        output.accept(ModItems.RIFT_SMITHING_TEMPLATE.get());
                     })
                     .build()
     );

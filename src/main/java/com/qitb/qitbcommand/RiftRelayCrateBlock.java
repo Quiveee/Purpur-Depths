@@ -100,6 +100,9 @@ public class RiftRelayCrateBlock extends Block implements SimpleWaterloggedBlock
         popResource(sl, pos, new ItemStack(ModItems.RIFT_FLOATER_MEMBRANE.get(), 1 + r.nextInt(2)));
         popResource(sl, pos, new ItemStack(ModItems.RIFT_BUOY.get(), 1));
         popResource(sl, pos, new ItemStack(Items.EXPERIENCE_BOTTLE, 3 + r.nextInt(4)));
+        if (r.nextFloat() < 0.65F) {
+            popResource(sl, pos, new ItemStack(ModItems.RIFT_SMITHING_TEMPLATE.get(), 1));
+        }
         if (r.nextFloat() < 0.45F) {
             popResource(sl, pos, new ItemStack(Items.NETHERITE_SCRAP, 1));
         }

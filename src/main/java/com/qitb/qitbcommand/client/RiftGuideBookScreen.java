@@ -33,13 +33,22 @@ public final class RiftGuideBookScreen {
                     "• Treads: Faster swim + slight land speed boost."
             ),
             Component.literal(
-                    "Hadal Veil & Sabre\n\n" +
+                    "Hadal Veil\n\n" +
                     "Full Set Bonus:\n" +
                     "• Steady air restore near light >= 7.\n" +
-                    "• Press [G] for a 6m forward Blink (6s cooldown).\n\n" +
-                    "Void-Trench Sabre:\n" +
-                    "• Passive: Underwater mining speed + Dolphin's Grace.\n" +
-                    "• Right-Click: Siphon Rift wave (pulls 3m, 4 magic dmg, +2 air/hit)."
+                    "• Press [G] for a 6m forward Blink (6s cooldown)."
+            ),
+            Component.literal(
+                    "Void-Trench Sabre\n\n" +
+                    "Passive: faster underwater mining, Dolphin's Grace.\n\n" +
+                    "Right-Click:\n" +
+                    "Siphon Rift (5s). 8m wave pulls foes 3m, 4-6 dmg. Each returns 2 air bubbles."
+            ),
+            Component.literal(
+                    "Sabre Combo\n\n" +
+                    "Sneak + Right-Click:\n" +
+                    "Trench Dash (8s).\n\n" +
+                    "Dash through a siphoned foe within 5s: Void Execution, up to +10 dmg. A kill resets Siphon Rift."
             ),
             Component.literal(
                     "Loot & Structures\n\n" +

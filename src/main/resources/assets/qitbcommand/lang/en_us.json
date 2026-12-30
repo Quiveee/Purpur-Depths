@@ -68,5 +68,13 @@
   "block.qitbcommand.vault_relic_crate": "Vault Relic Crate",
   "item.qitbcommand.vault_compass": "Abyssal Vault Compass",
   "item.qitbcommand.rift_guide_book": "QitB Field Manual",
-  "item.qitbcommand.rift_piranha_spawn_egg": "Rift Piranha Spawn Egg"
+  "item.qitbcommand.rift_piranha_spawn_egg": "Rift Piranha Spawn Egg",
+  "subtitles.qitbcommand.void_sabre.swing": "Abyssal blade sweeps",
+  "subtitles.qitbcommand.void_sabre.underwater_hit": "Pressure snaps",
+  "subtitles.qitbcommand.void_sabre.siphon_rift": "Siphon Rift tears open",
+  "subtitles.qitbcommand.void_sabre.trench_dash": "Trench Dash rushes",
+  "subtitles.qitbcommand.void_sabre.void_execution": "Void implodes",
+  "item.qitbcommand.abyssal_shark_scale": "Abyssal Shark Scale",
+  "item.qitbcommand.rift_smithing_template": "Rift Smithing Template",
+  "item.qitbcommand.abyssal_slasher": "Abyssal Slasher"
 }
