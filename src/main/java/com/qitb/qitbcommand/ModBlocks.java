@@ -159,6 +159,13 @@ public class ModBlocks {
                     .lightLevel(state -> state.getValue(VaultSealLockBlock.UNLOCKED) ? 8 : 5))
     );
 
+    public static final DeferredBlock<Block> RIFT_VAULT_BRICK = BLOCKS.register(
+            "rift_vault_brick",
+            () -> new RiftVaultBrickBlock(BlockBehaviour.Properties.of()
+                    .strength(3.5F, 3600000.0F)
+                    .sound(SoundType.DEEPSLATE_BRICKS))
+    );
+
     public static final DeferredBlock<Block> RIFT_RELAY_CRATE = BLOCKS.register(
             "rift_relay_crate",
             RiftRelayCrateBlock::new

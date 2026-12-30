@@ -3,6 +3,7 @@ package com.qitb.qitbcommand;
 import com.qitb.qitbcommand.entity.AbyssalMawEntity;
 import com.qitb.qitbcommand.entity.RiftPiranhaEntity;
 import com.qitb.qitbcommand.entity.RiftSharkEntity;
+import com.qitb.qitbcommand.entity.RiftKrakenEntity;
 import com.qitb.qitbcommand.entity.KelpGrazerEntity;
 import com.qitb.qitbcommand.entity.LuminaRayEntity;
 import net.minecraft.core.registries.Registries;
@@ -35,6 +36,12 @@ public class ModEntities {
                             .sized(1.9f, 1.3f)
                             .clientTrackingRange(10)
                             .build("rift_shark"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<RiftKrakenEntity>> RIFT_KRAKEN =
+            ENTITIES.register("rift_kraken",
+                    () -> EntityType.Builder.of(RiftKrakenEntity::new, MobCategory.MONSTER)
+                            .sized(2.6F, 2.8F)
+                            .build("rift_kraken"));
 
     public static final DeferredHolder<EntityType<?>, EntityType<RiftPiranhaEntity>> RIFT_PIRANHA =
             ENTITIES.register("rift_piranha", () -> EntityType.Builder.of(RiftPiranhaEntity::new, MobCategory.MONSTER)

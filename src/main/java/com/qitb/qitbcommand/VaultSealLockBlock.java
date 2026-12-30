@@ -22,9 +22,9 @@ import net.minecraft.world.phys.BlockHitResult;
 
 /**
  * Doorway lock for the Overgrown Rift Vault.
- * Right-click with a Kraken Vault Key (dropped by the Step 3 Rift Kraken) to unseal:
- *  - Opens the 3x3 doorway into water
- *  - Flips all surrounding Sealed Rift Vault Brick blocks to unlocked=true (breakable!)
+ * Right-click with a Kraken Vault Key to shatter the seal:
+ *  - Opens the 3x3 doorway cleanly into water
+ *  - Unlocks all surrounding Rift Vault Brick (and legacy Sealed Vault Wall) blocks
  */
 public class VaultSealLockBlock extends Block {
 
@@ -56,16 +56,18 @@ public class VaultSealLockBlock extends Block {
             if (!level.isClientSide) {
                 level.setBlock(pos, state.setValue(UNLOCKED, true), 3);
 
-                // Clear the 3x3 doorway around the lock to water & unlock all nearby vault walls
-                for (int dx = -14; dx <= 14; dx++) {
-                    for (int dy = -8; dy <= 10; dy++) {
-                        for (int dz = -14; dz <= 14; dz++) {
+                for (int dx = -16; dx <= 16; dx++) {
+                    for (int dy = -10; dy <= 10; dy++) {
+                        for (int dz = -16; dz <= 16; dz++) {
                             BlockPos p = pos.offset(dx, dy, dz);
                             BlockState bs = level.getBlockState(p);
-                            if (bs.is(ModBlocks.SEALED_VAULT_WALL.get()) && !bs.getValue(SealedVaultWallBlock.UNLOCKED)) {
-                                // Open immediate doorway breach around the lock
+                            boolean isVaultBrick = bs.is(ModBlocks.RIFT_VAULT_BRICK.get()) && !bs.getValue(RiftVaultBrickBlock.UNLOCKED);
+                            boolean isLegacy = bs.is(ModBlocks.SEALED_VAULT_WALL.get()) && !bs.getValue(SealedVaultWallBlock.UNLOCKED);
+                            if (isVaultBrick || isLegacy) {
                                 if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && Math.abs(dz) <= 1) {
                                     level.setBlock(p, Blocks.WATER.defaultBlockState(), 3);
+                                } else if (isVaultBrick) {
+                                    level.setBlock(p, bs.setValue(RiftVaultBrickBlock.UNLOCKED, true), 3);
                                 } else {
                                     level.setBlock(p, bs.setValue(SealedVaultWallBlock.UNLOCKED, true), 3);
                                 }
@@ -73,7 +75,6 @@ public class VaultSealLockBlock extends Block {
                         }
                     }
                 }
-                // Replace the lock itself with open water once unsealed
                 level.setBlock(pos, Blocks.WATER.defaultBlockState(), 3);
 
                 if (level instanceof ServerLevel sl) {
@@ -91,7 +92,7 @@ public class VaultSealLockBlock extends Block {
                     stack.shrink(1);
                 }
                 player.displayClientMessage(
-                        Component.literal("§d✦ The Rift Vault Seal Shatters — The Chamber Is Unlocked"), true);
+                        Component.literal("§d✦ The Rift Vault Seal Shatters — Walls Unlocked"), true);
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }

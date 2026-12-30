@@ -46,6 +46,7 @@ public class ModCreativeTabs {
                         output.accept(ModItems.ABYSSAL_MAW_SPAWN_EGG.get());
                         output.accept(ModItems.RIFT_SHARK_SPAWN_EGG.get());
                         output.accept(ModItems.RIFT_PIRANHA_SPAWN_EGG.get());
+                        output.accept(ModItems.RIFT_KRAKEN_SPAWN_EGG.get());
                         output.accept(ModItems.RIFTFANG.get());
                         output.accept(ModItems.RIFTCALLER.get());
                         output.accept(ModItems.CAPTAINS_LOG.get());
@@ -59,6 +60,7 @@ public class ModCreativeTabs {
                         output.accept(ModItems.ABYSSAL_BALLAST.get());
                         output.accept(ModItems.SEALED_VAULT_WALL.get());
                         output.accept(ModItems.VAULT_SEAL_LOCK.get());
+                        output.accept(ModItems.RIFT_VAULT_BRICK.get());
                         output.accept(ModItems.KRAKEN_VAULT_KEY.get());
                         output.accept(ModItems.TRENCH_COMPASS.get());
                         output.accept(ModItems.VAULT_COMPASS.get());

@@ -260,6 +260,10 @@ public class ModItems {
             "vault_seal_lock", ModBlocks.VAULT_SEAL_LOCK
     );
 
+    public static final DeferredItem<BlockItem> RIFT_VAULT_BRICK = ITEMS.registerSimpleBlockItem(
+            "rift_vault_brick", ModBlocks.RIFT_VAULT_BRICK
+    );
+
     public static final DeferredItem<Item> KRAKEN_VAULT_KEY = ITEMS.registerSimpleItem(
             "kraken_vault_key", new Item.Properties().stacksTo(16)
     );
@@ -296,6 +300,11 @@ public class ModItems {
     public static final DeferredItem<Item> RIFT_PIRANHA_SPAWN_EGG = ITEMS.register(
             "rift_piranha_spawn_egg",
             () -> new DeferredSpawnEggItem(ModEntities.RIFT_PIRANHA, 0x2A1B3D, 0xD890E8, new Item.Properties())
+    );
+
+    public static final DeferredItem<Item> RIFT_KRAKEN_SPAWN_EGG = ITEMS.register(
+            "rift_kraken_spawn_egg",
+            () -> new DeferredSpawnEggItem(ModEntities.RIFT_KRAKEN, 0x1A1229, 0xB86DF2, new Item.Properties())
     );
 
     public static final DeferredItem<Item> ABYSSAL_SHARK_SCALE = ITEMS.registerSimpleItem(

@@ -85,5 +85,9 @@
   "item.qitbcommand.sealed_vault_wall": "Sealed Rift Vault Brick",
   "block.qitbcommand.vault_seal_lock": "Vault Seal Lock",
   "item.qitbcommand.vault_seal_lock": "Vault Seal Lock",
-  "item.qitbcommand.kraken_vault_key": "Kraken Vault Key"
+  "item.qitbcommand.kraken_vault_key": "Kraken Vault Key",
+  "block.qitbcommand.rift_vault_brick": "Rift Vault Brick",
+  "item.qitbcommand.rift_vault_brick": "Rift Vault Brick",
+  "entity.qitbcommand.rift_kraken": "Rift Kraken",
+  "item.qitbcommand.rift_kraken_spawn_egg": "Rift Kraken Spawn Egg"
 }

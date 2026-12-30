@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "unlocked=false": { "model": "qitbcommand:block/rift_vault_brick_locked" },
+    "unlocked=true":  { "model": "qitbcommand:block/rift_vault_brick_unlocked" }
+  }
+}
