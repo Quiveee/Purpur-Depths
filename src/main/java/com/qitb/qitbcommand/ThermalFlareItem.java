@@ -119,7 +119,7 @@ public class ThermalFlareItem extends Item {
         }
     }
 
-    @EventBusSubscriber(modid = QitBCommandMod.MODID, bus = EventBusSubscriber.Bus.GAME)
+    @EventBusSubscriber(modid = QitBCommandMod.MODID)
     public static final class FlareManager {
         private static final List<ActiveFlare> ACTIVE_FLARES = new ArrayList<>();
 

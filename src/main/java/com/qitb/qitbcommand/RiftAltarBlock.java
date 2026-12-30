@@ -168,10 +168,11 @@ public class RiftAltarBlock extends Block implements SimpleWaterloggedBlock {
                 level.setBlock(pos, state.setValue(ACTIVE, true), 3);
 
                 double sx = pos.getX() + 0.5D;
-                double sy = pos.getY() + 3.4D;
+                double sy = pos.getY() + 1.4D;
                 double sz = pos.getZ() + 0.5D;
                 kraken.moveTo(sx, sy, sz, player.getYRot() + 180.0F, 0.0F);
                 kraken.setAnchorPos(pos);
+                kraken.beginSummonIntro();
                 sl.addFreshEntity(kraken);
 
                 // Dramatic summoning spectacle

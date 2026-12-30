@@ -15,7 +15,7 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
  * Arena tentacles are rendered from server-side RiftDisplayPart block segments;
  * the host entity itself is invisible and only needs a no-op renderer.
  */
-@EventBusSubscriber(modid = QitBCommandMod.MODID)
+@EventBusSubscriber(modid = QitBCommandMod.MODID, value = Dist.CLIENT)
 public class RiftArenaTentacleRenderer extends EntityRenderer<RiftArenaTentacleEntity> {
 
     private static final ResourceLocation TEXTURE =

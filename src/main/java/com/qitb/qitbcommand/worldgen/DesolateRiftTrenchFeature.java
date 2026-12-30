@@ -1,13 +1,13 @@
 package com.qitb.qitbcommand.worldgen;
 
 import com.mojang.serialization.Codec;
+import com.qitb.qitbcommand.ModBlocks;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
@@ -15,10 +15,11 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
@@ -46,6 +47,10 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
     };
     private static final int[] SAMPLE_RADII = {5, 9, 13, 17, 21, 26, 31};
 
+    // Padded 18x18 grid spans baseX-1..baseX+16; radial samples reach 31 blocks + rounding.
+    private static final int BIOME_CACHE_BLOCK_MARGIN_MIN = 33;
+    private static final int BIOME_CACHE_BLOCK_MARGIN_MAX = 48;
+
     public DesolateRiftTrenchFeature(Codec<NoneFeatureConfiguration> codec) {
         super(codec);
     }
@@ -61,24 +66,19 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
         int baseX = chunkX << 4;
         int baseZ = chunkZ << 4;
 
-        Block riftRemainsBlock = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_remains"));
-        Block riftGrassBlock = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_grass"));
-        Block riftMossBlock = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_moss"));
-        Block riftSlateBlock = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_slate"));
-        Block riftLanternBlock = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_lantern_bulb"));
-        Block anemoneBlock = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_anemone"));
-        Block kelpBlock = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "void_kelp"));
-        Block riftCrateBlock = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_salvage_crate"));
-        Block tendrilBlock = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_tendril"));
+        ChunkAccess chunk = level.getChunk(chunkX, chunkZ);
+        LevelChunkSection[] sections = chunk.getSections();
+        int minSectionY = chunk.getMinSection();
+
+        Block riftRemainsBlock = ModBlocks.RIFT_REMAINS.get();
+        Block riftGrassBlock = ModBlocks.RIFT_GRASS.get();
+        Block riftMossBlock = ModBlocks.RIFT_MOSS.get();
+        Block riftSlateBlock = ModBlocks.RIFT_SLATE.get();
+        Block riftLanternBlock = ModBlocks.RIFT_LANTERN_BULB.get();
+        Block anemoneBlock = ModBlocks.RIFT_ANEMONE.get();
+        Block kelpBlock = ModBlocks.VOID_KELP.get();
+        Block riftCrateBlock = ModBlocks.RIFT_SALVAGE_CRATE.get();
+        Block tendrilBlock = ModBlocks.RIFT_TENDRIL.get();
 
         BlockState waterState = Blocks.WATER.defaultBlockState();
         BlockState mossState = (riftMossBlock != null && riftMossBlock != Blocks.AIR)
@@ -96,15 +96,33 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                 ResourceLocation.fromNamespaceAndPath("qitbcommand", "desolate_rifts"));
         BiomeSource biomeSource = ctx.chunkGenerator().getBiomeSource();
         Climate.Sampler sampler = level.getLevel().getChunkSource().randomState().sampler();
+        int qy = QuartPos.fromBlock(SEA_LEVEL);
+
+        // Cache every biome column needed by the padded rim blend in this chunk.
+        int cacheMinQX = QuartPos.fromBlock(baseX - BIOME_CACHE_BLOCK_MARGIN_MIN);
+        int cacheMaxQX = QuartPos.fromBlock(baseX + BIOME_CACHE_BLOCK_MARGIN_MAX);
+        int cacheMinQZ = QuartPos.fromBlock(baseZ - BIOME_CACHE_BLOCK_MARGIN_MIN);
+        int cacheMaxQZ = QuartPos.fromBlock(baseZ + BIOME_CACHE_BLOCK_MARGIN_MAX);
+        int cacheW = cacheMaxQX - cacheMinQX + 1;
+        int cacheD = cacheMaxQZ - cacheMinQZ + 1;
+        boolean[] targetBiomeCache = new boolean[cacheW * cacheD];
+        for (int qz = cacheMinQZ; qz <= cacheMaxQZ; qz++) {
+            int row = (qz - cacheMinQZ) * cacheW;
+            for (int qx = cacheMinQX; qx <= cacheMaxQX; qx++) {
+                targetBiomeCache[row + (qx - cacheMinQX)] =
+                        biomeSource.getNoiseBiome(qx, qy, qz, sampler).is(targetKey);
+            }
+        }
 
         // Compute raw smooth blend over an 18x18 padded grid so we can blur it cleanly
         // without any edge artifacts inside the 16x16 chunk.
         float[] paddedBlend = new float[18 * 18];
         for (int pz = 0; pz < 18; pz++) {
+            int wz = baseZ + (pz - 1);
             for (int px = 0; px < 18; px++) {
                 int wx = baseX + (px - 1);
-                int wz = baseZ + (pz - 1);
-                paddedBlend[pz * 18 + px] = computeSeamlessBlend(biomeSource, sampler, wx, wz, targetKey);
+                paddedBlend[pz * 18 + px] = computeSeamlessBlend(
+                        targetBiomeCache, cacheMinQX, cacheMinQZ, cacheW, wx, wz);
             }
         }
 
@@ -147,7 +165,7 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
 
                 blendArr[idx] = blend;
 
-                int vanillaFloor = findVanillaFloor(level, wx, wz);
+                int vanillaFloor = findVanillaFloor(sections, minSectionY, lx, lz);
                 vanillaFloorArr[idx] = vanillaFloor;
 
                 if (blend <= 0.004f) {
@@ -202,6 +220,9 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
             }
         }
 
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
+
         // ---------- Pass 2: terrain carving ----------
         for (int lx = 0; lx < 16; lx++) {
             for (int lz = 0; lz < 16; lz++) {
@@ -218,21 +239,18 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
 
                 if (shaftArr[idx]) {
                     for (int y = -63; y <= SEA_LEVEL; y++) {
-                        BlockPos pos = new BlockPos(wx, y, wz);
-                        BlockState cur = level.getBlockState(pos);
+                        BlockState cur = getChunkState(sections, minSectionY, lx, y, lz);
                         if (cur.is(Blocks.BEDROCK) || cur.is(Blocks.WATER)) continue;
                         if (!isVanillaTerrain(cur) && !isVanillaPlantOrIce(cur) && !cur.isAir()) continue;
-                        level.setBlock(pos, waterState, BLOCK_FLAGS);
+                        level.setBlock(pos.set(wx, y, wz), waterState, BLOCK_FLAGS);
                     }
                     if (remainsState != null) {
                         for (int y = -63; y <= -60; y++) {
-                            BlockPos pos = new BlockPos(wx, y, wz);
-                            if (!level.getBlockState(pos).is(Blocks.BEDROCK)) continue;
-                            BlockPos above = pos.above();
-                            BlockState aboveState = level.getBlockState(above);
+                            if (!getChunkState(sections, minSectionY, lx, y, lz).is(Blocks.BEDROCK)) continue;
+                            BlockState aboveState = getChunkState(sections, minSectionY, lx, y + 1, lz);
                             if (aboveState.isAir() || aboveState.is(Blocks.WATER)
                                     || aboveState.canBeReplaced()) {
-                                level.setBlock(above, remainsState, BLOCK_FLAGS);
+                                level.setBlock(pos.set(wx, y + 1, wz), remainsState, BLOCK_FLAGS);
                             }
                         }
                     }
@@ -241,29 +259,27 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
 
                 if (shaped > vanillaFloor) {
                     for (int y = vanillaFloor + 1; y <= shaped; y++) {
-                        BlockPos pos = new BlockPos(wx, y, wz);
-                        BlockState cur = level.getBlockState(pos);
+                        BlockState cur = getChunkState(sections, minSectionY, lx, y, lz);
                         if (cur.is(Blocks.WATER) || cur.isAir()) {
-                            level.setBlock(pos, gradientMaterial(y, wx, wz, grassState, mossState, slateState), BLOCK_FLAGS);
+                            level.setBlock(pos.set(wx, y, wz),
+                                    gradientMaterial(y, wx, wz, grassState, mossState, slateState), BLOCK_FLAGS);
                         }
                     }
                 }
 
                 int clearTop = Math.min(SEA_LEVEL, Math.max(vanillaFloor, shaped) + 8);
                 for (int y = shaped + 1; y <= clearTop; y++) {
-                    BlockPos pos = new BlockPos(wx, y, wz);
-                    BlockState cur = level.getBlockState(pos);
+                    BlockState cur = getChunkState(sections, minSectionY, lx, y, lz);
                     if (cur.is(Blocks.BEDROCK) || cur.is(Blocks.WATER)) continue;
                     // Do not erase non-terrain structure blocks (e.g. trial chambers)
                     if (!isVanillaTerrain(cur) && !isVanillaPlantOrIce(cur) && !cur.isAir()) continue;
-                    level.setBlock(pos, waterState, BLOCK_FLAGS);
+                    level.setBlock(pos.set(wx, y, wz), waterState, BLOCK_FLAGS);
                 }
                 for (int y = clearTop + 1; y <= SEA_LEVEL; y++) {
-                    BlockPos pos = new BlockPos(wx, y, wz);
-                    BlockState cur = level.getBlockState(pos);
+                    BlockState cur = getChunkState(sections, minSectionY, lx, y, lz);
                     if (cur.is(Blocks.BEDROCK) || cur.is(Blocks.WATER)) continue;
                     if (cur.isAir() || isVanillaPlantOrIce(cur)) {
-                        level.setBlock(pos, waterState, BLOCK_FLAGS);
+                        level.setBlock(pos.set(wx, y, wz), waterState, BLOCK_FLAGS);
                     }
                 }
             }
@@ -280,9 +296,8 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                 if (shaftArr[idx]) {
                     // Ensure no stray air pockets remain inside deep shafts
                     for (int y = -63; y <= SEA_LEVEL; y++) {
-                        BlockPos sp = new BlockPos(wx, y, wz);
-                        if (level.getBlockState(sp).isAir()) {
-                            level.setBlock(sp, waterState, BLOCK_FLAGS);
+                        if (getChunkState(sections, minSectionY, lx, y, lz).isAir()) {
+                            level.setBlock(pos.set(wx, y, wz), waterState, BLOCK_FLAGS);
                         }
                     }
                     continue;
@@ -294,12 +309,11 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                 if (replaceChance <= 0.0f) continue;
 
                 for (int y = shaped; y >= -63; y--) {
-                    BlockPos pos = new BlockPos(wx, y, wz);
-                    BlockState cur = level.getBlockState(pos);
+                    BlockState cur = getChunkState(sections, minSectionY, lx, y, lz);
                     if (cur.is(Blocks.BEDROCK)) continue;
 
                     if (cur.isAir()) {
-                        level.setBlock(pos, (y <= shaped) ? slateState : waterState, BLOCK_FLAGS);
+                        level.setBlock(pos.set(wx, y, wz), (y <= shaped) ? slateState : waterState, BLOCK_FLAGS);
                         continue;
                     }
                     if (cur.is(Blocks.WATER)) continue;
@@ -308,14 +322,25 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                     if (!isVanilla && !cur.is(mossState.getBlock()) && !cur.is(slateState.getBlock())
                             && !cur.is(grassState.getBlock()) && !cur.is(Blocks.DEEPSLATE)) {
                         if (isVanillaPlantOrIce(cur)) {
-                            level.setBlock(pos, waterState, BLOCK_FLAGS);
+                            level.setBlock(pos.set(wx, y, wz), waterState, BLOCK_FLAGS);
                         }
                         continue;
                     }
 
-                    boolean exposed = isExposedToWater(level, pos);
-                    boolean topFloor = exposed && level.getBlockState(pos.above()).is(Blocks.WATER);
-                    boolean underGrass = level.getBlockState(pos.above()).is(grassState.getBlock());
+                    BlockState upState = getChunkState(sections, minSectionY, lx, y + 1, lz);
+                    BlockState downState = getChunkState(sections, minSectionY, lx, y - 1, lz);
+                    BlockState westState = level.getBlockState(probe.set(wx - 1, y, wz));
+                    BlockState eastState = level.getBlockState(probe.set(wx + 1, y, wz));
+                    BlockState northState = level.getBlockState(probe.set(wx, y, wz - 1));
+                    BlockState southState = level.getBlockState(probe.set(wx, y, wz + 1));
+
+                    boolean exposed = upState.is(Blocks.WATER) || downState.is(Blocks.WATER)
+                            || westState.is(Blocks.WATER) || eastState.is(Blocks.WATER)
+                            || northState.is(Blocks.WATER) || southState.is(Blocks.WATER)
+                            || upState.isAir() || westState.isAir() || eastState.isAir()
+                            || northState.isAir() || southState.isAir();
+                    boolean topFloor = exposed && upState.is(Blocks.WATER);
+                    boolean underGrass = upState.is(grassState.getBlock());
 
                     boolean shouldReplace = exposed || blend > 0.65f;
                     if (!shouldReplace) continue;
@@ -345,7 +370,7 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                     }
 
                     if (!cur.equals(material)) {
-                        level.setBlock(pos, material, BLOCK_FLAGS);
+                        level.setBlock(pos.set(wx, y, wz), material, BLOCK_FLAGS);
                     }
                 }
             }
@@ -366,15 +391,15 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                     if (remainsState == null) continue;
                     int top = -63;
                     for (int y = -63; y <= -55; y++) {
-                        if (level.getBlockState(new BlockPos(wx, y, wz)).is(riftRemainsBlock)) {
+                        if (getChunkState(sections, minSectionY, lx, y, lz).is(riftRemainsBlock)) {
                             top = y;
                         }
                     }
                     if (top > -63) {
-                        BlockPos vegPos = new BlockPos(wx, top + 1, wz);
-                        placeAnemone(level, vegPos, anemoneBlock, random, 0.5f);
-                        placeVoidKelp(level, vegPos, kelpBlock, random, 0.35f);
-                        placeTendril(level, vegPos, tendrilBlock, random, 0.4f);
+                        pos.set(wx, top + 1, wz);
+                        placeAnemone(level, pos, anemoneBlock, random, 0.5f);
+                        placeVoidKelp(level, pos, kelpBlock, random, 0.35f);
+                        placeTendril(level, pos, tendrilBlock, random, 0.4f);
                     }
                     continue;
                 }
@@ -382,24 +407,22 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                 int shaped = shapedArr[idx];
                 if (shaped >= SEA_LEVEL || shaped < -63) continue;
 
-                BlockPos surfacePos = new BlockPos(wx, shaped + 1, wz);
-                if (!level.getBlockState(surfacePos).is(Blocks.WATER)) continue;
-
-                BlockPos belowPos = new BlockPos(wx, shaped, wz);
-                BlockState belowState = level.getBlockState(belowPos);
+                if (!getChunkState(sections, minSectionY, lx, shaped + 1, lz).is(Blocks.WATER)) continue;
+                BlockState belowState = getChunkState(sections, minSectionY, lx, shaped, lz);
                 boolean validSurface = belowState.is(grassState.getBlock())
                         || belowState.is(mossState.getBlock())
                         || belowState.is(slateState.getBlock())
                         || (remainsState != null && belowState.is(riftRemainsBlock));
                 if (!validSurface) continue;
 
+                pos.set(wx, shaped + 1, wz);
                 float vegScale = Mth.clamp((blend - 0.28f) / 0.45f, 0.2f, 1.0f);
                 if (shaped <= 20) {
-                    placeAnemone(level, surfacePos, anemoneBlock, random, 0.55f * vegScale);
+                    placeAnemone(level, pos, anemoneBlock, random, 0.55f * vegScale);
                 }
-                placeVoidKelp(level, surfacePos, kelpBlock, random, 0.45f * vegScale);
+                placeVoidKelp(level, pos, kelpBlock, random, 0.45f * vegScale);
                 if (shaped <= 28) {
-                    placeTendril(level, surfacePos, tendrilBlock, random, 0.45f * vegScale);
+                    placeTendril(level, pos, tendrilBlock, random, 0.45f * vegScale);
                 }
                 // Rare random Rift Salvage Crate on the seabed
                 if (blend > 0.65f && riftCrateBlock != null && riftCrateBlock != Blocks.AIR
@@ -408,7 +431,7 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                     if (cs.hasProperty(BlockStateProperties.WATERLOGGED)) {
                         cs = cs.setValue(BlockStateProperties.WATERLOGGED, true);
                     }
-                    level.setBlock(surfacePos, cs, BLOCK_FLAGS);
+                    level.setBlock(pos, cs, BLOCK_FLAGS);
                 }
             }
         }
@@ -423,15 +446,27 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                 int shaped = shapedArr[idx];
                 boolean isShaft = shaftArr[idx];
                 for (int y = -62; y <= SEA_LEVEL; y++) {
-                    BlockPos p = new BlockPos(wx, y, wz);
-                    if (level.getBlockState(p).isAir()) {
-                        level.setBlock(p, (isShaft || y > shaped) ? waterState : slateState, BLOCK_FLAGS);
+                    if (getChunkState(sections, minSectionY, lx, y, lz).isAir()) {
+                        level.setBlock(pos.set(wx, y, wz), (isShaft || y > shaped) ? waterState : slateState, BLOCK_FLAGS);
                     }
                 }
             }
         }
 
         return true;
+    }
+
+    private static BlockState getChunkState(LevelChunkSection[] sections, int minSectionY,
+                                            int localX, int y, int localZ) {
+        int idx = (y >> 4) - minSectionY;
+        if (idx < 0 || idx >= sections.length) {
+            return Blocks.AIR.defaultBlockState();
+        }
+        LevelChunkSection section = sections[idx];
+        if (section == null || section.hasOnlyAir()) {
+            return Blocks.AIR.defaultBlockState();
+        }
+        return section.getBlockState(localX, y & 15, localZ);
     }
 
     private static float smoothstep(float t) {
@@ -444,11 +479,10 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
      * adjacent vanilla chunks do not run this feature. Inside the rim, smoothly ramps
      * from 0.0 -> 1.0 using an organic radial distance estimate with a subtle noise warp.
      */
-    private static float computeSeamlessBlend(BiomeSource biomeSource, Climate.Sampler sampler,
-            int wx, int wz, ResourceKey<Biome> targetKey) {
-        int qy = QuartPos.fromBlock(SEA_LEVEL);
-        if (!biomeSource.getNoiseBiome(QuartPos.fromBlock(wx), qy, QuartPos.fromBlock(wz), sampler)
-                .is(targetKey)) {
+    private static float computeSeamlessBlend(boolean[] targetBiomeCache,
+                                              int cacheMinQX, int cacheMinQZ, int cacheW,
+                                              int wx, int wz) {
+        if (!isTargetBiomeCached(targetBiomeCache, cacheMinQX, cacheMinQZ, cacheW, wx, wz)) {
             return 0.0f;
         }
 
@@ -462,8 +496,7 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
             for (int r : SAMPLE_RADII) {
                 int sx = Math.round(wx + dx * r);
                 int sz = Math.round(wz + dz * r);
-                if (!biomeSource.getNoiseBiome(QuartPos.fromBlock(sx), qy, QuartPos.fromBlock(sz), sampler)
-                        .is(targetKey)) {
+                if (!isTargetBiomeCached(targetBiomeCache, cacheMinQX, cacheMinQZ, cacheW, sx, sz)) {
                     if (r < minDist) {
                         minDist = r;
                     }
@@ -478,6 +511,19 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
         float warpedDist = minDist + warp;
         float t = Mth.clamp((warpedDist - RIM_MARGIN) / (FULL_DEPTH_DIST - RIM_MARGIN), 0.0f, 1.0f);
         return smoothstep(t);
+    }
+
+    private static boolean isTargetBiomeCached(boolean[] cache, int cacheMinQX, int cacheMinQZ,
+                                               int cacheW, int blockX, int blockZ) {
+        int qx = blockX >> 2;
+        int qz = blockZ >> 2;
+        int lx = qx - cacheMinQX;
+        int lz = qz - cacheMinQZ;
+        int cacheH = cache.length / cacheW;
+        if (lx < 0 || lx >= cacheW || lz < 0 || lz >= cacheH) {
+            return false;
+        }
+        return cache[lz * cacheW + lx];
     }
 
     private static BlockState gradientMaterial(int y, int wx, int wz,
@@ -548,24 +594,10 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                 || state.is(Blocks.SNOW_BLOCK);
     }
 
-    private static boolean isExposedToWater(WorldGenLevel level, BlockPos pos) {
-        BlockState up = level.getBlockState(pos.above());
-        BlockState down = level.getBlockState(pos.below());
-        BlockState west = level.getBlockState(pos.west());
-        BlockState east = level.getBlockState(pos.east());
-        BlockState north = level.getBlockState(pos.north());
-        BlockState south = level.getBlockState(pos.south());
-        return up.is(Blocks.WATER) || down.is(Blocks.WATER)
-                || west.is(Blocks.WATER) || east.is(Blocks.WATER)
-                || north.is(Blocks.WATER) || south.is(Blocks.WATER)
-                || up.isAir() || west.isAir() || east.isAir()
-                || north.isAir() || south.isAir();
-    }
-
-    private static int findVanillaFloor(WorldGenLevel level, int wx, int wz) {
+    private static int findVanillaFloor(LevelChunkSection[] sections, int minSectionY,
+                                        int localX, int localZ) {
         for (int y = SEA_LEVEL - 1; y >= -63; y--) {
-            BlockPos pos = new BlockPos(wx, y, wz);
-            BlockState state = level.getBlockState(pos);
+            BlockState state = getChunkState(sections, minSectionY, localX, y, localZ);
             if (state.is(Blocks.WATER)) continue;
             if (state.isAir()) continue;
             if (state.is(Blocks.BEDROCK)) continue;
@@ -596,9 +628,14 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
             base = base.setValue(BlockStateProperties.WATERLOGGED, true);
         }
         int height = 3 + random.nextInt(6);
+        int baseX = pos.getX();
+        int baseY = pos.getY();
+        int baseZ = pos.getZ();
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int i = 0; i < height; i++) {
-            BlockPos p = pos.above(i);
-            if (p.getY() >= KELP_CAP_Y) break;
+            int py = baseY + i;
+            if (py >= KELP_CAP_Y) break;
+            p.set(baseX, py, baseZ);
             if (!level.getBlockState(p).is(Blocks.WATER)) break;
             level.setBlock(p, base, BLOCK_FLAGS);
         }

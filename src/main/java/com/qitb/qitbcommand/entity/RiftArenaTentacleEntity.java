@@ -87,6 +87,8 @@ public class RiftArenaTentacleEntity extends Monster {
     private int cooldown = 18;
     private Vec3 slamDir = new Vec3(1.0D, 0.0D, 0.0D);
     private double slamReach = 5.5D;
+    private boolean coordinatedSlam;
+    private boolean empowered;
 
     public RiftArenaTentacleEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -108,6 +110,31 @@ public class RiftArenaTentacleEntity extends Monster {
 
     public void setOwnerKrakenId(UUID id) {
         this.ownerKrakenId = id;
+    }
+
+    void setEmpowered(boolean empowered) {
+        this.empowered = empowered;
+    }
+
+    void triggerCoordinatedSlam(ServerLevel sl, Vec3 targetPos, double reachOverride) {
+        if (this.isDeadOrDying() || this.isRemoved() || !this.homeSet) {
+            return;
+        }
+        Vec3 delta = targetPos.subtract(this.homeX, this.homeY, this.homeZ);
+        double horiz = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
+        if (horiz > 1.0E-3D) {
+            this.slamDir = new Vec3(delta.x / horiz, 0.0D, delta.z / horiz);
+        } else {
+            this.slamDir = new Vec3(-this.outwardX, 0.0D, -this.outwardZ);
+        }
+        this.slamReach = Mth.clamp(reachOverride > 0.0D ? reachOverride : horiz, 3.0D, 8.5D);
+        this.coordinatedSlam = true;
+        this.attackState = STATE_WINDUP;
+        this.stateTicks = 0;
+        this.cooldown = 0;
+        sl.playSound(null, this.homeX, this.homeY + 1.0D, this.homeZ,
+                SoundEvents.ELDER_GUARDIAN_HURT, SoundSource.HOSTILE, 0.85F, this.empowered ? 0.72F : 0.55F);
+        this.spawnTelegraph(sl);
     }
 
     public UUID getOwnerKrakenId() {
@@ -392,7 +419,7 @@ public class RiftArenaTentacleEntity extends Monster {
             }
             case STATE_WINDUP -> {
                 this.stateTicks++;
-                if (this.stateTicks <= 9) {
+                if (!this.coordinatedSlam && this.stateTicks <= 9) {
                     Player target = this.findTarget(sl);
                     if (target != null) {
                         this.aimAt(target);
@@ -424,6 +451,7 @@ public class RiftArenaTentacleEntity extends Monster {
                 if (this.stateTicks >= RECOVER_TICKS) {
                     this.attackState = STATE_IDLE;
                     this.stateTicks = 0;
+                    this.coordinatedSlam = false;
                     this.cooldown = 28 + this.random.nextInt(24);
                 }
             }

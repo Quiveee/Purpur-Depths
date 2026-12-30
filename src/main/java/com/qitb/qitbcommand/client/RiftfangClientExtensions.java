@@ -15,7 +15,7 @@ import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 
 /** Only loaded on the physical client, thanks to value = Dist.CLIENT. */
-@EventBusSubscriber(modid = QitBCommandMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = QitBCommandMod.MODID, value = Dist.CLIENT)
 public final class RiftfangClientExtensions {
     private RiftfangClientExtensions() {
     }

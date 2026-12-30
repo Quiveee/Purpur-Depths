@@ -1,9 +1,8 @@
 package com.qitb.qitbcommand.worldgen;
 
 import com.mojang.serialization.Codec;
+import com.qitb.qitbcommand.ModBlocks;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
@@ -26,10 +25,8 @@ public class VoidKelpFeature extends Feature<NoneFeatureConfiguration> {
         BlockPos origin = ctx.origin();
         RandomSource random = ctx.random();
 
-        Block kelpBlock = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "void_kelp"));
-        Block riftRemainsBlock = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_remains"));
+        Block kelpBlock = ModBlocks.VOID_KELP.get();
+        Block riftRemainsBlock = ModBlocks.RIFT_REMAINS.get();
 
         if (kelpBlock == null || kelpBlock == Blocks.AIR) return false;
         if (riftRemainsBlock == null || riftRemainsBlock == Blocks.AIR) return false;
@@ -39,16 +36,24 @@ public class VoidKelpFeature extends Feature<NoneFeatureConfiguration> {
             base = base.setValue(BlockStateProperties.WATERLOGGED, true);
         }
 
-        if (!isRiftFloor(level, origin.below(), riftRemainsBlock)) return false;
-        if (!level.getBlockState(origin).is(Blocks.WATER)) return false;
+        int originX = origin.getX();
+        int originY = origin.getY();
+        int originZ = origin.getZ();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+
+        pos.set(originX, originY - 1, originZ);
+        if (!isRiftFloor(level, pos, riftRemainsBlock)) return false;
+        pos.setY(originY);
+        if (!level.getBlockState(pos).is(Blocks.WATER)) return false;
 
         int height = 2 + random.nextInt(5); // 2..6
         int placed = 0;
         for (int i = 0; i < height; i++) {
-            BlockPos p = origin.above(i);
-            if (p.getY() >= 50) break;
-            if (!level.getBlockState(p).is(Blocks.WATER)) break;
-            level.setBlock(p, base, 2);
+            int py = originY + i;
+            if (py >= 50) break;
+            pos.set(originX, py, originZ);
+            if (!level.getBlockState(pos).is(Blocks.WATER)) break;
+            level.setBlock(pos, base, 2);
             placed++;
         }
         return placed > 0;
@@ -57,11 +62,9 @@ public class VoidKelpFeature extends Feature<NoneFeatureConfiguration> {
     private static boolean isRiftFloor(WorldGenLevel level, BlockPos floorPos, Block riftRemainsBlock) {
         BlockState s = level.getBlockState(floorPos);
         if (s.is(riftRemainsBlock)) return true;
-        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(s.getBlock());
-        return id.getNamespace().equals("qitbcommand")
-                && (id.getPath().equals("rift_moss")
-                || id.getPath().equals("rift_grass")
-                || id.getPath().equals("rift_slate")
-                || id.getPath().equals("rift_stone"));
+        return s.is(ModBlocks.RIFT_MOSS.get())
+                || s.is(ModBlocks.RIFT_GRASS.get())
+                || s.is(ModBlocks.RIFT_SLATE.get())
+                || s.is(ModBlocks.RIFT_STONE.get());
     }
 }

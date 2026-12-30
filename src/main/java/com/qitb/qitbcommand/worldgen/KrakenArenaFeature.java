@@ -55,8 +55,8 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
     // One arena candidate site per 2048x2048 region cell. Candidates are searched in the
     // central 1024x1024 area (512..1536 inside the cell), which guarantees that arenas
     // in neighboring cells are always at least 1024 blocks apart (MIN_SEPARATION_SQ).
-    private static final int REGION_SIZE = 2048;
-    private static final int CANDIDATE_RANGE = 512;
+    private static final int REGION_SIZE = 1536;
+    private static final int CANDIDATE_RANGE = 704;
     private static final int CANDIDATE_STEP = 64;
     private static final double MAX_CLEARANCE = 192.0D;
     private static final double MAX_ARENA_PLACEMENT_RADIUS = RIM_OUTER_RADIUS + 6.0D;
@@ -145,6 +145,7 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
 
         long seed = level.getSeed();
         int clearTop = Math.min(SEA_LEVEL - 1, arenaY + 12);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
         for (int lx = 0; lx < 16; lx++) {
             for (int lz = 0; lz < 16; lz++) {
@@ -161,9 +162,9 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
                 if (effDist <= RIM_OUTER_RADIUS) {
                     // Clear space directly above the combat deck so it stays clean & readable
                     for (int y = arenaY + 1; y <= clearTop; y++) {
-                        BlockPos cp = new BlockPos(wx, y, wz);
-                        if (!level.getBlockState(cp).isAir()) {
-                            level.setBlock(cp, water, 2);
+                        pos.set(wx, y, wz);
+                        if (!level.getBlockState(pos).isAir()) {
+                            level.setBlock(pos, water, 2);
                         }
                     }
 
@@ -189,7 +190,7 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
                         floorBlock = bulb;
                         floorIsBulb = true;
                     }
-                    level.setBlock(new BlockPos(wx, arenaY, wz), floorBlock, 2);
+                    level.setBlock(pos.set(wx, arenaY, wz), floorBlock, 2);
 
                     if (rimLedge) {
                         // Raised rim ledge ringing the expanded outer edge
@@ -202,12 +203,12 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
                             float r = hash01(seed, wx, wz, 106);
                             ledgeBlock = r < 0.42F ? slate : (r < 0.78F ? stone : moss);
                         }
-                        level.setBlock(new BlockPos(wx, arenaY + 1, wz), ledgeBlock, 2);
+                        level.setBlock(pos.set(wx, arenaY + 1, wz), ledgeBlock, 2);
                         if (riftCrack && !ledgeIsBulb && hash01(seed, wx, wz, 107) < 0.45F) {
-                            level.setBlock(new BlockPos(wx, arenaY + 2, wz), tendril, 2);
+                            level.setBlock(pos.set(wx, arenaY + 2, wz), tendril, 2);
                         }
                     } else if (riftCrack && !floorIsBulb && hash01(seed, wx, wz, 108) < 0.72F) {
-                        level.setBlock(new BlockPos(wx, arenaY + 1, wz), tendril, 2);
+                        level.setBlock(pos.set(wx, arenaY + 1, wz), tendril, 2);
                     }
 
                     // Sculpted tapered rocky hull underneath the island
@@ -215,20 +216,19 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
                     int depth = Math.max(1, (int) Math.round(
                             (1.0D - norm * norm) * 8.0D + hash01(seed, wx, wz, 109) * 1.6D));
                     for (int d = 1; d <= depth; d++) {
-                        BlockPos hp = new BlockPos(wx, arenaY - d, wz);
-                        level.setBlock(hp, (d <= 2) ? stone : slate, 2);
+                        level.setBlock(pos.set(wx, arenaY - d, wz), (d <= 2) ? stone : slate, 2);
                     }
 
                     // Latch Abyssal Ballast underneath the hull belly & rim to hold it up
-                    BlockPos under = new BlockPos(wx, arenaY - depth - 1, wz);
-                    if (under.getY() > 8 && level.getBlockState(under).is(Blocks.WATER)) {
+                    pos.set(wx, arenaY - depth - 1, wz);
+                    if (pos.getY() > 8 && level.getBlockState(pos).is(Blocks.WATER)) {
                         boolean bellyRing = (Math.abs(effDist - 5.0D) < 1.2D
                                 || Math.abs(effDist - 12.0D) < 1.5D
                                 || Math.abs(effDist - 19.5D) < 1.6D);
                         boolean centerAnchor = dist < 2.2D
                                 && hash01(seed, wx, wz, 110) < 0.45F;
                         if (centerAnchor || (bellyRing && hash01(seed, wx, wz, 111) < 0.27F)) {
-                            level.setBlock(under, ballast, 2);
+                            level.setBlock(pos, ballast, 2);
                         }
                     }
                 } else if (effDist <= RIM_OUTER_RADIUS + 3.5D) {
@@ -236,9 +236,9 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
                     if (hash01(seed, wx, wz, 201) < 0.11F) {
                         int fy = arenaY + (int) (hash01(seed, wx, wz, 202) * 5.0F) - 2;
                         if (fy < SEA_LEVEL - 3) {
-                            BlockPos fp = new BlockPos(wx, fy, wz);
-                            if (level.getBlockState(fp).is(Blocks.WATER)) {
-                                level.setBlock(fp, floater, 2);
+                            pos.set(wx, fy, wz);
+                            if (level.getBlockState(pos).is(Blocks.WATER)) {
+                                level.setBlock(pos, floater, 2);
                             }
                         }
                     }
@@ -254,10 +254,9 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
             if (!inChunk(px, pz, minX, minZ)) {
                 continue;
             }
-            BlockPos plinth = new BlockPos(px, arenaY + 1, pz);
-            level.setBlock(plinth.below(), slate, 2);
-            level.setBlock(plinth, slate, 2);
-            level.setBlock(plinth.above(), pylonDormant, 2);
+            level.setBlock(pos.set(px, arenaY, pz), slate, 2);
+            level.setBlock(pos.set(px, arenaY + 1, pz), slate, 2);
+            level.setBlock(pos.set(px, arenaY + 2, pz), pylonDormant, 2);
         }
 
         // 6 weathered ruin pillars ringing the inner combat circle
@@ -269,12 +268,12 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
                 continue;
             }
             // Guarantee a solid footing even where the rim ledge wobble dips.
-            level.setBlock(new BlockPos(px, arenaY + 1, pz), slate, 2);
+            level.setBlock(pos.set(px, arenaY + 1, pz), slate, 2);
             int height = 3 + (int) (hash01(seed, px, pz, 301) * 4.0F);
             for (int h = 1; h <= height; h++) {
                 BlockState b = (h == height && hash01(seed, px, pz, 310 + h) < 0.65F) ? bulb
                         : (h % 2 == 0 ? slate : stone);
-                level.setBlock(new BlockPos(px, arenaY + 1 + h, pz), b, 2);
+                level.setBlock(pos.set(px, arenaY + 1 + h, pz), b, 2);
             }
         }
 
@@ -287,7 +286,7 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
             if (!inChunk(px, pz, minX, minZ)) {
                 continue;
             }
-            level.setBlock(new BlockPos(px, arenaY + 1, pz), remains, 2);
+            level.setBlock(pos.set(px, arenaY + 1, pz), remains, 2);
             int height = 4 + (int) (hash01(seed, px, pz, 401) * 4.0F);
             for (int h = 1; h <= height; h++) {
                 BlockState b;
@@ -298,21 +297,22 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
                 } else {
                     b = hash01(seed, px, pz, 450 + h) < 0.55F ? slate : stone;
                 }
-                level.setBlock(new BlockPos(px, arenaY + 1 + h, pz), b, 2);
+                level.setBlock(pos.set(px, arenaY + 1 + h, pz), b, 2);
             }
         }
 
         // Center Rift Altar — offers a Rift Core to summon the anchored Rift Kraken
         if (inChunk(cx, cz, minX, minZ)) {
-            BlockPos altarPos = new BlockPos(cx, arenaY + 1, cz);
-            level.setBlock(altarPos.below(), slate, 2);
+            pos.set(cx, arenaY + 1, cz);
+            level.setBlock(pos.setY(arenaY), slate, 2);
+            pos.setY(arenaY + 1);
             BlockState altarState = ModBlocks.RIFT_ALTAR.get().defaultBlockState()
                     .setValue(RiftAltarBlock.ACTIVE, false)
                     .setValue(RiftAltarBlock.WATERLOGGED,
-                            level.getFluidState(altarPos).isSourceOfType(
+                            level.getFluidState(pos).isSourceOfType(
                                     net.minecraft.world.level.material.Fluids.WATER)
-                                    || altarPos.getY() < SEA_LEVEL);
-            level.setBlock(altarPos, altarState, 2);
+                                    || pos.getY() < SEA_LEVEL);
+            level.setBlock(pos, altarState, 2);
             data.markAltarPlaced(center);
         }
 

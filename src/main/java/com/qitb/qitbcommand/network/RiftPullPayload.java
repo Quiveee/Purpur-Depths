@@ -13,7 +13,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
  * Adds velocity to the client's own player. A server-side push() + hurtMarked would REPLACE the
  * player's velocity each tick and cancel their sprint, making the maelstrom inescapable.
  */
-@EventBusSubscriber(modid = "qitbcommand", bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = "qitbcommand")
 public record RiftPullPayload(double x, double y, double z) implements CustomPacketPayload {
     public static final CustomPacketPayload.Type<RiftPullPayload> TYPE =
             new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_pull"));

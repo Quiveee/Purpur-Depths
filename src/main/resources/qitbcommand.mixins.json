@@ -4,6 +4,7 @@
   "package": "com.qitb.qitbcommand.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "DesolateRiftsBiomeMixin",
     "TrialChambersBlockMixin"
   ],
   "injectors": {

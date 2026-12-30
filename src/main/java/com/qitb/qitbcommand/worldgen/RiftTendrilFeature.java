@@ -1,9 +1,8 @@
 package com.qitb.qitbcommand.worldgen;
 
 import com.mojang.serialization.Codec;
+import com.qitb.qitbcommand.ModBlocks;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
@@ -26,10 +25,8 @@ public class RiftTendrilFeature extends Feature<NoneFeatureConfiguration> {
         BlockPos origin = ctx.origin();
         RandomSource random = ctx.random();
 
-        Block tendrilBlock = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_tendril"));
-        Block riftRemainsBlock = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_remains"));
+        Block tendrilBlock = ModBlocks.RIFT_TENDRIL.get();
+        Block riftRemainsBlock = ModBlocks.RIFT_REMAINS.get();
 
         if (tendrilBlock == null || tendrilBlock == Blocks.AIR) return false;
         if (riftRemainsBlock == null || riftRemainsBlock == Blocks.AIR) return false;
@@ -39,12 +36,21 @@ public class RiftTendrilFeature extends Feature<NoneFeatureConfiguration> {
             base = base.setValue(BlockStateProperties.WATERLOGGED, true);
         }
 
+        int originX = origin.getX();
+        int originY = origin.getY();
+        int originZ = origin.getZ();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+
         int placed = 0;
         int attempts = 3 + random.nextInt(4);
         for (int i = 0; i < attempts; i++) {
-            BlockPos pos = origin.offset(random.nextInt(7) - 3, 0, random.nextInt(7) - 3);
+            int px = originX + random.nextInt(7) - 3;
+            int pz = originZ + random.nextInt(7) - 3;
+            pos.set(px, originY, pz);
             if (!level.getBlockState(pos).is(Blocks.WATER)) continue;
-            if (!isRiftFloor(level, pos.below(), riftRemainsBlock)) continue;
+            pos.setY(originY - 1);
+            if (!isRiftFloor(level, pos, riftRemainsBlock)) continue;
+            pos.setY(originY);
             level.setBlock(pos, base, 2);
             placed++;
         }
@@ -54,11 +60,9 @@ public class RiftTendrilFeature extends Feature<NoneFeatureConfiguration> {
     private static boolean isRiftFloor(WorldGenLevel level, BlockPos floorPos, Block riftRemainsBlock) {
         BlockState s = level.getBlockState(floorPos);
         if (s.is(riftRemainsBlock)) return true;
-        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(s.getBlock());
-        return id.getNamespace().equals("qitbcommand")
-                && (id.getPath().equals("rift_moss")
-                || id.getPath().equals("rift_grass")
-                || id.getPath().equals("rift_slate")
-                || id.getPath().equals("rift_stone"));
+        return s.is(ModBlocks.RIFT_MOSS.get())
+                || s.is(ModBlocks.RIFT_GRASS.get())
+                || s.is(ModBlocks.RIFT_SLATE.get())
+                || s.is(ModBlocks.RIFT_STONE.get());
     }
 }

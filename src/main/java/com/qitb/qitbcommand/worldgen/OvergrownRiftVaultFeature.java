@@ -68,7 +68,9 @@ public class OvergrownRiftVaultFeature extends Feature<NoneFeatureConfiguration>
         int rx = 6;
         int ry = 4;
         int rz = 6;
-        BlockPos center = new BlockPos(cx, floorY + 2, cz);
+        int centerY = floorY + 2;
+        BlockPos center = new BlockPos(cx, centerY, cz);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
         ServerLevel serverLevel = level.getLevel();
         RiftVaultSavedData data = RiftVaultSavedData.get(serverLevel);
@@ -106,12 +108,12 @@ public class OvergrownRiftVaultFeature extends Feature<NoneFeatureConfiguration>
             for (int step = 1; step <= 6; step++) {
                 for (int side = -1; side <= 1; side++) {
                     for (int dy = -2; dy <= 0; dy++) {
-                        BlockPos probe = center.offset(
-                                dir.getStepX() * (wallDist + step) + dir.getClockWise().getStepX() * side,
-                                dy,
-                                dir.getStepZ() * (wallDist + step) + dir.getClockWise().getStepZ() * side
+                        pos.set(
+                                cx + dir.getStepX() * (wallDist + step) + dir.getClockWise().getStepX() * side,
+                                centerY + dy,
+                                cz + dir.getStepZ() * (wallDist + step) + dir.getClockWise().getStepZ() * side
                         );
-                        if (level.getBlockState(probe).is(Blocks.WATER)) {
+                        if (level.getBlockState(pos).is(Blocks.WATER)) {
                             score++;
                         }
                     }
@@ -130,17 +132,17 @@ public class OvergrownRiftVaultFeature extends Feature<NoneFeatureConfiguration>
         for (int dx = -rx; dx <= rx; dx++) {
             for (int dy = -ry; dy <= ry; dy++) {
                 for (int dz = -rz; dz <= rz; dz++) {
-                    BlockPos p = center.offset(dx, dy, dz);
+                    pos.set(cx + dx, centerY + dy, cz + dz);
                     boolean onShell = Math.abs(dx) == rx || Math.abs(dy) == ry || Math.abs(dz) == rz;
 
                     if (onShell) {
                         if (dx == lockX && dz == lockZ && dy == -1) {
-                            level.setBlock(p, vaultLock, 2);
+                            level.setBlock(pos, vaultLock, 2);
                         } else {
-                            level.setBlock(p, vaultBrick, 2);
+                            level.setBlock(pos, vaultBrick, 2);
                         }
                     } else {
-                        level.setBlock(p, water, 2);
+                        level.setBlock(pos, water, 2);
                     }
                 }
             }
@@ -152,45 +154,58 @@ public class OvergrownRiftVaultFeature extends Feature<NoneFeatureConfiguration>
         for (int step = 1; step <= 4; step++) {
             for (int side = -1; side <= 1; side++) {
                 for (int dy = -2; dy <= 0; dy++) {
-                    BlockPos vp = center.offset(
-                            doorDir.getStepX() * (wallDist + step) + doorDir.getClockWise().getStepX() * side,
-                            dy,
-                            doorDir.getStepZ() * (wallDist + step) + doorDir.getClockWise().getStepZ() * side
+                    pos.set(
+                            cx + doorDir.getStepX() * (wallDist + step) + doorDir.getClockWise().getStepX() * side,
+                            centerY + dy,
+                            cz + doorDir.getStepZ() * (wallDist + step) + doorDir.getClockWise().getStepZ() * side
                     );
-                    if (!level.getBlockState(vp).is(Blocks.WATER)) {
-                        level.setBlock(vp, water, 2);
+                    if (!level.getBlockState(pos).is(Blocks.WATER)) {
+                        level.setBlock(pos, water, 2);
                     }
                 }
             }
         }
 
         // Central Vault Relic altar
-        BlockPos altarBase = center.offset(0, -ry + 1, 0);
-        level.setBlock(altarBase, slate, 2);
-        level.setBlock(altarBase.above(), relicCrate, 2);
+        pos.set(cx, centerY - ry + 1, cz);
+        level.setBlock(pos, slate, 2);
+        pos.setY(centerY - ry + 2);
+        level.setBlock(pos, relicCrate, 2);
 
         // Two flanking Rift Relay Crates
-        level.setBlock(center.offset(-3, -ry + 1, 0), relayCrate, 2);
-        level.setBlock(center.offset(3, -ry + 1, 0), relayCrate, 2);
+        pos.set(cx - 3, centerY - ry + 1, cz);
+        level.setBlock(pos, relayCrate, 2);
+        pos.set(cx + 3, centerY - ry + 1, cz);
+        level.setBlock(pos, relayCrate, 2);
 
         // Interior lighting & organic accents
-        level.setBlock(center.offset(-4, -ry + 1, -4), buoy, 2);
-        level.setBlock(center.offset(4, -ry + 1, -4), buoy, 2);
-        level.setBlock(center.offset(-4, -ry + 1, 4), buoy, 2);
-        level.setBlock(center.offset(4, -ry + 1, 4), buoy, 2);
+        int accentY = centerY - ry + 1;
+        pos.set(cx - 4, accentY, cz - 4);
+        level.setBlock(pos, buoy, 2);
+        pos.set(cx + 4, accentY, cz - 4);
+        level.setBlock(pos, buoy, 2);
+        pos.set(cx - 4, accentY, cz + 4);
+        level.setBlock(pos, buoy, 2);
+        pos.set(cx + 4, accentY, cz + 4);
+        level.setBlock(pos, buoy, 2);
 
-        level.setBlock(center.offset(-3, ry - 1, -3), bulb, 2);
-        level.setBlock(center.offset(3, ry - 1, -3), bulb, 2);
-        level.setBlock(center.offset(-3, ry - 1, 3), bulb, 2);
-        level.setBlock(center.offset(3, ry - 1, 3), bulb, 2);
+        int bulbY = centerY + ry - 1;
+        pos.set(cx - 3, bulbY, cz - 3);
+        level.setBlock(pos, bulb, 2);
+        pos.set(cx + 3, bulbY, cz - 3);
+        level.setBlock(pos, bulb, 2);
+        pos.set(cx - 3, bulbY, cz + 3);
+        level.setBlock(pos, bulb, 2);
+        pos.set(cx + 3, bulbY, cz + 3);
+        level.setBlock(pos, bulb, 2);
 
         for (int i = 0; i < 6; i++) {
             int fx = -4 + random.nextInt(9);
             int fz = -4 + random.nextInt(9);
             if (Math.abs(fx) <= 1 && Math.abs(fz) <= 1) continue;
-            BlockPos fp = center.offset(fx, -ry + 1, fz);
-            if (level.getBlockState(fp).is(Blocks.WATER)) {
-                level.setBlock(fp, random.nextBoolean() ? tendril : kelp, 2);
+            pos.set(cx + fx, accentY, cz + fz);
+            if (level.getBlockState(pos).is(Blocks.WATER)) {
+                level.setBlock(pos, random.nextBoolean() ? tendril : kelp, 2);
             }
         }
 

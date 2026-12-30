@@ -1,10 +1,10 @@
 package com.qitb.qitbcommand.worldgen;
 
 import com.mojang.serialization.Codec;
+import com.qitb.qitbcommand.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.Vec3i;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -109,20 +109,13 @@ public class SunkenRiftShipFeature extends Feature<NoneFeatureConfiguration> {
             }
         }
 
-        Block riftStone = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_stone"));
-        Block riftMoss = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_moss"));
-        Block riftSlate = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_slate"));
-        Block riftGrass = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_grass"));
-        Block riftLantern = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_lantern_bulb"));
-        Block riftCrate = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_salvage_crate"));
-        Block riftRelayCrate = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_relay_crate"));
+        Block riftStone = ModBlocks.RIFT_STONE.get();
+        Block riftMoss = ModBlocks.RIFT_MOSS.get();
+        Block riftSlate = ModBlocks.RIFT_SLATE.get();
+        Block riftGrass = ModBlocks.RIFT_GRASS.get();
+        Block riftLantern = ModBlocks.RIFT_LANTERN_BULB.get();
+        Block riftCrate = ModBlocks.RIFT_SALVAGE_CRATE.get();
+        Block riftRelayCrate = ModBlocks.RIFT_RELAY_CRATE.get();
 
         if (riftStone == null || riftStone == Blocks.AIR) return false;
         if (riftMoss == null || riftMoss == Blocks.AIR) return false;
@@ -138,7 +131,8 @@ public class SunkenRiftShipFeature extends Feature<NoneFeatureConfiguration> {
         }
         StructureTemplate template = tplOpt.get();
 
-        int floorY = findSolidFloor(level, cx, cz, riftStone, riftMoss, riftSlate, riftGrass);
+        BlockPos.MutableBlockPos scanPos = new BlockPos.MutableBlockPos();
+        int floorY = findSolidFloor(level, scanPos, cx, cz, riftStone, riftMoss, riftSlate, riftGrass);
         if (floorY < -56 || floorY > 42) {
             return false;
         }
@@ -178,7 +172,7 @@ public class SunkenRiftShipFeature extends Feature<NoneFeatureConfiguration> {
                 {originX + size.getX() - 2, originZ + size.getZ() - 2}
         };
         for (int[] c : corners) {
-            int fy = findSolidFloor(level, c[0], c[1], riftStone, riftMoss, riftSlate, riftGrass);
+            int fy = findSolidFloor(level, scanPos, c[0], c[1], riftStone, riftMoss, riftSlate, riftGrass);
             if (fy < -56) {
                 return false; // Avoid placing over a bottomless void shaft
             }
@@ -264,12 +258,14 @@ public class SunkenRiftShipFeature extends Feature<NoneFeatureConfiguration> {
 
                 // Scan down near the hull for a solid block with water directly above
                 for (int y = Math.min(SEA_LEVEL - 2, floorY + size.getY() + 2); y >= floorY - 3; y--) {
-                    BlockPos p = new BlockPos(wx, y, wz);
-                    BlockState cur = level.getBlockState(p);
-                    BlockState below = level.getBlockState(p.below());
+                    scanPos.set(wx, y, wz);
+                    BlockState cur = level.getBlockState(scanPos);
+                    scanPos.setY(y - 1);
+                    BlockState below = level.getBlockState(scanPos);
                     if (cur.is(Blocks.WATER) && !below.is(Blocks.WATER) && !below.isAir()
                             && !below.is(riftCrate)) {
-                        level.setBlock(p, crateState, BLOCK_FLAGS);
+                        scanPos.setY(y);
+                        level.setBlock(scanPos, crateState, BLOCK_FLAGS);
                         placedCrates++;
                         break;
                     }
@@ -322,10 +318,10 @@ public class SunkenRiftShipFeature extends Feature<NoneFeatureConfiguration> {
         return dst;
     }
 
-    private static int findSolidFloor(WorldGenLevel level, int x, int z,
+    private static int findSolidFloor(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int z,
             Block bStone, Block bMoss, Block bSlate, Block bGrass) {
         for (int y = SEA_LEVEL - 6; y >= -58; y--) {
-            BlockState s = level.getBlockState(new BlockPos(x, y, z));
+            BlockState s = level.getBlockState(pos.set(x, y, z));
             if (s.is(Blocks.WATER) || s.isAir() || s.is(Blocks.BEDROCK)) continue;
             if (s.is(bStone) || s.is(bMoss) || s.is(bSlate) || (bGrass != null && s.is(bGrass))
                     || s.is(Blocks.DEEPSLATE) || s.is(Blocks.STONE)) {

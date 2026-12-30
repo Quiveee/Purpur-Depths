@@ -42,23 +42,27 @@ public class RiftFloaterFeature extends Feature<NoneFeatureConfiguration> {
             return false;
         }
 
+        BlockState state = floater.defaultBlockState().setValue(RiftFloaterBlock.WATERLOGGED, Boolean.TRUE);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+
         // Try up to 4 random heights in the allowed band so we find clear water
         for (int attempt = 0; attempt < 4; attempt++) {
             int y = (maxY == minY) ? minY : minY + random.nextInt(maxY - minY + 1);
-            BlockPos pos = new BlockPos(x, y, z);
+            pos.set(x, y, z);
 
             if (!level.getBlockState(pos).is(Blocks.WATER)) continue;
-            if (!level.getBlockState(pos.above()).is(Blocks.WATER)) continue;
-            if (!level.getBlockState(pos.below()).is(Blocks.WATER)) continue;
+            pos.setY(y + 1);
+            if (!level.getBlockState(pos).is(Blocks.WATER)) continue;
+            pos.setY(y - 1);
+            if (!level.getBlockState(pos).is(Blocks.WATER)) continue;
 
             // Light anti-clutter spacing check
             boolean crowded = false;
-            BlockPos.MutableBlockPos scan = new BlockPos.MutableBlockPos();
             for (int dx = -6; dx <= 6 && !crowded; dx += 2) {
                 for (int dz = -6; dz <= 6 && !crowded; dz += 2) {
                     for (int dy = -4; dy <= 4; dy += 2) {
-                        scan.set(x + dx, y + dy, z + dz);
-                        if (level.getBlockState(scan).is(floater)) {
+                        pos.set(x + dx, y + dy, z + dz);
+                        if (level.getBlockState(pos).is(floater)) {
                             crowded = true;
                             break;
                         }
@@ -67,7 +71,7 @@ public class RiftFloaterFeature extends Feature<NoneFeatureConfiguration> {
             }
             if (crowded) return false;
 
-            BlockState state = floater.defaultBlockState().setValue(RiftFloaterBlock.WATERLOGGED, Boolean.TRUE);
+            pos.set(x, y, z);
             level.setBlock(pos, state, 2);
             return true;
         }

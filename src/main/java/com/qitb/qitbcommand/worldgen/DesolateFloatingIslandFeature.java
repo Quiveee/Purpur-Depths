@@ -1,9 +1,8 @@
 package com.qitb.qitbcommand.worldgen;
 
 import com.mojang.serialization.Codec;
+import com.qitb.qitbcommand.ModBlocks;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
@@ -29,22 +28,14 @@ public class DesolateFloatingIslandFeature extends Feature<NoneFeatureConfigurat
         BlockPos origin = ctx.origin();
         RandomSource random = ctx.random();
 
-        Block riftGrass = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_grass"));
-        Block riftMoss = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_moss"));
-        Block riftSlate = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_slate"));
-        Block riftLantern = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_lantern_bulb"));
-        Block riftRemains = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_remains"));
-        Block anemoneBlock = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_anemone"));
-        Block kelpBlock = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "void_kelp"));
-        Block tendrilBlock = BuiltInRegistries.BLOCK.get(
-                ResourceLocation.fromNamespaceAndPath("qitbcommand", "rift_tendril"));
+        Block riftGrass = ModBlocks.RIFT_GRASS.get();
+        Block riftMoss = ModBlocks.RIFT_MOSS.get();
+        Block riftSlate = ModBlocks.RIFT_SLATE.get();
+        Block riftLantern = ModBlocks.RIFT_LANTERN_BULB.get();
+        Block riftRemains = ModBlocks.RIFT_REMAINS.get();
+        Block anemoneBlock = ModBlocks.RIFT_ANEMONE.get();
+        Block kelpBlock = ModBlocks.VOID_KELP.get();
+        Block tendrilBlock = ModBlocks.RIFT_TENDRIL.get();
 
         if (riftGrass == null || riftGrass == Blocks.AIR) return false;
         if (riftMoss == null || riftMoss == Blocks.AIR) return false;
@@ -69,6 +60,8 @@ public class DesolateFloatingIslandFeature extends Feature<NoneFeatureConfigurat
         int radiusZ = 4 + random.nextInt(4);
         int seed = random.nextInt(100000);
 
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+
         // ---------- Terrain pass (completely flat top at cy) ----------
         for (int dx = -radiusX; dx <= radiusX; dx++) {
             for (int dz = -radiusZ; dz <= radiusZ; dz++) {
@@ -90,7 +83,7 @@ public class DesolateFloatingIslandFeature extends Feature<NoneFeatureConfigurat
                 for (int dy = 0; dy <= thickness; dy++) {
                     int y = topY - dy;
                     if (y >= SEA_LEVEL) continue;
-                    BlockPos p = new BlockPos(wx, y, wz);
+                    pos.set(wx, y, wz);
                     BlockState state;
                     if (dy == 0) {
                         state = grassState;
@@ -106,7 +99,7 @@ public class DesolateFloatingIslandFeature extends Feature<NoneFeatureConfigurat
                             state = slateState;
                         }
                     }
-                    level.setBlock(p, state, BLOCK_FLAGS);
+                    level.setBlock(pos, state, BLOCK_FLAGS);
                 }
             }
         }
@@ -118,11 +111,14 @@ public class DesolateFloatingIslandFeature extends Feature<NoneFeatureConfigurat
             int pdz = random.nextInt(radiusZ * 2 + 1) - radiusZ;
             int wx = cx + pdx;
             int wz = cz + pdz;
-            if (level.getBlockState(new BlockPos(wx, cy, wz)).is(riftGrass)) {
-                level.setBlock(new BlockPos(wx, cy, wz), waterState, BLOCK_FLAGS);
-                if (random.nextBoolean()
-                        && level.getBlockState(new BlockPos(wx, cy - 1, wz)).is(riftMoss)) {
-                    level.setBlock(new BlockPos(wx, cy - 1, wz), waterState, BLOCK_FLAGS);
+            pos.set(wx, cy, wz);
+            if (level.getBlockState(pos).is(riftGrass)) {
+                level.setBlock(pos, waterState, BLOCK_FLAGS);
+                if (random.nextBoolean()) {
+                    pos.set(wx, cy - 1, wz);
+                    if (level.getBlockState(pos).is(riftMoss)) {
+                        level.setBlock(pos, waterState, BLOCK_FLAGS);
+                    }
                 }
             }
         }
@@ -135,15 +131,16 @@ public class DesolateFloatingIslandFeature extends Feature<NoneFeatureConfigurat
 
                 int topGrassY = -1;
                 for (int y = cy + 1; y >= cy - 3; y--) {
-                    if (level.getBlockState(new BlockPos(wx, y, wz)).is(riftGrass)) {
+                    pos.set(wx, y, wz);
+                    if (level.getBlockState(pos).is(riftGrass)) {
                         topGrassY = y;
                         break;
                     }
                 }
                 if (topGrassY == -1) continue;
 
-                BlockPos surfacePos = new BlockPos(wx, topGrassY + 1, wz);
-                if (!level.getBlockState(surfacePos).is(Blocks.WATER)) continue;
+                pos.set(wx, topGrassY + 1, wz);
+                if (!level.getBlockState(pos).is(Blocks.WATER)) continue;
 
                 float r = random.nextFloat();
                 if (r < 0.4f && anemoneBlock != null && anemoneBlock != Blocks.AIR) {
@@ -151,21 +148,21 @@ public class DesolateFloatingIslandFeature extends Feature<NoneFeatureConfigurat
                     if (base.hasProperty(BlockStateProperties.WATERLOGGED)) {
                         base = base.setValue(BlockStateProperties.WATERLOGGED, true);
                     }
-                    level.setBlock(surfacePos, base, BLOCK_FLAGS);
+                    level.setBlock(pos, base, BLOCK_FLAGS);
                 } else if (r < 0.75f && tendrilBlock != null && tendrilBlock != Blocks.AIR) {
                     BlockState base = tendrilBlock.defaultBlockState();
                     if (base.hasProperty(BlockStateProperties.WATERLOGGED)) {
                         base = base.setValue(BlockStateProperties.WATERLOGGED, true);
                     }
-                    level.setBlock(surfacePos, base, BLOCK_FLAGS);
+                    level.setBlock(pos, base, BLOCK_FLAGS);
                 }
 
                 if (kelpBlock != null && kelpBlock != Blocks.AIR && random.nextFloat() < 0.45f) {
                     int height = 2 + random.nextInt(4);
                     boolean canGrow = true;
                     for (int i = 0; i < height; i++) {
-                        BlockPos kp = new BlockPos(wx, topGrassY + 1 + i, wz);
-                        if (!level.getBlockState(kp).is(Blocks.WATER)) {
+                        pos.set(wx, topGrassY + 1 + i, wz);
+                        if (!level.getBlockState(pos).is(Blocks.WATER)) {
                             canGrow = false;
                             break;
                         }
@@ -176,8 +173,8 @@ public class DesolateFloatingIslandFeature extends Feature<NoneFeatureConfigurat
                             base = base.setValue(BlockStateProperties.WATERLOGGED, true);
                         }
                         for (int i = 0; i < height; i++) {
-                            BlockPos kp = new BlockPos(wx, topGrassY + 1 + i, wz);
-                            level.setBlock(kp, base, BLOCK_FLAGS);
+                            pos.set(wx, topGrassY + 1 + i, wz);
+                            level.setBlock(pos, base, BLOCK_FLAGS);
                         }
                     }
                 }
