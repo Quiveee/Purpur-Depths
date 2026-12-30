@@ -5,6 +5,7 @@ import com.qitb.qitbcommand.AbyssalBallastBlock;
 import com.qitb.qitbcommand.ModBlocks;
 import com.qitb.qitbcommand.TrenchPylonBlock;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -54,7 +55,7 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
         BiomeSource biomeSource = ctx.chunkGenerator().getBiomeSource();
         Climate.Sampler sampler = level.getLevel().getChunkSource().randomState().sampler();
         int qy = QuartPos.fromBlock(SEA_LEVEL);
-        int[][] checks = {{0, 0}, {16, 0}, {-16, 0}, {0, 16}, {0, -16}};
+        int[][] checks = {{0, 0}, {28, 0}, {-28, 0}, {0, 28}, {0, -28}, {40, 0}, {-40, 0}, {0, 40}, {0, -40}};
         for (int[] off : checks) {
             if (!biomeSource.getNoiseBiome(
                     QuartPos.fromBlock(cx + off[0]),
@@ -91,6 +92,7 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
         BlockState moss = ModBlocks.RIFT_MOSS.get().defaultBlockState();
         BlockState bulb = ModBlocks.RIFT_LANTERN_BULB.get().defaultBlockState();
         BlockState ballast = ModBlocks.ABYSSAL_BALLAST.get().defaultBlockState()
+                .setValue(AbyssalBallastBlock.FACING, Direction.DOWN)
                 .setValue(AbyssalBallastBlock.WATERLOGGED, true);
         BlockState floater = ModBlocks.RIFT_FLOATER.get().defaultBlockState();
         if (floater.hasProperty(BlockStateProperties.WATERLOGGED)) {

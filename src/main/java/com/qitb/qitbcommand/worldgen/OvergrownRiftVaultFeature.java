@@ -64,6 +64,8 @@ public class OvergrownRiftVaultFeature extends Feature<NoneFeatureConfiguration>
         BlockState moss = ModBlocks.RIFT_MOSS.get().defaultBlockState();
         BlockState bulb = ModBlocks.RIFT_LANTERN_BULB.get().defaultBlockState();
         BlockState water = Blocks.WATER.defaultBlockState();
+        BlockState sealedWall = ModBlocks.SEALED_VAULT_WALL.get().defaultBlockState();
+        BlockState vaultLock = ModBlocks.VAULT_SEAL_LOCK.get().defaultBlockState();
 
         BlockState crate = ModBlocks.RIFT_SALVAGE_CRATE.get().defaultBlockState();
         if (crate.hasProperty(BlockStateProperties.WATERLOGGED)) {
@@ -88,13 +90,13 @@ public class OvergrownRiftVaultFeature extends Feature<NoneFeatureConfiguration>
                     if (onShell) {
                         // Hidden narrow entrance breach on north wall (dz == -rz)
                         if (dz == -rz && Math.abs(dx) <= 1 && dy >= -2 && dy <= 0) {
-                            level.setBlock(p, water, 2);
-                        } else if (onEdge) {
-                            level.setBlock(p, slate, 2);
-                        } else if (dy == ry) {
-                            level.setBlock(p, random.nextFloat() < 0.55F ? moss : stone, 2);
-                        } else if (dy == -ry) {
-                            level.setBlock(p, slate, 2);
+                            if (dx == 0 && dy == -1) {
+                                level.setBlock(p, vaultLock, 2);
+                            } else {
+                                level.setBlock(p, sealedWall, 2);
+                            }
+                        } else if (onEdge || dy == ry || dy == -ry) {
+                            level.setBlock(p, sealedWall, 2);
                         } else {
                             level.setBlock(p, random.nextFloat() < 0.25F ? moss : stone, 2);
                         }

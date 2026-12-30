@@ -57,6 +57,9 @@ public class ModCreativeTabs {
                         output.accept(ModItems.RIFT_BUOY.get());
                         output.accept(ModItems.TRENCH_PYLON.get());
                         output.accept(ModItems.ABYSSAL_BALLAST.get());
+                        output.accept(ModItems.SEALED_VAULT_WALL.get());
+                        output.accept(ModItems.VAULT_SEAL_LOCK.get());
+                        output.accept(ModItems.KRAKEN_VAULT_KEY.get());
                         output.accept(ModItems.TRENCH_COMPASS.get());
                         output.accept(ModItems.VAULT_COMPASS.get());
                         output.accept(ModItems.RIFT_RELAY_CRATE.get());

@@ -1,5 +1,10 @@
 {
   "variants": {
-    "": { "model": "qitbcommand:block/abyssal_ballast" }
+    "facing=up":    { "model": "qitbcommand:block/abyssal_ballast" },
+    "facing=down":  { "model": "qitbcommand:block/abyssal_ballast", "x": 180 },
+    "facing=north": { "model": "qitbcommand:block/abyssal_ballast", "x": 90 },
+    "facing=south": { "model": "qitbcommand:block/abyssal_ballast", "x": 90, "y": 180 },
+    "facing=east":  { "model": "qitbcommand:block/abyssal_ballast", "x": 90, "y": 90 },
+    "facing=west":  { "model": "qitbcommand:block/abyssal_ballast", "x": 90, "y": 270 }
   }
 }

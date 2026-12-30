@@ -1,0 +1,1 @@
+{ "parent": "minecraft:block/cube_all", "textures": { "all": "qitbcommand:block/vault_seal_lock_unlocked" } }

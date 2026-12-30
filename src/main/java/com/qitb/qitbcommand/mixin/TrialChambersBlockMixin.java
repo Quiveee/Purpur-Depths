@@ -43,19 +43,29 @@ public abstract class TrialChambersBlockMixin {
             SectionPos sectionPos,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if (!entry.structure().is(BuiltinStructures.TRIAL_CHAMBERS)) {
+        boolean isTrial = entry.structure().is(BuiltinStructures.TRIAL_CHAMBERS);
+        boolean isMonument = entry.structure().is(BuiltinStructures.OCEAN_MONUMENT);
+        if (!isTrial && !isMonument) {
             return;
         }
 
         ChunkGenerator self = (ChunkGenerator) (Object) this;
-        int qx = QuartPos.fromBlock(chunkPos.getMiddleBlockX());
-        int qz = QuartPos.fromBlock(chunkPos.getMiddleBlockZ());
-        for (int y : new int[]{-32, -8, 16, 40}) {
-            Holder<Biome> biome = self.getBiomeSource().getNoiseBiome(
-                    qx, QuartPos.fromBlock(y), qz, randomState.sampler());
-            if (biome.is(QITB_DESOLATE_RIFTS)) {
-                cir.setReturnValue(false);
-                return;
+        int mx = chunkPos.getMiddleBlockX();
+        int mz = chunkPos.getMiddleBlockZ();
+        int[][] offsets = isMonument
+                ? new int[][]{{0,0},{32,0},{-32,0},{0,32},{0,-32},{48,0},{-48,0},{0,48},{0,-48},{32,32},{-32,32},{32,-32},{-32,-32}}
+                : new int[][]{{0,0}};
+        int[] ys = isMonument ? new int[]{32, 48, 60} : new int[]{-32, -8, 16, 40};
+        for (int[] off : offsets) {
+            int qx = QuartPos.fromBlock(mx + off[0]);
+            int qz = QuartPos.fromBlock(mz + off[1]);
+            for (int y : ys) {
+                Holder<Biome> biome = self.getBiomeSource().getNoiseBiome(
+                        qx, QuartPos.fromBlock(y), qz, randomState.sampler());
+                if (biome.is(QITB_DESOLATE_RIFTS)) {
+                    cir.setReturnValue(false);
+                    return;
+                }
             }
         }
     }

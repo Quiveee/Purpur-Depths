@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
@@ -20,28 +21,38 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * Heavy-duty bioluminescent buoyancy organism inspired by Subnautica's Ancient Floater.
- * Holds up floating Desolate Rifts islands, the suspended Kraken Arena, and floating shipwrecks.
+ * Heavy-duty bioluminescent buoyancy sac (Subnautica Ancient Floater inspired).
+ * FACING points AWAY from the surface its suction tendrils clamp onto:
+ *  - facing=down: clamped UP against the underside of a floating island or ship!
+ *  - facing=up: sitting on top of a floor
  */
 public class AbyssalBallastBlock extends Block implements SimpleWaterloggedBlock {
 
+    public static final DirectionProperty FACING = BlockStateProperties.FACING;
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
-    private static final VoxelShape SHAPE = Block.box(1.0D, 0.0D, 1.0D, 15.0D, 14.0D, 15.0D);
+
+    private static final VoxelShape SHAPE_UP    = Block.box(1.0D, 0.0D, 1.0D, 15.0D, 14.0D, 15.0D);
+    private static final VoxelShape SHAPE_DOWN  = Block.box(1.0D, 2.0D, 1.0D, 15.0D, 16.0D, 15.0D);
+    private static final VoxelShape SHAPE_SIDE  = Block.box(1.0D, 1.0D, 1.0D, 15.0D, 15.0D, 15.0D);
 
     public AbyssalBallastBlock(Properties properties) {
         super(properties);
-        this.registerDefaultState(this.stateDefinition.any().setValue(WATERLOGGED, false));
+        this.registerDefaultState(this.stateDefinition.any()
+                .setValue(FACING, Direction.UP)
+                .setValue(WATERLOGGED, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(WATERLOGGED);
+        builder.add(FACING, WATERLOGGED);
     }
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
         FluidState fluid = ctx.getLevel().getFluidState(ctx.getClickedPos());
-        return this.defaultBlockState().setValue(WATERLOGGED, fluid.getType() == Fluids.WATER);
+        return this.defaultBlockState()
+                .setValue(FACING, ctx.getClickedFace())
+                .setValue(WATERLOGGED, fluid.getType() == Fluids.WATER);
     }
 
     @Override
@@ -60,12 +71,15 @@ public class AbyssalBallastBlock extends Block implements SimpleWaterloggedBlock
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
-        return SHAPE;
+        return switch (state.getValue(FACING)) {
+            case UP -> SHAPE_UP;
+            case DOWN -> SHAPE_DOWN;
+            default -> SHAPE_SIDE;
+        };
     }
 
     @Override
     public void stepOn(Level level, BlockPos pos, BlockState state, Entity entity) {
-        // Gentle buoyant rebound when swimming/stepping onto a ballast sac
         Vec3 v = entity.getDeltaMovement();
         if (v.y < 0.35D) {
             entity.setDeltaMovement(v.x, Math.max(v.y, 0.42D), v.z);

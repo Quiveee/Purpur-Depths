@@ -144,6 +144,21 @@ public class ModBlocks {
                     .lightLevel(state -> 12))
     );
 
+    public static final DeferredBlock<Block> SEALED_VAULT_WALL = BLOCKS.register(
+            "sealed_vault_wall",
+            () -> new SealedVaultWallBlock(BlockBehaviour.Properties.of()
+                    .strength(3.5F, 3600000.0F)
+                    .sound(SoundType.DEEPSLATE_BRICKS))
+    );
+
+    public static final DeferredBlock<Block> VAULT_SEAL_LOCK = BLOCKS.register(
+            "vault_seal_lock",
+            () -> new VaultSealLockBlock(BlockBehaviour.Properties.of()
+                    .strength(3.5F, 3600000.0F)
+                    .sound(SoundType.AMETHYST)
+                    .lightLevel(state -> state.getValue(VaultSealLockBlock.UNLOCKED) ? 8 : 5))
+    );
+
     public static final DeferredBlock<Block> RIFT_RELAY_CRATE = BLOCKS.register(
             "rift_relay_crate",
             RiftRelayCrateBlock::new

@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.qitb.qitbcommand.AbyssalBallastBlock;
 import com.qitb.qitbcommand.ModBlocks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Blocks;
@@ -13,9 +14,9 @@ import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 
 /**
- * Scans underwater columns inside desolate_rifts for floating undersides
- * (floating terrain islands, overhangs, or floating sunken ships) and attaches
- * glowing Abyssal Ballast blocks underneath them.
+ * Dense 2x2 grid scan in step 9 (vegetal_decoration, after terrain and ships)
+ * that clamps upside-down Abyssal Ballast sacs onto the underside of floating
+ * Desolate Rifts islands, overhangs, and floating Sunken Rift Ships.
  */
 public class AbyssalBallastAnchorFeature extends Feature<NoneFeatureConfiguration> {
 
@@ -35,35 +36,37 @@ public class AbyssalBallastAnchorFeature extends Feature<NoneFeatureConfiguratio
         int cz = (origin.getZ() >> 4) << 4;
 
         BlockState ballast = ModBlocks.ABYSSAL_BALLAST.get().defaultBlockState()
+                .setValue(AbyssalBallastBlock.FACING, Direction.DOWN)
                 .setValue(AbyssalBallastBlock.WATERLOGGED, true);
 
         int placed = 0;
-        for (int i = 0; i < 18 && placed < 4; i++) {
-            int x = cx + random.nextInt(16);
-            int z = cz + random.nextInt(16);
+        for (int dx = 0; dx < 16 && placed < 8; dx += 2) {
+            for (int dz = 0; dz < 16 && placed < 8; dz += 2) {
+                if (random.nextFloat() > 0.55F) {
+                    continue;
+                }
+                int x = cx + dx;
+                int z = cz + dz;
 
-            for (int y = SEA_LEVEL - 4; y >= 18; y--) {
-                BlockPos pos = new BlockPos(x, y, z);
-                BlockState state = level.getBlockState(pos);
-                if (state.is(Blocks.WATER) || state.isAir() || state.is(ModBlocks.ABYSSAL_BALLAST.get())) {
-                    continue;
-                }
-                // Found a solid underside candidate — require at least 3 open water blocks beneath
-                BlockPos below1 = pos.below();
-                if (!level.getBlockState(below1).is(Blocks.WATER)) {
-                    continue;
-                }
-                boolean deepOpen = true;
-                for (int d = 2; d <= 3; d++) {
-                    if (!level.getBlockState(pos.below(d)).is(Blocks.WATER)) {
-                        deepOpen = false;
+                for (int y = SEA_LEVEL - 3; y >= 16; y--) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    BlockState state = level.getBlockState(pos);
+                    if (state.is(Blocks.WATER) || state.isAir()
+                            || state.is(ModBlocks.ABYSSAL_BALLAST.get())
+                            || state.is(ModBlocks.RIFT_FLOATER.get())
+                            || state.is(ModBlocks.VOID_KELP.get())
+                            || state.is(ModBlocks.RIFT_TENDRIL.get())) {
+                        continue;
+                    }
+                    // Require at least 2 open water blocks beneath the solid underside
+                    BlockPos below1 = pos.below();
+                    BlockPos below2 = pos.below(2);
+                    if (level.getBlockState(below1).is(Blocks.WATER)
+                            && level.getBlockState(below2).is(Blocks.WATER)) {
+                        level.setBlock(below1, ballast, 2);
+                        placed++;
                         break;
                     }
-                }
-                if (deepOpen) {
-                    level.setBlock(below1, ballast, 2);
-                    placed++;
-                    break;
                 }
             }
         }

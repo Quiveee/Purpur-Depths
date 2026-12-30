@@ -252,6 +252,18 @@ public class ModItems {
             "abyssal_ballast", ModBlocks.ABYSSAL_BALLAST
     );
 
+    public static final DeferredItem<BlockItem> SEALED_VAULT_WALL = ITEMS.registerSimpleBlockItem(
+            "sealed_vault_wall", ModBlocks.SEALED_VAULT_WALL
+    );
+
+    public static final DeferredItem<BlockItem> VAULT_SEAL_LOCK = ITEMS.registerSimpleBlockItem(
+            "vault_seal_lock", ModBlocks.VAULT_SEAL_LOCK
+    );
+
+    public static final DeferredItem<Item> KRAKEN_VAULT_KEY = ITEMS.registerSimpleItem(
+            "kraken_vault_key", new Item.Properties().stacksTo(16)
+    );
+
 
     public static final DeferredItem<Item> TRENCH_COMPASS = ITEMS.register(
             "trench_compass",

@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "unlocked=false": { "model": "qitbcommand:block/sealed_vault_wall_locked" },
+    "unlocked=true":  { "model": "qitbcommand:block/sealed_vault_wall_unlocked" }
+  }
+}

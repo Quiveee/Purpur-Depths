@@ -80,5 +80,10 @@
   "block.qitbcommand.trench_pylon": "Trench Pylon",
   "item.qitbcommand.trench_pylon": "Trench Pylon",
   "block.qitbcommand.abyssal_ballast": "Abyssal Ballast",
-  "item.qitbcommand.abyssal_ballast": "Abyssal Ballast"
+  "item.qitbcommand.abyssal_ballast": "Abyssal Ballast",
+  "block.qitbcommand.sealed_vault_wall": "Sealed Rift Vault Brick",
+  "item.qitbcommand.sealed_vault_wall": "Sealed Rift Vault Brick",
+  "block.qitbcommand.vault_seal_lock": "Vault Seal Lock",
+  "item.qitbcommand.vault_seal_lock": "Vault Seal Lock",
+  "item.qitbcommand.kraken_vault_key": "Kraken Vault Key"
 }
