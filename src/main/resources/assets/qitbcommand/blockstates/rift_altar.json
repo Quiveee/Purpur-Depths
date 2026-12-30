@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "active=false": { "model": "qitbcommand:block/rift_altar_dormant" },
+    "active=true":  { "model": "qitbcommand:block/rift_altar_active" }
+  }
+}

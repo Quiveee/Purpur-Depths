@@ -135,6 +135,17 @@ public class ModBlocks {
                     .lightLevel(state -> TrenchPylonBlock.isActive(state) ? 15 : 3))
     );
 
+    public static final DeferredBlock<Block> RIFT_ALTAR = BLOCKS.register(
+            "rift_altar",
+            () -> new RiftAltarBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_PURPLE)
+                    .strength(5.0F, 1200.0F)
+                    .sound(SoundType.AMETHYST)
+                    .requiresCorrectToolForDrops()
+                    .noOcclusion()
+                    .lightLevel(state -> RiftAltarBlock.isActive(state) ? 14 : 7))
+    );
+
     public static final DeferredBlock<Block> ABYSSAL_BALLAST = BLOCKS.register(
             "abyssal_ballast",
             () -> new AbyssalBallastBlock(BlockBehaviour.Properties.of()

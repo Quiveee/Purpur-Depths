@@ -4,9 +4,11 @@ import com.qitb.qitbcommand.ModEntities;
 import com.qitb.qitbcommand.ModItems;
 import com.qitb.qitbcommand.network.CombatFxPayload;
 import com.qitb.qitbcommand.network.RiftPullPayload;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.particles.ParticleTypes;
@@ -74,10 +76,13 @@ public class RiftSharkEntity extends Monster {
     private static final int RIFT_BLUE = 4172287;
     private static final int RIFT_PURPLE = 11816191;
 
+    private static final Queue<RiftSharkEntity> PENDING_DISPLAY_DISCARDS = new ArrayDeque<>();
+
     private final ServerBossEvent bossEvent;
     private final RiftSharkRigController rig;
     private final RiftSharkAttackFx fx = new RiftSharkAttackFx();
     private final Set<UUID> hitIds = new HashSet<>();
+    private boolean displayDiscardQueued;
 
     private Special special = Special.NONE;
     private int specialTicks;
@@ -205,20 +210,40 @@ public class RiftSharkEntity extends Monster {
 
     @Override
     public void remove(RemovalReason reason) {
-        this.discardDisplays();
+        this.queueDiscardDisplays();
         super.remove(reason);
     }
 
     /** Chunk unload and dimension change skip remove(), but both end up here. */
     @Override
     public void onRemovedFromLevel() {
-        this.discardDisplays();
+        this.queueDiscardDisplays();
         super.onRemovedFromLevel();
     }
 
+    /**
+     * Display parts are entities in the same section as the shark. Removing them synchronously
+     * here can run while PersistentEntitySectionManager.updateChunkStatus is streaming that
+     * section, causing a ConcurrentModificationException, so defer the discard to the end of the tick.
+     */
+    private void queueDiscardDisplays() {
+        if (!this.displayDiscardQueued) {
+            this.displayDiscardQueued = true;
+            PENDING_DISPLAY_DISCARDS.add(this);
+        }
+    }
+
     private void discardDisplays() {
+        this.displayDiscardQueued = false;
         this.rig.discard();
         this.fx.clear();
+    }
+
+    static void flushPendingDisplayDiscards() {
+        RiftSharkEntity shark;
+        while ((shark = PENDING_DISPLAY_DISCARDS.poll()) != null) {
+            shark.discardDisplays();
+        }
     }
 
     @Override

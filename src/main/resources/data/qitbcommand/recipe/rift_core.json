@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "RSR",
+    "SES",
+    "RSR"
+  ],
+  "key": {
+    "R": {
+      "item": "qitbcommand:riaftant_ore"
+    },
+    "S": {
+      "item": "qitbcommand:abyssal_shark_scale"
+    },
+    "E": {
+      "item": "minecraft:ender_eye"
+    }
+  },
+  "result": {
+    "id": "qitbcommand:rift_core",
+    "count": 1
+  }
+}

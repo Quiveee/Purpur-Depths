@@ -1,6 +1,8 @@
 package com.qitb.qitbcommand.entity;
 
+import com.qitb.qitbcommand.ModEntities;
 import com.qitb.qitbcommand.ModItems;
+import com.qitb.qitbcommand.RiftAltarBlock;
 import com.qitb.qitbcommand.worldgen.TrenchPylonSavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -14,12 +16,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
@@ -29,21 +31,48 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
 /**
- * Anchored Desolate Rifts boss guarding the Kraken Vault Key:
- *  - High HP (320), purple boss bar turning red below 50%
- *  - Tentacle Lash (close-mid AoE whip) & Abyssal Pull (pulls distant swimmers in)
- *  - Ink Shroud phase: 60% damage reduction + brief Darkness aura
- *  - Trench Pylon Counter: active Trench Pylons within 22 blocks pierce the
- *    shroud, expose glowing weak points (+50% damage taken), and stagger wind-ups!
+ * Anchored Desolate Rifts boss summoned exclusively at a Rift Altar using a Rift Core.
+ *  - Firmly tethered to its Rift Altar at the center of the arena
+ *  - Phase 1 (100%–50% HP, Purple bar) & Phase 2 Unleashed (<50% HP, Red bar)
+ *  - Abilities:
+ *      1. Tentacle Lash (telegraphed radial whip slam)
+ *      2. Abyssal Pull (tentacle tether yank + Slowness)
+ *      3. Rift Bolt Barrage (volley of 3/5 homing-tipped void orbs)
+ *      4. Void Maelstrom (swirling altar vortex ending in an implosion)
+ *      5. Abyssal Slam (high rise + double expanding shockwave ring)
+ *      6. Rift Swarm Call (Phase 2: summons up to 3 Rift Piranhas, capped at 4 nearby)
+ *      7. Ink Shroud (60% damage reduction + Darkness aura)
+ *  - Trench Pylon Counter: active Trench Pylons within 22 blocks pierce Ink Shroud,
+ *    interrupt Void Maelstrom, expose glowing weak points (+50% damage), and stagger!
  */
 public class RiftKrakenEntity extends Monster {
+
+    public static final int ATTACK_NONE = 0;
+    public static final int ATTACK_LASH = 1;
+    public static final int ATTACK_PULL = 2;
+    public static final int ATTACK_BARRAGE = 3;
+    public static final int ATTACK_MAELSTROM = 4;
+    public static final int ATTACK_SLAM = 5;
+    public static final int ATTACK_SUMMON = 6;
+
+    private static final double ANCHOR_HOVER_Y = 3.4D;
+    private static final double MAX_HORIZONTAL_DRIFT = 6.5D;
+    private static final double MAX_VERTICAL_DRIFT = 5.5D;
 
     private static final EntityDataAccessor<Boolean> SHROUDED =
             SynchedEntityData.defineId(RiftKrakenEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> EXPOSED =
             SynchedEntityData.defineId(RiftKrakenEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> ENRAGED =
+            SynchedEntityData.defineId(RiftKrakenEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> ATTACK_ANIM =
+            SynchedEntityData.defineId(RiftKrakenEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> ATTACK_TYPE =
             SynchedEntityData.defineId(RiftKrakenEntity.class, EntityDataSerializers.INT);
 
     private final ServerBossEvent bossEvent = new ServerBossEvent(
@@ -55,21 +84,50 @@ public class RiftKrakenEntity extends Monster {
     private BlockPos anchorPos = null;
     private int attackCooldown = 50;
     private int shroudTimer = 0;
+    private int shroudCooldown = 140;
     private int staggerTicks = 0;
+    private int phaseTransitionDone = 0;
+    private int lastAttackType = ATTACK_NONE;
+
+    // Active channeled abilities
+    private int pendingLashTicks = 0;
+    private int maelstromTicks = 0;
+    private int slamTicks = 0;
+    private double slamRingRadius = 0.0D;
+    private int barrageShotsLeft = 0;
+    private int barrageDelay = 0;
+    private int summonCooldown = 200;
+
+    // Lightweight server-side tracked rift projectiles
+    private final List<RiftOrb> activeOrbs = new ArrayList<>();
+
+    private static final class RiftOrb {
+        Vec3 pos;
+        Vec3 vel;
+        int age;
+        final int maxAge;
+
+        RiftOrb(Vec3 pos, Vec3 vel, int maxAge) {
+            this.pos = pos;
+            this.vel = vel;
+            this.maxAge = maxAge;
+        }
+    }
 
     public RiftKrakenEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
-        this.xpReward = 250;
+        this.xpReward = 350;
         this.setPersistenceRequired();
+        this.setNoGravity(true);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
-                .add(Attributes.MAX_HEALTH, 320.0D)
-                .add(Attributes.ATTACK_DAMAGE, 11.0D)
-                .add(Attributes.ARMOR, 8.0D)
+                .add(Attributes.MAX_HEALTH, 380.0D)
+                .add(Attributes.ATTACK_DAMAGE, 12.0D)
+                .add(Attributes.ARMOR, 9.0D)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0D)
-                .add(Attributes.FOLLOW_RANGE, 36.0D)
+                .add(Attributes.FOLLOW_RANGE, 40.0D)
                 .add(Attributes.MOVEMENT_SPEED, 0.14D);
     }
 
@@ -78,7 +136,9 @@ public class RiftKrakenEntity extends Monster {
         super.defineSynchedData(builder);
         builder.define(SHROUDED, false);
         builder.define(EXPOSED, false);
+        builder.define(ENRAGED, false);
         builder.define(ATTACK_ANIM, 0);
+        builder.define(ATTACK_TYPE, ATTACK_NONE);
     }
 
     public boolean isShrouded() {
@@ -89,13 +149,26 @@ public class RiftKrakenEntity extends Monster {
         return this.entityData.get(EXPOSED);
     }
 
+    public boolean isEnraged() {
+        return this.entityData.get(ENRAGED);
+    }
+
     public int getAttackAnim() {
         return this.entityData.get(ATTACK_ANIM);
+    }
+
+    public int getAttackType() {
+        return this.entityData.get(ATTACK_TYPE);
     }
 
     public void setAnchorPos(BlockPos pos) {
         this.anchorPos = pos.immutable();
     }
+
+    public BlockPos getAnchorPos() {
+        return this.anchorPos;
+    }
+
     @Override
     public boolean isPushedByFluid() {
         return false;
@@ -124,6 +197,7 @@ public class RiftKrakenEntity extends Monster {
         if (this.anchorPos != null) {
             tag.putLong("AnchorPos", this.anchorPos.asLong());
         }
+        tag.putBoolean("Enraged", this.isEnraged());
     }
 
     @Override
@@ -132,148 +206,603 @@ public class RiftKrakenEntity extends Monster {
         if (tag.contains("AnchorPos")) {
             this.anchorPos = BlockPos.of(tag.getLong("AnchorPos"));
         }
+        if (tag.getBoolean("Enraged")) {
+            this.entityData.set(ENRAGED, true);
+            this.phaseTransitionDone = 1;
+        }
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if ((reason == RemovalReason.KILLED || reason == RemovalReason.DISCARDED)
+                && this.level() instanceof ServerLevel sl
+                && this.anchorPos != null) {
+            RiftAltarBlock.deactivateAt(sl, this.anchorPos);
+        }
+        super.remove(reason);
     }
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
         float finalAmount = amount;
         if (this.isExposed()) {
-            // Active Trench Pylon pierced the ink shroud — bonus weak-point damage!
             finalAmount *= 1.5F;
         } else if (this.isShrouded()) {
-            // Protected by ink shroud unless countered by an active Trench Pylon
             finalAmount *= 0.4F;
         }
         return super.hurt(source, finalAmount);
+    }
+
+    private void setAttackState(int type, int duration) {
+        this.entityData.set(ATTACK_TYPE, type);
+        this.entityData.set(ATTACK_ANIM, duration);
     }
 
     @Override
     public void tick() {
         super.tick();
         this.setAirSupply(this.getMaxAirSupply());
+        this.setNoGravity(true);
 
         if (this.anchorPos == null && !this.level().isClientSide) {
             this.anchorPos = this.blockPosition();
         }
 
-        // Keep boss softly anchored near the center of its floating arena
-        if (this.anchorPos != null && !this.level().isClientSide) {
-            Vec3 anchorCenter = Vec3.atCenterOf(this.anchorPos).add(0, 2.2D, 0);
-            Vec3 toAnchor = anchorCenter.subtract(this.position());
-            if (toAnchor.lengthSqr() > 4.0D) {
-                this.setDeltaMovement(this.getDeltaMovement().add(toAnchor.normalize().scale(0.06D)));
-            } else {
-                // Gentle underwater bob
-                this.setDeltaMovement(this.getDeltaMovement().x * 0.7D,
-                        Math.sin(this.tickCount * 0.08D) * 0.02D,
-                        this.getDeltaMovement().z * 0.7D);
-            }
+        if (!(this.level() instanceof ServerLevel sl)) {
+            return;
         }
 
-        if (this.level() instanceof ServerLevel sl) {
-            float hpPct = this.getHealth() / this.getMaxHealth();
-            this.bossEvent.setProgress(hpPct);
-            this.bossEvent.setColor(hpPct < 0.5F ? BossEvent.BossBarColor.RED : BossEvent.BossBarColor.PURPLE);
+        // 1. Strict anchoring to the Rift Altar center
+        this.tickAnchor(sl);
 
-            // Check Trench Pylon counter every 15 ticks
-            if (this.tickCount % 15 == 0) {
-                boolean countered = TrenchPylonSavedData.hasActivePylonWithin(sl, this.blockPosition(), 22.0D);
-                if (countered) {
-                    if (this.isShrouded()) {
-                        this.entityData.set(SHROUDED, false);
-                        this.staggerTicks = 60;
-                        sl.playSound(null, this.blockPosition(), SoundEvents.BEACON_POWER_SELECT,
-                                SoundSource.HOSTILE, 1.2F, 0.75F);
-                        sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 2.0D, this.getZ(),
-                                35, 1.8D, 1.4D, 1.8D, 0.08D);
-                    }
-                    this.entityData.set(EXPOSED, true);
-                } else {
-                    this.entityData.set(EXPOSED, false);
-                }
-            }
+        // 2. Boss bar & Phase 2 transition
+        float hpPct = this.getHealth() / this.getMaxHealth();
+        this.bossEvent.setProgress(hpPct);
+        boolean enraged = hpPct < 0.5F;
+        if (enraged && this.phaseTransitionDone == 0) {
+            this.phaseTransitionDone = 1;
+            this.entityData.set(ENRAGED, true);
+            this.bossEvent.setColor(BossEvent.BossBarColor.RED);
+            this.bossEvent.setName(Component.literal("Rift Kraken — Unleashed"));
+            this.triggerPhaseTwoBurst(sl);
+        } else if (enraged) {
+            this.bossEvent.setColor(BossEvent.BossBarColor.RED);
+            this.bossEvent.setName(Component.literal("Rift Kraken — Unleashed"));
+        } else {
+            this.bossEvent.setColor(BossEvent.BossBarColor.PURPLE);
+            this.bossEvent.setName(Component.literal("Rift Kraken"));
+        }
 
-            if (this.getAttackAnim() > 0) {
-                this.entityData.set(ATTACK_ANIM, this.getAttackAnim() - 1);
-            }
+        // 3. Smoothly face nearest player so model eyes/mandibles track the fight
+        Player nearest = sl.getNearestPlayer(this, 36.0D);
+        if (nearest != null) {
+            double dx = nearest.getX() - this.getX();
+            double dz = nearest.getZ() - this.getZ();
+            float desiredYaw = (float) (Mth.atan2(dz, dx) * (180.0D / Math.PI)) - 90.0F;
+            float nextYaw = rotLerp(this.getYRot(), desiredYaw, 6.0F);
+            this.setYRot(nextYaw);
+            this.setYBodyRot(nextYaw);
+            this.setYHeadRot(nextYaw);
+        }
 
-            if (this.staggerTicks > 0) {
-                this.staggerTicks--;
-                if (this.tickCount % 6 == 0) {
-                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 1.8D, this.getZ(),
-                            6, 1.2D, 0.8D, 1.2D, 0.05D);
-                }
-                return;
-            }
+        // 4. Tick active Rift Orb projectiles even during stagger
+        this.tickRiftOrbs(sl);
 
-            // Ink Shroud phase cycle
-            if (this.shroudTimer > 0) {
-                this.shroudTimer--;
-                if (this.tickCount % 4 == 0) {
-                    sl.sendParticles(ParticleTypes.SQUID_INK, this.getX(), this.getY() + 1.5D, this.getZ(),
-                            10, 2.5D, 1.5D, 2.5D, 0.05D);
-                }
-                if (this.shroudTimer == 0) {
+        // 5. Check Trench Pylon counter every 15 ticks
+        if (this.tickCount % 15 == 0) {
+            boolean countered = TrenchPylonSavedData.hasActivePylonWithin(sl, this.blockPosition(), 22.0D);
+            if (countered) {
+                boolean interrupted = false;
+                if (this.isShrouded()) {
                     this.entityData.set(SHROUDED, false);
+                    this.shroudTimer = 0;
+                    interrupted = true;
                 }
-            } else if (!this.isExposed() && this.tickCount % 260 == 0 && hpPct < 0.85F) {
-                this.entityData.set(SHROUDED, true);
-                this.shroudTimer = 140;
-                sl.playSound(null, this.blockPosition(), SoundEvents.SQUID_SQUIRT,
-                        SoundSource.HOSTILE, 1.4F, 0.55F);
-                AABB inkBox = this.getBoundingBox().inflate(18.0D);
-                for (Player p : sl.getEntitiesOfClass(Player.class, inkBox)) {
-                    p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 90, 0));
+                if (this.maelstromTicks > 0) {
+                    this.maelstromTicks = 0;
+                    interrupted = true;
                 }
-            }
-
-            // Tentacle Attacks
-            if (this.attackCooldown > 0) {
-                this.attackCooldown--;
+                if (interrupted) {
+                    this.staggerTicks = 65;
+                    this.pendingLashTicks = 0;
+                    this.slamTicks = 0;
+                    this.barrageShotsLeft = 0;
+                    this.setAttackState(ATTACK_NONE, 0);
+                    sl.playSound(null, this.blockPosition(), SoundEvents.BEACON_POWER_SELECT,
+                            SoundSource.HOSTILE, 1.3F, 0.72F);
+                    sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 2.0D, this.getZ(),
+                            40, 2.0D, 1.6D, 2.0D, 0.1D);
+                }
+                this.entityData.set(EXPOSED, true);
             } else {
-                Player target = sl.getNearestPlayer(this, 18.0D);
-                if (target != null && !target.isCreative() && !target.isSpectator()) {
-                    double dist = target.distanceTo(this);
-                    this.entityData.set(ATTACK_ANIM, 20);
-                    if (dist <= 9.5D) {
-                        // Tentacle Lash AoE slam
-                        sl.playSound(null, this.blockPosition(), SoundEvents.ELDER_GUARDIAN_CURSE,
-                                SoundSource.HOSTILE, 0.9F, 0.6F);
-                        sl.sendParticles(ParticleTypes.SPLASH, this.getX(), this.getY() + 1.0D, this.getZ(),
-                                40, 4.0D, 0.8D, 4.0D, 0.2D);
-                        for (LivingEntity e : sl.getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(9.5D))) {
-                            if (e instanceof Player pl && (pl.isCreative() || pl.isSpectator())) continue;
-                            e.hurt(this.damageSources().mobAttack(this), this.isExposed() ? 7.0F : 11.0F);
-                            Vec3 kb = e.position().subtract(this.position()).normalize().scale(0.9D);
-                            e.setDeltaMovement(e.getDeltaMovement().add(kb.x, 0.35D, kb.z));
-                            e.hurtMarked = true;
-                        }
-                        this.attackCooldown = this.isExposed() ? 80 : 55;
-                    } else {
-                        // Abyssal Pull tentacle yank
-                        sl.playSound(null, target.blockPosition(), SoundEvents.FISHING_BOBBER_RETRIEVE,
-                                SoundSource.HOSTILE, 1.2F, 0.55F);
-                        sl.sendParticles(ParticleTypes.WITCH, target.getX(), target.getY() + 1.0D, target.getZ(),
-                                18, 0.5D, 0.5D, 0.5D, 0.08D);
-                        Vec3 pull = this.position().subtract(target.position()).normalize().scale(1.1D);
-                        target.setDeltaMovement(target.getDeltaMovement().add(pull.x, 0.15D, pull.z));
-                        target.hurtMarked = true;
-                        target.hurt(this.damageSources().mobAttack(this), 6.0F);
-                        this.attackCooldown = 70;
-                    }
-                } else {
-                    this.attackCooldown = 30;
+                this.entityData.set(EXPOSED, false);
+            }
+        }
+
+        if (this.getAttackAnim() > 0) {
+            int remaining = this.getAttackAnim() - 1;
+            this.entityData.set(ATTACK_ANIM, remaining);
+            if (remaining == 0) {
+                this.entityData.set(ATTACK_TYPE, ATTACK_NONE);
+            }
+        }
+
+        if (this.staggerTicks > 0) {
+            this.staggerTicks--;
+            if (this.tickCount % 5 == 0) {
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 1.8D, this.getZ(),
+                        8, 1.4D, 1.0D, 1.4D, 0.06D);
+            }
+            return;
+        }
+
+        // 6. Ink Shroud phase cycle
+        if (this.shroudCooldown > 0) {
+            this.shroudCooldown--;
+        }
+        if (this.shroudTimer > 0) {
+            this.shroudTimer--;
+            if (this.tickCount % 4 == 0) {
+                sl.sendParticles(ParticleTypes.SQUID_INK, this.getX(), this.getY() + 1.6D, this.getZ(),
+                        12, 2.6D, 1.7D, 2.6D, 0.05D);
+            }
+            if (this.shroudTimer == 0) {
+                this.entityData.set(SHROUDED, false);
+                this.shroudCooldown = enraged ? 220 : 300;
+            }
+        } else if (!this.isExposed() && this.shroudCooldown == 0 && hpPct < 0.85F
+                && this.maelstromTicks == 0 && this.slamTicks == 0) {
+            this.entityData.set(SHROUDED, true);
+            this.shroudTimer = 140;
+            sl.playSound(null, this.blockPosition(), SoundEvents.SQUID_SQUIRT,
+                    SoundSource.HOSTILE, 1.4F, 0.52F);
+            AABB inkBox = this.getBoundingBox().inflate(18.0D);
+            for (Player p : sl.getEntitiesOfClass(Player.class, inkBox)) {
+                if (!p.isCreative() && !p.isSpectator()) {
+                    p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 95, 0));
                 }
             }
         }
+
+        if (this.summonCooldown > 0) {
+            this.summonCooldown--;
+        }
+
+        // 7. Tick active channeled attacks
+        if (this.tickChanneledAbilities(sl, enraged)) {
+            return;
+        }
+
+        // 8. Select next attack
+        if (this.attackCooldown > 0) {
+            this.attackCooldown--;
+            return;
+        }
+
+        Player target = sl.getNearestPlayer(this, 24.0D);
+        if (target == null || target.isCreative() || target.isSpectator()) {
+            this.attackCooldown = 25;
+            return;
+        }
+
+        this.chooseAndStartAttack(sl, target, enraged);
+    }
+
+    private void tickAnchor(ServerLevel sl) {
+        if (this.anchorPos == null) return;
+
+        double bob = Math.sin(this.tickCount * 0.08D) * 0.35D;
+        double liftOffset = this.slamTicks > 18 ? 3.0D : (this.slamTicks > 0 ? -0.9D : 0.0D);
+        Vec3 targetAnchor = Vec3.atCenterOf(this.anchorPos).add(0.0D, ANCHOR_HOVER_Y + bob + liftOffset, 0.0D);
+        Vec3 toAnchor = targetAnchor.subtract(this.position());
+
+        double horizDistSq = toAnchor.x * toAnchor.x + toAnchor.z * toAnchor.z;
+        if (horizDistSq > MAX_HORIZONTAL_DRIFT * MAX_HORIZONTAL_DRIFT || Math.abs(toAnchor.y) > MAX_VERTICAL_DRIFT) {
+            // Hard leash back above the Rift Altar
+            this.setPos(targetAnchor.x, Math.max(this.anchorPos.getY() + 2.0D, targetAnchor.y), targetAnchor.z);
+            this.setDeltaMovement(Vec3.ZERO);
+            sl.sendParticles(ParticleTypes.REVERSE_PORTAL, this.getX(), this.getY() + 1.4D, this.getZ(),
+                    16, 1.0D, 1.0D, 1.0D, 0.1D);
+        } else {
+            Vec3 desiredVel = toAnchor.scale(0.14D);
+            this.setDeltaMovement(this.getDeltaMovement().scale(0.55D).add(desiredVel));
+        }
+
+        // Prevent dipping into the altar block itself
+        if (this.getY() < this.anchorPos.getY() + 2.0D) {
+            this.setPos(this.getX(), this.anchorPos.getY() + 2.0D, this.getZ());
+        }
+
+        // Ambient visual tether between the Rift Altar and the Kraken
+        if (this.tickCount % 6 == 0) {
+            double ax = this.anchorPos.getX() + 0.5D;
+            double ay = this.anchorPos.getY() + 1.05D;
+            double az = this.anchorPos.getZ() + 0.5D;
+            for (int i = 0; i < 4; i++) {
+                double t = (i + this.random.nextDouble()) / 4.0D;
+                sl.sendParticles(this.isEnraged() ? ParticleTypes.CRIMSON_SPORE : ParticleTypes.REVERSE_PORTAL,
+                        Mth.lerp(t, ax, this.getX()),
+                        Mth.lerp(t, ay, this.getY() + 0.8D),
+                        Mth.lerp(t, az, this.getZ()),
+                        1, 0.08D, 0.08D, 0.08D, 0.02D);
+            }
+        }
+    }
+
+    private void triggerPhaseTwoBurst(ServerLevel sl) {
+        sl.playSound(null, this.blockPosition(), SoundEvents.WARDEN_ROAR, SoundSource.HOSTILE, 1.6F, 0.65F);
+        sl.playSound(null, this.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.0F, 0.55F);
+        sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, this.getX(), this.getY() + 1.8D, this.getZ(),
+                2, 0.5D, 0.5D, 0.5D, 0.0D);
+        sl.sendParticles(ParticleTypes.DRAGON_BREATH, this.getX(), this.getY() + 1.8D, this.getZ(),
+                65, 2.8D, 2.0D, 2.8D, 0.14D);
+        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 1.8D, this.getZ(),
+                45, 2.5D, 2.0D, 2.5D, 0.18D);
+        this.attackCooldown = 35;
+        AABB box = this.getBoundingBox().inflate(13.0D);
+        for (Player p : sl.getEntitiesOfClass(Player.class, box)) {
+            if (p.isCreative() || p.isSpectator()) continue;
+            Vec3 kb = p.position().subtract(this.position()).normalize().scale(1.15D);
+            p.setDeltaMovement(p.getDeltaMovement().add(kb.x, 0.35D, kb.z));
+            p.hurtMarked = true;
+            p.displayClientMessage(Component.literal("§c✦ The Rift Kraken tears open the void!"), true);
+        }
+    }
+
+    private boolean tickChanneledAbilities(ServerLevel sl, boolean enraged) {
+        // Telegraphed Tentacle Lash wind-up -> impact
+        if (this.pendingLashTicks > 0) {
+            this.pendingLashTicks--;
+            double radius = 9.8D;
+            if (this.pendingLashTicks % 3 == 0) {
+                spawnParticleRing(sl, ParticleTypes.SOUL_FIRE_FLAME, this.getX(), this.getY() + 0.6D, this.getZ(), radius * (1.0D - this.pendingLashTicks / 16.0D), 18);
+            }
+            if (this.pendingLashTicks == 0) {
+                sl.playSound(null, this.blockPosition(), SoundEvents.ELDER_GUARDIAN_CURSE,
+                        SoundSource.HOSTILE, 0.95F, enraged ? 0.8F : 0.6F);
+                sl.sendParticles(ParticleTypes.SPLASH, this.getX(), this.getY() + 1.0D, this.getZ(),
+                        55, 4.5D, 0.9D, 4.5D, 0.25D);
+                spawnParticleRing(sl, ParticleTypes.END_ROD, this.getX(), this.getY() + 0.5D, this.getZ(), radius, 32);
+                for (Player p : sl.getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(radius))) {
+                    if (p.isCreative() || p.isSpectator()) continue;
+                    p.hurt(this.damageSources().mobAttack(this), this.isExposed() ? 7.0F : (enraged ? 13.0F : 11.0F));
+                    Vec3 kb = p.position().subtract(this.position()).normalize().scale(1.05D);
+                    p.setDeltaMovement(p.getDeltaMovement().add(kb.x, 0.38D, kb.z));
+                    p.hurtMarked = true;
+                }
+                this.attackCooldown = this.isExposed() ? 70 : (enraged ? 40 : 52);
+            }
+            return true;
+        }
+
+        // Rift Bolt Barrage
+        if (this.barrageShotsLeft > 0) {
+            if (this.barrageDelay > 0) {
+                this.barrageDelay--;
+            } else {
+                Player target = sl.getNearestPlayer(this, 28.0D);
+                if (target != null && !target.isCreative() && !target.isSpectator()) {
+                    this.fireRiftOrb(sl, target, enraged);
+                }
+                this.barrageShotsLeft--;
+                this.barrageDelay = enraged ? 9 : 12;
+                if (this.barrageShotsLeft == 0) {
+                    this.attackCooldown = enraged ? 48 : 65;
+                }
+            }
+            return true;
+        }
+
+        // Void Maelstrom (swirling pull vortex + implosion climax)
+        if (this.maelstromTicks > 0) {
+            this.maelstromTicks--;
+            double cx = this.anchorPos != null ? this.anchorPos.getX() + 0.5D : this.getX();
+            double cy = this.anchorPos != null ? this.anchorPos.getY() + 2.0D : this.getY();
+            double cz = this.anchorPos != null ? this.anchorPos.getZ() + 0.5D : this.getZ();
+
+            // Rotating spiral rings
+            double baseAngle = this.tickCount * 0.28D;
+            double ringR = 2.0D + (this.maelstromTicks / 70.0D) * 9.5D;
+            for (int arm = 0; arm < 3; arm++) {
+                double ang = baseAngle + arm * (Math.PI * 2.0D / 3.0D);
+                sl.sendParticles(ParticleTypes.PORTAL,
+                        cx + Math.cos(ang) * ringR, cy + Math.sin(this.tickCount * 0.2D + arm) * 0.8D, cz + Math.sin(ang) * ringR,
+                        3, 0.25D, 0.25D, 0.25D, 0.08D);
+                sl.sendParticles(ParticleTypes.BUBBLE_POP,
+                        cx + Math.cos(ang + 0.4D) * (ringR * 0.65D), cy + 0.5D, cz + Math.sin(ang + 0.4D) * (ringR * 0.65D),
+                        2, 0.2D, 0.2D, 0.2D, 0.04D);
+            }
+
+            if (this.maelstromTicks % 14 == 0) {
+                float pitch = 0.6F + (1.0F - this.maelstromTicks / 70.0F) * 0.9F;
+                sl.playSound(null, this.blockPosition(), SoundEvents.CONDUIT_AMBIENT_SHORT,
+                        SoundSource.HOSTILE, 1.3F, pitch);
+            }
+
+            // Spiraling inward suction on nearby players
+            AABB vortexBox = new AABB(cx - 17.0D, cy - 6.0D, cz - 17.0D, cx + 17.0D, cy + 10.0D, cz + 17.0D);
+            for (Player p : sl.getEntitiesOfClass(Player.class, vortexBox)) {
+                if (p.isCreative() || p.isSpectator()) continue;
+                Vec3 toCenter = new Vec3(cx - p.getX(), (cy + 0.5D) - p.getY(), cz - p.getZ());
+                double dist = toCenter.length();
+                if (dist > 1.2D && dist < 17.0D) {
+                    Vec3 radial = toCenter.normalize();
+                    Vec3 tangent = new Vec3(-radial.z, 0.0D, radial.x);
+                    double strength = enraged ? 0.095D : 0.072D;
+                    p.setDeltaMovement(p.getDeltaMovement().add(radial.scale(strength)).add(tangent.scale(0.055D)));
+                    p.hurtMarked = true;
+                }
+            }
+
+            // Climax implosion!
+            if (this.maelstromTicks == 0) {
+                sl.playSound(null, this.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM,
+                        SoundSource.HOSTILE, 1.2F, 0.68F);
+                sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, cx, cy + 0.5D, cz, 2, 0.6D, 0.6D, 0.6D, 0.0D);
+                sl.sendParticles(ParticleTypes.SQUID_INK, cx, cy + 0.5D, cz, 50, 3.2D, 1.8D, 3.2D, 0.2D);
+                spawnParticleRing(sl, ParticleTypes.END_ROD, cx, cy + 0.2D, cz, 7.5D, 36);
+                for (Player p : sl.getEntitiesOfClass(Player.class, new AABB(cx - 8.5D, cy - 4.0D, cz - 8.5D, cx + 8.5D, cy + 6.0D, cz + 8.5D))) {
+                    if (p.isCreative() || p.isSpectator()) continue;
+                    p.hurt(this.damageSources().magic(), enraged ? 16.0F : 13.0F);
+                    p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 60, 0));
+                    Vec3 out = p.position().subtract(cx, cy, cz).normalize().scale(1.3D);
+                    p.setDeltaMovement(p.getDeltaMovement().add(out.x, 0.45D, out.z));
+                    p.hurtMarked = true;
+                }
+                this.attackCooldown = enraged ? 55 : 75;
+            }
+            return true;
+        }
+
+        // Abyssal Slam (leap up -> double expanding shockwave ring!)
+        if (this.slamTicks > 0) {
+            this.slamTicks--;
+            double cx = this.anchorPos != null ? this.anchorPos.getX() + 0.5D : this.getX();
+            double cy = this.anchorPos != null ? this.anchorPos.getY() + 1.35D : this.getY();
+            double cz = this.anchorPos != null ? this.anchorPos.getZ() + 0.5D : this.getZ();
+
+            if (this.slamTicks > 18) {
+                // Telegraph: contracting ring & upward surge
+                if (this.slamTicks % 3 == 0) {
+                    double r = 3.0D + (this.slamTicks - 18) * 0.45D;
+                    spawnParticleRing(sl, ParticleTypes.DRAGON_BREATH, cx, cy, cz, r, 24);
+                }
+            } else if (this.slamTicks == 18) {
+                // Impact!
+                this.slamRingRadius = 2.0D;
+                sl.playSound(null, this.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(),
+                        SoundSource.HOSTILE, 1.35F, 0.62F);
+                sl.playSound(null, this.blockPosition(), SoundEvents.WARDEN_ATTACK_IMPACT,
+                        SoundSource.HOSTILE, 1.1F, 0.6F);
+                sl.sendParticles(ParticleTypes.SPLASH, cx, cy + 0.5D, cz, 65, 3.0D, 0.8D, 3.0D, 0.25D);
+            } else {
+                // Expanding shockwave ring damaging players on the deck
+                double prevR = this.slamRingRadius;
+                this.slamRingRadius += enraged ? 0.85D : 0.68D;
+                spawnParticleRing(sl, this.isEnraged() ? ParticleTypes.CRIMSON_SPORE : ParticleTypes.END_ROD,
+                        cx, cy + 0.15D, cz, this.slamRingRadius, 36);
+                spawnParticleRing(sl, ParticleTypes.PORTAL, cx, cy + 0.35D, cz, this.slamRingRadius * 0.72D, 24);
+
+                AABB waveBox = new AABB(cx - this.slamRingRadius - 1.5D, cy - 2.0D, cz - this.slamRingRadius - 1.5D,
+                        cx + this.slamRingRadius + 1.5D, cy + 3.5D, cz + this.slamRingRadius + 1.5D);
+                for (Player p : sl.getEntitiesOfClass(Player.class, waveBox)) {
+                    if (p.isCreative() || p.isSpectator()) continue;
+                    double hd = Math.hypot(p.getX() - cx, p.getZ() - cz);
+                    if (hd >= prevR - 0.8D && hd <= this.slamRingRadius + 0.8D && p.getY() <= cy + 2.8D) {
+                        p.hurt(this.damageSources().mobAttack(this), enraged ? 12.0F : 9.0F);
+                        p.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 80, 0));
+                        p.setDeltaMovement(p.getDeltaMovement().add(0.0D, 0.55D, 0.0D));
+                        p.hurtMarked = true;
+                    }
+                }
+
+                if (this.slamTicks == 0) {
+                    this.attackCooldown = enraged ? 45 : 65;
+                }
+            }
+            return true;
+        }
+
+        return false;
+    }
+
+    private void chooseAndStartAttack(ServerLevel sl, Player target, boolean enraged) {
+        double dist = target.distanceTo(this);
+        int chosen = ATTACK_NONE;
+
+        // Phase 2 Rift Swarm Call when cap allows
+        if (enraged && this.summonCooldown == 0 && this.countNearbyPiranhas(sl) < 2) {
+            chosen = ATTACK_SUMMON;
+        } else {
+            // Weighted selection based on range without repeating the last attack
+            int roll = this.random.nextInt(100);
+            if (dist <= 9.5D) {
+                if (roll < 36) chosen = ATTACK_LASH;
+                else if (roll < 64) chosen = ATTACK_SLAM;
+                else if (roll < 84) chosen = ATTACK_MAELSTROM;
+                else chosen = ATTACK_BARRAGE;
+            } else {
+                if (roll < 35) chosen = ATTACK_BARRAGE;
+                else if (roll < 65) chosen = ATTACK_PULL;
+                else if (roll < 85) chosen = ATTACK_MAELSTROM;
+                else chosen = ATTACK_SLAM;
+            }
+            if (chosen == this.lastAttackType) {
+                chosen = (dist <= 9.5D) ? (chosen == ATTACK_SLAM ? ATTACK_LASH : ATTACK_SLAM)
+                        : (chosen == ATTACK_BARRAGE ? ATTACK_PULL : ATTACK_BARRAGE);
+            }
+        }
+
+        this.lastAttackType = chosen;
+
+        switch (chosen) {
+            case ATTACK_LASH -> {
+                this.pendingLashTicks = 14;
+                this.setAttackState(ATTACK_LASH, 28);
+                sl.playSound(null, this.blockPosition(), SoundEvents.RAVAGER_ROAR,
+                        SoundSource.HOSTILE, 0.7F, 0.55F);
+            }
+            case ATTACK_PULL -> {
+                this.setAttackState(ATTACK_PULL, 24);
+                sl.playSound(null, target.blockPosition(), SoundEvents.FISHING_BOBBER_RETRIEVE,
+                        SoundSource.HOSTILE, 1.3F, 0.52F);
+                // Particle tether beam from Kraken to target
+                for (int i = 0; i < 16; i++) {
+                    double t = i / 15.0D;
+                    sl.sendParticles(ParticleTypes.WITCH,
+                            Mth.lerp(t, this.getX(), target.getX()),
+                            Mth.lerp(t, this.getY() + 1.4D, target.getY() + 1.0D),
+                            Mth.lerp(t, this.getZ(), target.getZ()),
+                            2, 0.08D, 0.08D, 0.08D, 0.04D);
+                }
+                Vec3 pull = this.position().subtract(target.position()).normalize().scale(enraged ? 1.35D : 1.15D);
+                target.setDeltaMovement(target.getDeltaMovement().add(pull.x, 0.2D, pull.z));
+                target.hurtMarked = true;
+                target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 55, 1));
+                target.hurt(this.damageSources().mobAttack(this), enraged ? 8.0F : 6.0F);
+                this.attackCooldown = enraged ? 48 : 65;
+            }
+            case ATTACK_BARRAGE -> {
+                this.barrageShotsLeft = enraged ? 5 : 3;
+                this.barrageDelay = 6;
+                this.setAttackState(ATTACK_BARRAGE, this.barrageShotsLeft * (enraged ? 10 : 13) + 12);
+                sl.playSound(null, this.blockPosition(), SoundEvents.SHULKER_SHOOT,
+                        SoundSource.HOSTILE, 1.2F, 0.55F);
+            }
+            case ATTACK_MAELSTROM -> {
+                this.maelstromTicks = 70;
+                this.setAttackState(ATTACK_MAELSTROM, 74);
+                sl.playSound(null, this.blockPosition(), SoundEvents.CONDUIT_ACTIVATE,
+                        SoundSource.HOSTILE, 1.4F, 0.5F);
+                target.displayClientMessage(Component.literal("§d✦ Void Maelstrom — Break free or power a Trench Pylon!"), true);
+            }
+            case ATTACK_SLAM -> {
+                this.slamTicks = 36;
+                this.slamRingRadius = 0.0D;
+                this.setAttackState(ATTACK_SLAM, 40);
+                sl.playSound(null, this.blockPosition(), SoundEvents.ELDER_GUARDIAN_AMBIENT,
+                        SoundSource.HOSTILE, 1.3F, 0.45F);
+            }
+            case ATTACK_SUMMON -> {
+                this.summonCooldown = 360;
+                this.setAttackState(ATTACK_SUMMON, 30);
+                this.spawnRiftPiranhas(sl);
+                this.attackCooldown = 60;
+            }
+            default -> this.attackCooldown = 30;
+        }
+    }
+
+    private void fireRiftOrb(ServerLevel sl, Player target, boolean enraged) {
+        Vec3 mouth = this.position().add(0.0D, 1.35D, 0.0D);
+        Vec3 aim = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D).subtract(mouth).normalize();
+        // Slight fan spread so consecutive orbs look menacing
+        double spreadX = (this.random.nextDouble() - 0.5D) * 0.14D;
+        double spreadY = (this.random.nextDouble() - 0.5D) * 0.08D;
+        double spreadZ = (this.random.nextDouble() - 0.5D) * 0.14D;
+        Vec3 vel = aim.add(spreadX, spreadY, spreadZ).normalize().scale(enraged ? 0.62D : 0.5D);
+        this.activeOrbs.add(new RiftOrb(mouth.add(vel.scale(1.8D)), vel, 75));
+
+        sl.playSound(null, this.blockPosition(), SoundEvents.SHULKER_SHOOT,
+                SoundSource.HOSTILE, 0.95F, 0.72F + this.random.nextFloat() * 0.3F);
+        sl.sendParticles(ParticleTypes.REVERSE_PORTAL, mouth.x, mouth.y, mouth.z,
+                10, 0.25D, 0.25D, 0.25D, 0.08D);
+    }
+
+    private void tickRiftOrbs(ServerLevel sl) {
+        if (this.activeOrbs.isEmpty()) return;
+
+        Player target = sl.getNearestPlayer(this, 32.0D);
+        Iterator<RiftOrb> it = this.activeOrbs.iterator();
+        while (it.hasNext()) {
+            RiftOrb orb = it.next();
+            orb.age++;
+
+            // Gentle homing curve during the first 35 ticks
+            if (target != null && !target.isCreative() && !target.isSpectator() && orb.age <= 35) {
+                Vec3 toTarget = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D).subtract(orb.pos).normalize();
+                double speed = orb.vel.length();
+                orb.vel = orb.vel.normalize().scale(0.92D).add(toTarget.scale(0.08D)).normalize().scale(speed);
+            }
+
+            orb.pos = orb.pos.add(orb.vel);
+            sl.sendParticles(ParticleTypes.DRAGON_BREATH, orb.pos.x, orb.pos.y, orb.pos.z,
+                    2, 0.08D, 0.08D, 0.08D, 0.01D);
+            sl.sendParticles(ParticleTypes.END_ROD, orb.pos.x, orb.pos.y, orb.pos.z,
+                    1, 0.04D, 0.04D, 0.04D, 0.005D);
+
+            boolean hit = false;
+            BlockPos bp = BlockPos.containing(orb.pos);
+            if (!sl.getBlockState(bp).getCollisionShape(sl, bp).isEmpty()) {
+                hit = true;
+            } else {
+                AABB hitBox = new AABB(orb.pos, orb.pos).inflate(0.85D);
+                for (Player p : sl.getEntitiesOfClass(Player.class, hitBox)) {
+                    if (p.isCreative() || p.isSpectator()) continue;
+                    p.hurt(this.damageSources().indirectMagic(this, this), this.isEnraged() ? 9.0F : 7.0F);
+                    p.addEffect(new MobEffectInstance(MobEffects.WITHER, 60, 0));
+                    hit = true;
+                    break;
+                }
+            }
+
+            if (hit || orb.age >= orb.maxAge) {
+                sl.sendParticles(ParticleTypes.WITCH, orb.pos.x, orb.pos.y, orb.pos.z,
+                        14, 0.35D, 0.35D, 0.35D, 0.09D);
+                sl.playSound(null, bp, SoundEvents.AMETHYST_CLUSTER_BREAK,
+                        SoundSource.HOSTILE, 0.8F, 0.65F);
+                it.remove();
+            }
+        }
+    }
+
+    private int countNearbyPiranhas(ServerLevel sl) {
+        AABB box = new AABB(this.anchorPos != null ? this.anchorPos : this.blockPosition()).inflate(28.0D);
+        return sl.getEntitiesOfClass(RiftPiranhaEntity.class, box, p -> p.isAlive()).size();
+    }
+
+    private void spawnRiftPiranhas(ServerLevel sl) {
+        int existing = this.countNearbyPiranhas(sl);
+        int toSpawn = Math.min(3, Math.max(0, 4 - existing));
+        if (toSpawn <= 0) return;
+
+        sl.playSound(null, this.blockPosition(), SoundEvents.EVOKER_PREPARE_SUMMON,
+                SoundSource.HOSTILE, 1.3F, 0.6F);
+        BlockPos origin = this.anchorPos != null ? this.anchorPos : this.blockPosition();
+        for (int i = 0; i < toSpawn; i++) {
+            double ang = this.random.nextDouble() * Math.PI * 2.0D;
+            double sx = origin.getX() + 0.5D + Math.cos(ang) * 8.5D;
+            double sy = origin.getY() + 2.0D + this.random.nextDouble() * 1.5D;
+            double sz = origin.getZ() + 0.5D + Math.sin(ang) * 8.5D;
+            RiftPiranhaEntity piranha = ModEntities.RIFT_PIRANHA.get().create(sl);
+            if (piranha != null) {
+                piranha.moveTo(sx, sy, sz, this.random.nextFloat() * 360.0F, 0.0F);
+                sl.addFreshEntity(piranha);
+                sl.sendParticles(ParticleTypes.REVERSE_PORTAL, sx, sy + 0.3D, sz,
+                        18, 0.45D, 0.45D, 0.45D, 0.12D);
+            }
+        }
+    }
+
+    private static void spawnParticleRing(ServerLevel sl, net.minecraft.core.particles.ParticleOptions particle,
+                                          double cx, double cy, double cz, double radius, int count) {
+        for (int i = 0; i < count; i++) {
+            double ang = (Math.PI * 2.0D * i) / count;
+            sl.sendParticles(particle, cx + Math.cos(ang) * radius, cy, cz + Math.sin(ang) * radius,
+                    1, 0.04D, 0.04D, 0.04D, 0.01D);
+        }
+    }
+
+    private static float rotLerp(float current, float target, float maxDelta) {
+        float diff = Mth.wrapDegrees(target - current);
+        return current + Mth.clamp(diff, -maxDelta, maxDelta);
     }
 
     @Override
     protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean recentlyHit) {
         super.dropCustomDeathLoot(level, source, recentlyHit);
-        // Guaranteed Kraken Vault Key to unlock the sealed Overgrown Rift Vault
         this.spawnAtLocation(new ItemStack(ModItems.KRAKEN_VAULT_KEY.get(), 1));
-        this.spawnAtLocation(new ItemStack(ModItems.ABYSSAL_SHARK_SCALE.get(), 1 + this.random.nextInt(2)));
-        this.spawnAtLocation(new ItemStack(ModItems.RIAFTANT_ORE.get(), 3 + this.random.nextInt(4)));
+        this.spawnAtLocation(new ItemStack(ModItems.ABYSSAL_SHARK_SCALE.get(), 2 + this.random.nextInt(2)));
+        this.spawnAtLocation(new ItemStack(ModItems.RIAFTANT_ORE.get(), 4 + this.random.nextInt(4)));
     }
 }

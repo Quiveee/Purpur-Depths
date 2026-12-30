@@ -11,11 +11,13 @@ import net.minecraft.world.level.saveddata.SavedData;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Tracks generated Rift Kraken Arena centers so each major desolate_rifts basin
- * hosts cleanly spaced arenas and Step 3's Rift Kraken boss can locate its chamber.
+ * hosts cleanly spaced arenas and tracks which arenas have had a Rift Altar placed.
  */
 public class RiftKrakenArenaSavedData extends SavedData {
 
@@ -23,6 +25,7 @@ public class RiftKrakenArenaSavedData extends SavedData {
     public static final double MIN_SEPARATION_SQ = 1024.0D * 1024.0D;
 
     private final List<BlockPos> arenas = new ArrayList<>();
+    private final Set<Long> altarPlaced = new HashSet<>();
 
     public static RiftKrakenArenaSavedData get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(
@@ -37,6 +40,10 @@ public class RiftKrakenArenaSavedData extends SavedData {
         for (int i = 0; i < list.size(); i++) {
             data.arenas.add(BlockPos.of(((LongTag) list.get(i)).getAsLong()));
         }
+        ListTag altarList = tag.getList("altars", Tag.TAG_LONG);
+        for (int i = 0; i < altarList.size(); i++) {
+            data.altarPlaced.add(((LongTag) altarList.get(i)).getAsLong());
+        }
         return data;
     }
 
@@ -47,6 +54,11 @@ public class RiftKrakenArenaSavedData extends SavedData {
             list.add(LongTag.valueOf(p.asLong()));
         }
         tag.put("arenas", list);
+        ListTag altarList = new ListTag();
+        for (Long posLong : altarPlaced) {
+            altarList.add(LongTag.valueOf(posLong));
+        }
+        tag.put("altars", altarList);
         return tag;
     }
 
@@ -62,6 +74,16 @@ public class RiftKrakenArenaSavedData extends SavedData {
     public void recordArena(BlockPos center) {
         arenas.add(center.immutable());
         setDirty();
+    }
+
+    public boolean hasAltarPlaced(BlockPos center) {
+        return altarPlaced.contains(center.asLong());
+    }
+
+    public void markAltarPlaced(BlockPos center) {
+        if (altarPlaced.add(center.asLong())) {
+            setDirty();
+        }
     }
 
     public List<BlockPos> getAll() {

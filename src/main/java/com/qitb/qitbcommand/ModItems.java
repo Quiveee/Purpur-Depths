@@ -248,6 +248,15 @@ public class ModItems {
             "trench_pylon", ModBlocks.TRENCH_PYLON
     );
 
+    public static final DeferredItem<BlockItem> RIFT_ALTAR = ITEMS.registerSimpleBlockItem(
+            "rift_altar", ModBlocks.RIFT_ALTAR
+    );
+
+    public static final DeferredItem<Item> RIFT_CORE = ITEMS.register(
+            "rift_core",
+            RiftCoreItem::new
+    );
+
     public static final DeferredItem<BlockItem> ABYSSAL_BALLAST = ITEMS.registerSimpleBlockItem(
             "abyssal_ballast", ModBlocks.ABYSSAL_BALLAST
     );

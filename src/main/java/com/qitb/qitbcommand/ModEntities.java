@@ -40,7 +40,8 @@ public class ModEntities {
     public static final DeferredHolder<EntityType<?>, EntityType<RiftKrakenEntity>> RIFT_KRAKEN =
             ENTITIES.register("rift_kraken",
                     () -> EntityType.Builder.of(RiftKrakenEntity::new, MobCategory.MONSTER)
-                            .sized(2.6F, 2.8F)
+                            .sized(3.0F, 3.6F)
+                            .clientTrackingRange(12)
                             .build("rift_kraken"));
 
     public static final DeferredHolder<EntityType<?>, EntityType<RiftPiranhaEntity>> RIFT_PIRANHA =

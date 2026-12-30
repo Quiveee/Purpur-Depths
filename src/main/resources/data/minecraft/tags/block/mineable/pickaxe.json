@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "qitbcommand:rift_stone"
+    "qitbcommand:rift_stone",
+    "qitbcommand:rift_altar"
   ]
 }

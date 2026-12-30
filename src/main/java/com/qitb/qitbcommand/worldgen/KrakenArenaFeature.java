@@ -3,6 +3,7 @@ package com.qitb.qitbcommand.worldgen;
 import com.mojang.serialization.Codec;
 import com.qitb.qitbcommand.AbyssalBallastBlock;
 import com.qitb.qitbcommand.ModBlocks;
+import com.qitb.qitbcommand.RiftAltarBlock;
 import com.qitb.qitbcommand.TrenchPylonBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -196,7 +197,17 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
             }
         }
 
+        // Center Rift Altar — offers a Rift Core to summon the anchored Rift Kraken
+        BlockPos altarPos = new BlockPos(cx, arenaY + 1, cz);
+        level.setBlock(altarPos.below(), slate, 2);
+        BlockState altarState = ModBlocks.RIFT_ALTAR.get().defaultBlockState()
+                .setValue(RiftAltarBlock.ACTIVE, false)
+                .setValue(RiftAltarBlock.WATERLOGGED, level.getFluidState(altarPos).isSourceOfType(net.minecraft.world.level.material.Fluids.WATER)
+                        || altarPos.getY() < SEA_LEVEL);
+        level.setBlock(altarPos, altarState, 2);
+
         data.recordArena(center);
+        data.markAltarPlaced(center);
         return true;
     }
 }

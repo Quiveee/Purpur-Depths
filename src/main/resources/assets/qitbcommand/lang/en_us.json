@@ -89,5 +89,8 @@
   "block.qitbcommand.rift_vault_brick": "Rift Vault Brick",
   "item.qitbcommand.rift_vault_brick": "Rift Vault Brick",
   "entity.qitbcommand.rift_kraken": "Rift Kraken",
-  "item.qitbcommand.rift_kraken_spawn_egg": "Rift Kraken Spawn Egg"
+  "item.qitbcommand.rift_kraken_spawn_egg": "Rift Kraken Spawn Egg",
+  "block.qitbcommand.rift_altar": "Rift Altar",
+  "item.qitbcommand.rift_altar": "Rift Altar",
+  "item.qitbcommand.rift_core": "Rift Core"
 }
