@@ -44,8 +44,8 @@ import java.util.function.Supplier;
 public class DesolateRiftsBiomeInjector {
     private static final Logger LOGGER = LoggerFactory.getLogger("qitbcommand");
 
-    private static final float MASK_SCALE = 1.0f / 10240.0f;
-    private static final float MASK_THRESHOLD = 0.945f;
+    private static final float MASK_SCALE = 1.0f / 4096.0f;
+    private static final float MASK_THRESHOLD = 0.82f;
     private static final int MASK_SALT = 0x51A7D3;
 
     /**

@@ -668,8 +668,8 @@ public class RiftArenaTentacleEntity extends Monster {
         BlockState bulb = ModBlocks.RIFT_LANTERN_BULB.get().defaultBlockState();
         BlockState tendril = ModBlocks.RIFT_TENDRIL.get().defaultBlockState()
                 .setValue(BlockStateProperties.WATERLOGGED, true);
-        BlockState redFlash = Blocks.REDSTONE_BLOCK.defaultBlockState();
-        BlockState violetFlash = Blocks.AMETHYST_BLOCK.defaultBlockState();
+        BlockState redFlash = ModBlocks.RIFT_SLATE.get().defaultBlockState();
+        BlockState violetFlash = ModBlocks.RIFT_SLATE.get().defaultBlockState();
         boolean flashing = this.hitRecoilTicks > 0 || this.isDeadOrDying();
         boolean flashChanged = flashing != this.flashActive;
         this.flashActive = flashing;
