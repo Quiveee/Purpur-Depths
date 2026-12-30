@@ -126,6 +126,24 @@ public class ModBlocks {
             RiftBuoyBlock::new
     );
 
+    public static final DeferredBlock<Block> TRENCH_PYLON = BLOCKS.register(
+            "trench_pylon",
+            () -> new TrenchPylonBlock(BlockBehaviour.Properties.of()
+                    .strength(3.5F, 8.0F)
+                    .sound(SoundType.AMETHYST)
+                    .noOcclusion()
+                    .lightLevel(state -> TrenchPylonBlock.isActive(state) ? 15 : 3))
+    );
+
+    public static final DeferredBlock<Block> ABYSSAL_BALLAST = BLOCKS.register(
+            "abyssal_ballast",
+            () -> new AbyssalBallastBlock(BlockBehaviour.Properties.of()
+                    .strength(2.0F, 6.0F)
+                    .sound(SoundType.SLIME_BLOCK)
+                    .noOcclusion()
+                    .lightLevel(state -> 12))
+    );
+
     public static final DeferredBlock<Block> RIFT_RELAY_CRATE = BLOCKS.register(
             "rift_relay_crate",
             RiftRelayCrateBlock::new

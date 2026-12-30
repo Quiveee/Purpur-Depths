@@ -58,7 +58,8 @@
     [
       "qitbcommand:desolate_rift_ruins",
       "qitbcommand:sunken_rift_ship",
-      "qitbcommand:overgrown_rift_vault"
+      "qitbcommand:overgrown_rift_vault",
+      "qitbcommand:kraken_arena"
     ],
     [],
     [],
@@ -68,7 +69,8 @@
       "qitbcommand:rift_anemone_patch",
       "qitbcommand:void_kelp_column",
       "qitbcommand:rift_tendril_patch",
-      "qitbcommand:rift_floater"
+      "qitbcommand:rift_floater",
+      "qitbcommand:abyssal_ballast_anchor"
     ],
     []
   ]

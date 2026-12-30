@@ -1,0 +1,83 @@
+package com.qitb.qitbcommand.worldgen;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.LongTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.saveddata.SavedData;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Tracks generated Rift Kraken Arena centers so each major desolate_rifts basin
+ * hosts cleanly spaced arenas and Step 3's Rift Kraken boss can locate its chamber.
+ */
+public class RiftKrakenArenaSavedData extends SavedData {
+
+    private static final String DATA_NAME = "qitbcommand_kraken_arenas";
+    public static final double MIN_SEPARATION_SQ = 1024.0D * 1024.0D;
+
+    private final List<BlockPos> arenas = new ArrayList<>();
+
+    public static RiftKrakenArenaSavedData get(ServerLevel level) {
+        return level.getDataStorage().computeIfAbsent(
+                new Factory<>(RiftKrakenArenaSavedData::new, RiftKrakenArenaSavedData::load, null),
+                DATA_NAME
+        );
+    }
+
+    public static RiftKrakenArenaSavedData load(CompoundTag tag, HolderLookup.Provider provider) {
+        RiftKrakenArenaSavedData data = new RiftKrakenArenaSavedData();
+        ListTag list = tag.getList("arenas", Tag.TAG_LONG);
+        for (int i = 0; i < list.size(); i++) {
+            data.arenas.add(BlockPos.of(((LongTag) list.get(i)).getAsLong()));
+        }
+        return data;
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
+        ListTag list = new ListTag();
+        for (BlockPos p : arenas) {
+            list.add(LongTag.valueOf(p.asLong()));
+        }
+        tag.put("arenas", list);
+        return tag;
+    }
+
+    public boolean canPlaceAt(BlockPos candidate) {
+        for (BlockPos p : arenas) {
+            if (p.distSqr(candidate) < MIN_SEPARATION_SQ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public void recordArena(BlockPos center) {
+        arenas.add(center.immutable());
+        setDirty();
+    }
+
+    public List<BlockPos> getAll() {
+        return Collections.unmodifiableList(arenas);
+    }
+
+    public BlockPos findNearest(BlockPos origin, double maxRadius) {
+        double bestSq = maxRadius * maxRadius;
+        BlockPos best = null;
+        for (BlockPos p : arenas) {
+            double d = p.distSqr(origin);
+            if (d <= bestSq) {
+                bestSq = d;
+                best = p;
+            }
+        }
+        return best;
+    }
+}

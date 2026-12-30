@@ -55,6 +55,8 @@ public class ModCreativeTabs {
                         output.accept(ModItems.RIFT_FLOATER.get());
                         output.accept(ModItems.RIFT_FLOATER_MEMBRANE.get());
                         output.accept(ModItems.RIFT_BUOY.get());
+                        output.accept(ModItems.TRENCH_PYLON.get());
+                        output.accept(ModItems.ABYSSAL_BALLAST.get());
                         output.accept(ModItems.TRENCH_COMPASS.get());
                         output.accept(ModItems.VAULT_COMPASS.get());
                         output.accept(ModItems.RIFT_RELAY_CRATE.get());

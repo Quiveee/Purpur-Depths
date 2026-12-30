@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " R ",
+    "S S",
+    "SLS"
+  ],
+  "key": {
+    "R": {
+      "item": "qitbcommand:riaftant_ore"
+    },
+    "S": {
+      "item": "qitbcommand:rift_slate"
+    },
+    "L": {
+      "item": "qitbcommand:rift_lantern_bulb"
+    }
+  },
+  "result": {
+    "id": "qitbcommand:trench_pylon",
+    "count": 1
+  }
+}

@@ -76,5 +76,9 @@
   "subtitles.qitbcommand.void_sabre.void_execution": "Void implodes",
   "item.qitbcommand.abyssal_shark_scale": "Abyssal Shark Scale",
   "item.qitbcommand.rift_smithing_template": "Rift Smithing Template",
-  "item.qitbcommand.abyssal_slasher": "Abyssal Slasher"
+  "item.qitbcommand.abyssal_slasher": "Abyssal Slasher",
+  "block.qitbcommand.trench_pylon": "Trench Pylon",
+  "item.qitbcommand.trench_pylon": "Trench Pylon",
+  "block.qitbcommand.abyssal_ballast": "Abyssal Ballast",
+  "item.qitbcommand.abyssal_ballast": "Abyssal Ballast"
 }

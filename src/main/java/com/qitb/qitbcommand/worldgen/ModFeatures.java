@@ -44,4 +44,10 @@ public class ModFeatures {
 
     public static final DeferredHolder<Feature<?>, Feature<NoneFeatureConfiguration>> OVERGROWN_RIFT_VAULT =
             FEATURES.register("overgrown_rift_vault", () -> new OvergrownRiftVaultFeature(NoneFeatureConfiguration.CODEC));
+
+    public static final DeferredHolder<Feature<?>, Feature<NoneFeatureConfiguration>> KRAKEN_ARENA =
+            FEATURES.register("kraken_arena", () -> new KrakenArenaFeature(NoneFeatureConfiguration.CODEC));
+
+    public static final DeferredHolder<Feature<?>, Feature<NoneFeatureConfiguration>> ABYSSAL_BALLAST_ANCHOR =
+            FEATURES.register("abyssal_ballast_anchor", () -> new AbyssalBallastAnchorFeature(NoneFeatureConfiguration.CODEC));
 }

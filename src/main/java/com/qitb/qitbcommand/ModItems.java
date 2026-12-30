@@ -244,6 +244,15 @@ public class ModItems {
             "rift_buoy", ModBlocks.RIFT_BUOY
     );
 
+    public static final DeferredItem<BlockItem> TRENCH_PYLON = ITEMS.registerSimpleBlockItem(
+            "trench_pylon", ModBlocks.TRENCH_PYLON
+    );
+
+    public static final DeferredItem<BlockItem> ABYSSAL_BALLAST = ITEMS.registerSimpleBlockItem(
+            "abyssal_ballast", ModBlocks.ABYSSAL_BALLAST
+    );
+
+
     public static final DeferredItem<Item> TRENCH_COMPASS = ITEMS.register(
             "trench_compass",
             TrenchCompassItem::new

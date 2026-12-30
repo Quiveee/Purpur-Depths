@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "active=false": { "model": "qitbcommand:block/trench_pylon_dormant" },
+    "active=true":  { "model": "qitbcommand:block/trench_pylon_active" }
+  }
+}

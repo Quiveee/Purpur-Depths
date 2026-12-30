@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": {
+    "item": "qitbcommand:rift_smithing_template"
+  },
+  "base": {
+    "item": "qitbcommand:void_trench_sabre"
+  },
+  "addition": {
+    "item": "qitbcommand:abyssal_shark_scale"
+  },
+  "result": {
+    "id": "qitbcommand:abyssal_slasher"
+  }
+}
