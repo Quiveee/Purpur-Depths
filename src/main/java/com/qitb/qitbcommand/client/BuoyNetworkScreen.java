@@ -1,5 +1,6 @@
 package com.qitb.qitbcommand.client;
 
+import com.qitb.qitbcommand.network.BuoyRelayNetwork;
 import com.qitb.qitbcommand.network.BuoyWarpPayload;
 import com.qitb.qitbcommand.network.OpenBuoyNetworkPayload;
 import net.minecraft.client.Minecraft;
@@ -12,10 +13,12 @@ import net.minecraft.util.Mth;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class BuoyNetworkScreen extends Screen {
-    private static final int LIST_ROW_HEIGHT = 22;
+    private static final int LIST_ROW_HEIGHT = 20;
     private static final int LIST_ROW_GAP = 3;
     private double listScrollOffset = 0.0D;
     private int listLeft;
@@ -58,6 +61,16 @@ public class BuoyNetworkScreen extends Screen {
     private int mapSize;
     private int selectedIndex = -1;
     private Button warpButton;
+    private Button channelButton;
+    private boolean channelSynced = false;
+    private boolean channelQuerySent = false;
+    private boolean originPublic = true;
+    private boolean canEditOrigin = false;
+    private boolean originOwnedBySelf = false;
+    private boolean originHasOwner = false;
+    private String originOwnerName = "";
+    private final Set<BlockPos> accessibleNodes = new HashSet<>();
+    private final Set<BlockPos> privateNodes = new HashSet<>();
     private final List<int[]> nodeScreenCoords = new ArrayList<>();
 
     public BuoyNetworkScreen(OpenBuoyNetworkPayload data) {
@@ -73,6 +86,63 @@ public class BuoyNetworkScreen extends Screen {
         Minecraft.getInstance().setScreen(new BuoyNetworkScreen(payload));
     }
 
+    public static void handleChannelSync(BuoyRelayNetwork.BuoyChannelSyncPayload payload) {
+        if (Minecraft.getInstance().screen instanceof BuoyNetworkScreen screen
+                && screen.data.origin().equals(payload.origin())) {
+            screen.applyChannelSync(payload);
+        }
+    }
+
+    private void applyChannelSync(BuoyRelayNetwork.BuoyChannelSyncPayload payload) {
+        this.channelSynced = true;
+        this.originPublic = payload.originPublic();
+        this.canEditOrigin = payload.canEditOrigin();
+        this.originOwnedBySelf = payload.originOwnedBySelf();
+        this.originHasOwner = payload.originHasOwner();
+        this.originOwnerName = payload.originOwnerName();
+        this.accessibleNodes.clear();
+        this.accessibleNodes.addAll(payload.accessibleNodes());
+        this.privateNodes.clear();
+        this.privateNodes.addAll(payload.privateNodes());
+
+        if (this.selectedIndex >= 0 && (!this.isNodeAccessible(this.selectedIndex)
+                || this.data.nodes().get(this.selectedIndex).equals(this.data.origin()))) {
+            this.selectedIndex = -1;
+        }
+        if (this.selectedIndex < 0) {
+            for (int i = this.data.nodes().size() - 1; i >= 0; i--) {
+                if (this.isNodeAccessible(i) && !this.data.nodes().get(i).equals(this.data.origin())) {
+                    this.selectedIndex = i;
+                    break;
+                }
+            }
+        }
+        this.rebuildWidgets();
+    }
+
+    private boolean isNodeAccessible(int index) {
+        if (index < 0 || index >= this.data.nodes().size()) {
+            return false;
+        }
+        if (!this.channelSynced) {
+            return true;
+        }
+        return this.accessibleNodes.contains(this.data.nodes().get(index));
+    }
+
+    private int countAccessibleNodes() {
+        if (!this.channelSynced) {
+            return this.data.nodes().size();
+        }
+        int count = 0;
+        for (int i = 0; i < this.data.nodes().size(); i++) {
+            if (this.isNodeAccessible(i)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
     private static String nodeLabel(int index) {
         if (index >= 0 && index < 26) {
             return String.valueOf((char) ('A' + index));
@@ -82,6 +152,8 @@ public class BuoyNetworkScreen extends Screen {
 
     @Override
     protected void init() {
+        this.nodeButtons.clear();
+        this.nodeButtonBaseY.clear();
         this.mapSize = Math.min(220, Math.min(this.width - 170, this.height - 86));
         this.mapSize = Math.max(120, this.mapSize);
         int totalWidth = this.mapSize + 148;
@@ -89,22 +161,39 @@ public class BuoyNetworkScreen extends Screen {
         this.mapTop = (this.height - this.mapSize) / 2 + 6;
 
         int sideX = this.mapLeft + this.mapSize + 12;
+        this.listLeft = sideX;
+        this.listTop = this.mapTop;
+        this.listWidth = 134;
+        this.listHeight = Math.max(22, this.mapSize - 74);
+
         int btnY = this.mapTop;
-        int maxButtons = Math.min(data.nodes().size(), 6);
-        for (int i = 0; i < maxButtons; i++) {
+        for (int i = 0; i < data.nodes().size(); i++) {
+            if (!this.isNodeAccessible(i)) {
+                continue;
+            }
             final int idx = i;
             BlockPos pos = data.nodes().get(idx);
             boolean isOrigin = pos.equals(data.origin());
-            String text = isOrigin
+            boolean isPrivate = this.privateNodes.contains(pos);
+            String baseText = isOrigin
                     ? nodeLabel(idx) + " (Here)"
                     : nodeLabel(idx) + " · " + data.hops()[idx] + " hop" + (data.hops()[idx] == 1 ? "" : "s");
+            String text = isPrivate ? baseText + " [P]" : baseText;
             Button b = Button.builder(Component.literal(text), btn -> {
                 this.selectedIndex = idx;
                 this.refreshWarpButton();
             }).bounds(sideX, btnY, 134, 20).build();
             this.addRenderableWidget(b);
-            btnY += 23;
+            this.nodeButtons.add(b);
+            this.nodeButtonBaseY.add(btnY);
+            btnY += LIST_ROW_HEIGHT + LIST_ROW_GAP;
         }
+        this.layoutScrollableButtons();
+
+        this.channelButton = Button.builder(Component.literal("Channel: ..."), btn -> this.toggleChannel())
+                .bounds(sideX, this.mapTop + this.mapSize - 68, 134, 20)
+                .build();
+        this.addRenderableWidget(this.channelButton);
 
         this.warpButton = Button.builder(Component.literal("Warp"), btn -> this.triggerWarp())
                 .bounds(sideX, this.mapTop + this.mapSize - 44, 134, 20)
@@ -116,7 +205,18 @@ public class BuoyNetworkScreen extends Screen {
                 .build());
 
         this.computeNodeCoords();
+        this.refreshChannelButton();
         this.refreshWarpButton();
+
+        if (!this.channelQuerySent) {
+            this.channelQuerySent = true;
+            PacketDistributor.sendToServer(new BuoyWarpPayload(
+                    this.data.origin(),
+                    this.data.origin(),
+                    BuoyWarpPayload.Action.QUERY_CHANNEL,
+                    true
+            ));
+        }
     }
 
     private void computeNodeCoords() {
@@ -134,18 +234,54 @@ public class BuoyNetworkScreen extends Screen {
         }
     }
 
+    private void refreshChannelButton() {
+        if (this.channelButton == null) {
+            return;
+        }
+        if (!this.channelSynced) {
+            this.channelButton.active = false;
+            this.channelButton.setMessage(Component.literal("Channel: Syncing..."));
+            return;
+        }
+        this.channelButton.active = this.canEditOrigin;
+        if (this.canEditOrigin) {
+            this.channelButton.setMessage(Component.literal(
+                    this.originPublic ? "Channel: §aPublic" : "Channel: §dPrivate"
+            ));
+        } else {
+            this.channelButton.setMessage(Component.literal(
+                    this.originPublic ? "Channel: Public (Locked)" : "Channel: Private (Locked)"
+            ));
+        }
+    }
+
+    private void toggleChannel() {
+        if (!this.channelSynced || !this.canEditOrigin) {
+            return;
+        }
+        this.channelButton.active = false;
+        PacketDistributor.sendToServer(new BuoyWarpPayload(
+                this.data.origin(),
+                this.data.origin(),
+                BuoyWarpPayload.Action.TOGGLE_CHANNEL,
+                !this.originPublic
+        ));
+    }
+
     private void refreshWarpButton() {
         if (this.warpButton == null) {
             return;
         }
         boolean valid = selectedIndex >= 0
                 && selectedIndex < data.nodes().size()
+                && this.isNodeAccessible(selectedIndex)
                 && !data.nodes().get(selectedIndex).equals(data.origin())
                 && data.cooldownSeconds() <= 0;
         this.warpButton.active = valid;
         if (data.cooldownSeconds() > 0) {
             this.warpButton.setMessage(Component.literal("Recharging (" + data.cooldownSeconds() + "s)"));
         } else if (selectedIndex >= 0 && selectedIndex < data.nodes().size()
+                && this.isNodeAccessible(selectedIndex)
                 && !data.nodes().get(selectedIndex).equals(data.origin())) {
             this.warpButton.setMessage(Component.literal("Warp to " + nodeLabel(selectedIndex)));
         } else {
@@ -154,7 +290,7 @@ public class BuoyNetworkScreen extends Screen {
     }
 
     private void triggerWarp() {
-        if (selectedIndex < 0 || selectedIndex >= data.nodes().size()) {
+        if (selectedIndex < 0 || selectedIndex >= data.nodes().size() || !this.isNodeAccessible(selectedIndex)) {
             return;
         }
         BlockPos dest = data.nodes().get(selectedIndex);
@@ -162,7 +298,7 @@ public class BuoyNetworkScreen extends Screen {
             return;
         }
         PacketDistributor.sendToServer(new BuoyWarpPayload(data.origin(), dest));
-                    this.syncLiveCooldownTicks(120);
+        this.syncLiveCooldownTicks(120);
         this.onClose();
     }
 
@@ -189,7 +325,7 @@ public class BuoyNetworkScreen extends Screen {
         super.render(g, mouseX, mouseY, partialTick);
 
         g.drawCenteredString(this.font,
-                Component.literal("Bioluminescent Buoy Network (" + data.nodes().size() + " connected)"),
+                Component.literal("Bioluminescent Buoy Network (" + this.countAccessibleNodes() + " connected)"),
                 this.width / 2, this.mapTop - 18, 0xFF8BE9FD);
 
         // Outer map frame
@@ -214,7 +350,8 @@ public class BuoyNetworkScreen extends Screen {
         for (int i = 0; i < data.edgeFrom().length; i++) {
             int a = data.edgeFrom()[i];
             int b = data.edgeTo()[i];
-            if (a < nodeScreenCoords.size() && b < nodeScreenCoords.size()) {
+            if (a < nodeScreenCoords.size() && b < nodeScreenCoords.size()
+                    && this.isNodeAccessible(a) && this.isNodeAccessible(b)) {
                 int[] pa = nodeScreenCoords.get(a);
                 int[] pb = nodeScreenCoords.get(b);
                 this.drawLine(g, pa[0], pa[1], pb[0], pb[1], 0xCC5CE1E6);
@@ -223,31 +360,52 @@ public class BuoyNetworkScreen extends Screen {
 
         // Draw every buoy node and its letter label
         for (int i = 0; i < nodeScreenCoords.size(); i++) {
+            if (!this.isNodeAccessible(i)) {
+                continue;
+            }
             int[] pt = nodeScreenCoords.get(i);
             BlockPos pos = data.nodes().get(i);
             boolean isOrigin = pos.equals(data.origin());
             boolean isSelected = i == this.selectedIndex;
+            boolean isPrivate = this.privateNodes.contains(pos);
             int radius = isSelected ? 6 : 5;
-            int fill = isOrigin ? 0xFFFFD166 : (isSelected ? 0xFFFF4D9E : 0xFF6EF5EB);
+            int fill = isOrigin ? 0xFFFFD166 : (isSelected ? 0xFFFF4D9E : (isPrivate ? 0xFFC084FC : 0xFF6EF5EB));
             g.fill(pt[0] - radius - 1, pt[1] - radius - 1,
                     pt[0] + radius + 1, pt[1] + radius + 1, 0xFF0B0918);
             g.fill(pt[0] - radius, pt[1] - radius, pt[0] + radius, pt[1] + radius, fill);
-            g.drawCenteredString(this.font, nodeLabel(i), pt[0], pt[1] - radius - 10, 0xFFFFFFFF);
+            String label = isPrivate ? nodeLabel(i) + "*" : nodeLabel(i);
+            g.drawCenteredString(this.font, label, pt[0], pt[1] - radius - 10, 0xFFFFFFFF);
         }
 
-        if (selectedIndex >= 0 && selectedIndex < data.nodes().size()) {
+        if (selectedIndex >= 0 && selectedIndex < data.nodes().size() && this.isNodeAccessible(selectedIndex)) {
             BlockPos sel = data.nodes().get(selectedIndex);
             int dist = Mth.floor(Math.sqrt(sel.distSqr(data.origin())));
+            String privTag = this.privateNodes.contains(sel) ? " · Private" : "";
             String info = nodeLabel(selectedIndex) + ": (" + sel.getX() + ", " + sel.getY() + ", " + sel.getZ()
-                    + ") · " + dist + "m";
+                    + ") · " + dist + "m" + privTag;
             g.drawString(this.font, info, this.mapLeft, this.mapTop + this.mapSize + 6, 0xFFD8D0F5, false);
         }
+
+        String channelInfo;
+        if (!this.channelSynced) {
+            channelInfo = "Channel: Checking permissions...";
+        } else if (this.originOwnedBySelf) {
+            channelInfo = "Owner: You · " + (this.originPublic ? "Public (Shared)" : "Private (Personal)");
+        } else if (this.originHasOwner) {
+            channelInfo = "Owner: " + this.originOwnerName + " · " + (this.originPublic ? "Public (Shared)" : "Private");
+        } else {
+            channelInfo = "Owner: Unclaimed · Public (Toggle to claim)";
+        }
+        g.drawString(this.font, channelInfo, this.mapLeft, this.mapTop + this.mapSize + 17, 0xFFA8B5E0, false);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
             for (int i = 0; i < nodeScreenCoords.size(); i++) {
+                if (!this.isNodeAccessible(i)) {
+                    continue;
+                }
                 int[] pt = nodeScreenCoords.get(i);
                 double dx = mouseX - pt[0];
                 double dy = mouseY - pt[1];

@@ -33,6 +33,7 @@ public class QitBCommandMod {
     public static final String MODID = "qitbcommand";
 
     public QitBCommandMod(IEventBus modBus, ModContainer container) {
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, ModConfig.SPEC);
         ModBlocks.BLOCKS.register(modBus);
         ModItems.ITEMS.register(modBus);
         ModSounds.SOUNDS.register(modBus);
