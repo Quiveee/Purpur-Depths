@@ -22,8 +22,8 @@ public record OpenBuoyNetworkPayload(
         int[] hops,
         int[] edgeFrom,
         int[] edgeTo,
-        int cooldownSeconds
-) implements CustomPacketPayload {
+        int cooldownSeconds,
+        int cooldownTicksRemaining) implements CustomPacketPayload {
 
     public static final Type<OpenBuoyNetworkPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(QitBCommandMod.MODID, "open_buoy_network"));
@@ -51,6 +51,7 @@ public record OpenBuoyNetworkPayload(
                     buf.writeVarInt(p.edgeTo[i]);
                 }
                 buf.writeVarInt(p.cooldownSeconds);
+                buf.writeVarInt(p.cooldownTicksRemaining);
             },
             buf -> {
                 BlockPos origin = buf.readBlockPos();
@@ -79,8 +80,20 @@ public record OpenBuoyNetworkPayload(
                     edgeTo[i] = buf.readVarInt();
                 }
                 int cooldown = buf.readVarInt();
-                return new OpenBuoyNetworkPayload(origin, minX, minZ, maxX, maxZ, grid,
-                        colors, nodes, hops, edgeFrom, edgeTo, cooldown);
+                return new OpenBuoyNetworkPayload(
+                        origin,
+                        minX,
+                        minZ,
+                        maxX,
+                        maxZ,
+                        grid,
+                        colors,
+                        nodes,
+                        hops,
+                        edgeFrom,
+                        edgeTo,
+                        cooldown,
+                        buf.readVarInt());
             }
     );
 

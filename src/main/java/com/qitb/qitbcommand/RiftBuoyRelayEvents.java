@@ -120,8 +120,8 @@ public final class RiftBuoyRelayEvents {
 
         PacketDistributor.sendToPlayer(sp, new OpenBuoyNetworkPayload(
                 origin, minX, minZ, maxX, maxZ, MAP_GRID,
-                colors, nodes, hops, edgeFrom, edgeTo, cdSeconds
-        ));
+                colors, nodes, hops, edgeFrom, edgeTo, cdSeconds,
+                        (int) Math.max(0L, WARP_COOLDOWN_TICKS - Math.max(0L, sl.getGameTime() - LAST_WARP_TICK.getOrDefault(sp.getUUID(), -WARP_COOLDOWN_TICKS)))));
     }
 
     private static int[] sampleMapColors(ServerLevel sl, int minX, int minZ, int maxX, int maxZ, int grid) {

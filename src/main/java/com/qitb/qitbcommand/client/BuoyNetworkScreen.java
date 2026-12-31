@@ -15,6 +15,42 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class BuoyNetworkScreen extends Screen {
+    private static final int LIST_ROW_HEIGHT = 22;
+    private static final int LIST_ROW_GAP = 3;
+    private double listScrollOffset = 0.0D;
+    private int listLeft;
+    private int listTop;
+    private int listWidth;
+    private int listHeight;
+    private long cooldownDeadlineNanos;
+    private final java.util.List<net.minecraft.client.gui.components.Button> nodeButtons = new java.util.ArrayList<>();
+    private final java.util.List<Integer> nodeButtonBaseY = new java.util.ArrayList<>();
+    private long cooldownEndNanos = 0L;
+
+    public void syncLiveCooldownTicks(int ticks) {
+        this.cooldownEndNanos = ticks > 0
+                ? System.nanoTime() + ticks * 50_000_000L
+                : 0L;
+    }
+
+    private int remainingCooldownTenths() {
+        long rem = this.cooldownEndNanos - System.nanoTime();
+        if (rem <= 0L) {
+            return 0;
+        }
+        return (int) Math.ceil(rem / 100_000_000.0D);
+    }
+
+    private String formatLiveCooldown() {
+        int tenths = this.remainingCooldownTenths();
+        if (tenths <= 0) {
+            return "§a✦ Relay Ready — Click any Buoy node to warp";
+        }
+        int whole = tenths / 10;
+        int frac = tenths % 10;
+        return "§e✦ Relay recharging: " + whole + "." + frac + "s";
+    }
+
 
     private final OpenBuoyNetworkPayload data;
     private int mapLeft;
@@ -26,6 +62,7 @@ public class BuoyNetworkScreen extends Screen {
 
     public BuoyNetworkScreen(OpenBuoyNetworkPayload data) {
         super(Component.literal("Bioluminescent Buoy Relay Map"));
+        this.syncLiveCooldownTicks(data.cooldownTicksRemaining());
         this.data = data;
         if (data.nodes().size() > 1) {
             this.selectedIndex = data.nodes().size() - 1;
@@ -125,6 +162,7 @@ public class BuoyNetworkScreen extends Screen {
             return;
         }
         PacketDistributor.sendToServer(new BuoyWarpPayload(data.origin(), dest));
+                    this.syncLiveCooldownTicks(120);
         this.onClose();
     }
 
@@ -145,6 +183,9 @@ public class BuoyNetworkScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        String liveStatus = this.formatLiveCooldown();
+        g.drawCenteredString(this.font, liveStatus, this.width / 2, 22, 0xFFFFFF);
+
         super.render(g, mouseX, mouseY, partialTick);
 
         g.drawCenteredString(this.font,
@@ -228,4 +269,54 @@ public class BuoyNetworkScreen extends Screen {
     public boolean isPauseScreen() {
         return false;
     }
+
+    private long remainingCooldownMillis() {
+        long rem = this.cooldownDeadlineNanos - System.nanoTime();
+        return rem > 0L ? rem / 1_000_000L : 0L;
+    }
+
+    private String formatCooldownLabel() {
+        long ms = remainingCooldownMillis();
+        if (ms <= 0L) {
+            return "Ready";
+        }
+        return String.format(java.util.Locale.ROOT, "Recharging (%.1fs)", ms / 1000.0D);
+    }
+
+    private void layoutScrollableButtons() {
+        if (this.nodeButtons.isEmpty()) {
+            return;
+        }
+        int step = LIST_ROW_HEIGHT + LIST_ROW_GAP;
+        int totalHeight = this.nodeButtons.size() * step - LIST_ROW_GAP;
+        int maxScroll = Math.max(0, totalHeight - this.listHeight);
+        if (this.listScrollOffset < 0.0D) {
+            this.listScrollOffset = 0.0D;
+        } else if (this.listScrollOffset > maxScroll) {
+            this.listScrollOffset = maxScroll;
+        }
+        int scrollPx = (int) Math.round(this.listScrollOffset);
+        for (int i = 0; i < this.nodeButtons.size(); i++) {
+            net.minecraft.client.gui.components.Button btn = this.nodeButtons.get(i);
+            int y = this.listTop + i * step - scrollPx;
+            btn.setY(y);
+            boolean visible = (y + btn.getHeight() > this.listTop) && (y < this.listTop + this.listHeight);
+            btn.visible = visible;
+        }
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (!this.nodeButtons.isEmpty()
+                && mouseX >= this.listLeft - 6
+                && mouseX <= this.listLeft + this.listWidth + 10
+                && mouseY >= this.listTop
+                && mouseY <= this.listTop + this.listHeight) {
+            this.listScrollOffset -= scrollY * (LIST_ROW_HEIGHT + LIST_ROW_GAP);
+            this.layoutScrollableButtons();
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
 }
