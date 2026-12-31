@@ -1,7 +1,6 @@
 package com.qitb.qitbcommand.entity;
 
 import com.qitb.qitbcommand.ModBlocks;
-import com.qitb.qitbcommand.ModEntities;
 import com.qitb.qitbcommand.QitBCommandMod;
 import com.qitb.qitbcommand.RiftAltarBlock;
 import com.qitb.qitbcommand.worldgen.RiftKrakenArenaSavedData;
@@ -12,19 +11,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
-@EventBusSubscriber(modid = QitBCommandMod.MODID)
-final class RiftKrakenModEvents {
-    private RiftKrakenModEvents() {}
-
-    @SubscribeEvent
-    public static void onAttributes(EntityAttributeCreationEvent event) {
-        event.put(ModEntities.RIFT_KRAKEN.get(), RiftKrakenEntity.createAttributes().build());
-        event.put(ModEntities.RIFT_ARENA_TENTACLE.get(), RiftArenaTentacleEntity.createAttributes().build());
-    }
-}
 
 /**
  * Rift Kraken auto-spawning and auto-respawning have been removed.

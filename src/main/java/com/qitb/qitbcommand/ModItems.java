@@ -18,6 +18,10 @@ public class ModItems {
             "dispatch_desk", ModBlocks.DISPATCH_DESK
     );
 
+    public static final DeferredItem<BlockItem> CITY_FLAG = ITEMS.registerSimpleBlockItem(
+            "city_flag", ModBlocks.CITY_FLAG
+    );
+
     public static final DeferredItem<BlockItem> RIFT_SALVAGE_CRATE = ITEMS.registerSimpleBlockItem(
             "rift_salvage_crate", ModBlocks.RIFT_SALVAGE_CRATE
     );

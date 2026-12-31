@@ -3,11 +3,14 @@ package com.qitb.qitbcommand;
 import com.qitb.qitbcommand.client.ClientWorldEffects;
 import com.qitb.qitbcommand.client.CombatFxClient;
 import com.qitb.qitbcommand.client.ModClientEvents;
+import com.qitb.qitbcommand.client.RiftArenaTentacleRenderer;
 import com.qitb.qitbcommand.client.DesolateRiftsAtmosphere;
 import com.qitb.qitbcommand.entity.AbyssalMawEntity;
 import com.qitb.qitbcommand.entity.RiftPiranhaEntity;
 import com.qitb.qitbcommand.entity.RiftSharkEntity;
 import com.qitb.qitbcommand.entity.KelpGrazerEntity;
+import com.qitb.qitbcommand.entity.RiftKrakenEntity;
+import com.qitb.qitbcommand.entity.RiftArenaTentacleEntity;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.SpawnPlacementTypes;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -43,6 +46,8 @@ public class QitBCommandMod {
             e.put(ModEntities.RIFT_SHARK.get(), RiftSharkEntity.createAttributes().build());
             e.put(ModEntities.RIFT_PIRANHA.get(), RiftPiranhaEntity.createAttributes().build());
             e.put(ModEntities.KELP_GRAZER.get(), KelpGrazerEntity.createAttributes().build());
+            e.put(ModEntities.RIFT_KRAKEN.get(), RiftKrakenEntity.createAttributes().build());
+            e.put(ModEntities.RIFT_ARENA_TENTACLE.get(), RiftArenaTentacleEntity.createAttributes().build());
         });
         modBus.addListener((RegisterSpawnPlacementsEvent e) -> {
             e.register(
@@ -107,6 +112,7 @@ public class QitBCommandMod {
             modBus.addListener(HadalRiftClientEvents::registerClientExtensions);
             NeoForge.EVENT_BUS.addListener(HadalRiftClientEvents::onClientTick);
             modBus.addListener(ModClientEvents::registerRenderers);
+            modBus.addListener(RiftArenaTentacleRenderer::onRegisterRenderers);
             NeoForge.EVENT_BUS.register(ClientWorldEffects.class);
             NeoForge.EVENT_BUS.register(CombatFxClient.class);
             NeoForge.EVENT_BUS.addListener(DesolateRiftsAtmosphere::onClientTick);

@@ -25,6 +25,7 @@ public class ModCreativeTabs {
                 output.accept(ModItems.KELP_ANEMONE_ITEM.get());
                         output.accept(ModItems.RIFT_GUIDE_BOOK.get());
                         output.accept(ModItems.DISPATCH_DESK.get());
+                        output.accept(ModItems.CITY_FLAG.get());
                         output.accept(ModItems.SALVAGE_CRATE.get());
                         output.accept(ModItems.RIFT_SALVAGE_CRATE.get());
                         output.accept(ModItems.SUPPLY_FLARE_GUN.get());

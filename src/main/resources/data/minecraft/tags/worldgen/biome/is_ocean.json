@@ -1,6 +1,10 @@
 {
   "replace": false,
   "values": [
-    "qitbcommand:desolate_rifts"
+    "qitbcommand:desolate_rifts",
+    {
+      "id": "qitbcommand:desolate_rifts",
+      "required": false
+    }
   ]
 }
