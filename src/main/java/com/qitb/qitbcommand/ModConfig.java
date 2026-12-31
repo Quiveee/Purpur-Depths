@@ -2,39 +2,52 @@ package com.qitb.qitbcommand;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
 
-public final class ModConfig {
-    private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
+public class ModConfig {
+    public static final ModConfigSpec SPEC;
 
-    public static final ModConfigSpec.BooleanValue COOP_CITIES = BUILDER
-            .comment("Enable cooperative city mechanics.")
-            .define("coopCities", true);
+    public static final ModConfigSpec.BooleanValue coopCities;
+    public static final ModConfigSpec.BooleanValue enableCityProtection;
+    public static final ModConfigSpec.DoubleValue bossHpScalePerPlayer;
+    public static final ModConfigSpec.IntValue contractCooldownMinutes;
+    public static final ModConfigSpec.IntValue rerollCooldownSeconds;
+    public static final ModConfigSpec.DoubleValue oceanSalvageSpawnRate;
+    public static final ModConfigSpec.BooleanValue perPlayerVaultLoot;
 
-    public static final ModConfigSpec.BooleanValue ENABLE_CITY_PROTECTION = BUILDER
-            .comment("Enable protection against griefing and damage in cities.")
-            .define("enableCityProtection", false);
+    static {
+        ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
-    public static final ModConfigSpec.DoubleValue BOSS_HP_SCALE_PER_PLAYER = BUILDER
-            .comment("Additional boss HP multiplier per extra player.")
-            .defineInRange("bossHpScalePerPlayer", 0.35, 0.0, 2.0);
+        builder.push("general");
 
-    public static final ModConfigSpec.IntValue CONTRACT_COOLDOWN_MINUTES = BUILDER
-            .comment("Cooldown in minutes between contracts.")
-            .defineInRange("contractCooldownMinutes", 3, 0, 60);
+        coopCities = builder
+                .comment("Enable cooperative cities.")
+                .define("coopCities", true);
 
-    public static final ModConfigSpec.IntValue REROLL_COOLDOWN_SECONDS = BUILDER
-            .comment("Cooldown in seconds between contract rerolls.")
-            .defineInRange("rerollCooldownSeconds", 60, 0, 600);
+        enableCityProtection = builder
+                .comment("Enable city protection.")
+                .define("enableCityProtection", false);
 
-    public static final ModConfigSpec.DoubleValue OCEAN_SALVAGE_SPAWN_RATE = BUILDER
-            .comment("Multiplier for ocean salvage spawn rate.")
-            .defineInRange("oceanSalvageSpawnRate", 1.0, 0.1, 3.0);
+        bossHpScalePerPlayer = builder
+                .comment("Boss HP scale per player.")
+                .defineInRange("bossHpScalePerPlayer", 0.35, 0.0, 2.0);
 
-    public static final ModConfigSpec.BooleanValue PER_PLAYER_VAULT_LOOT = BUILDER
-            .comment("Generate separate vault loot per player.")
-            .define("perPlayerVaultLoot", true);
+        contractCooldownMinutes = builder
+                .comment("Contract cooldown in minutes.")
+                .defineInRange("contractCooldownMinutes", 3, 0, 60);
 
-    public static final ModConfigSpec SPEC = BUILDER.build();
+        rerollCooldownSeconds = builder
+                .comment("Reroll cooldown in seconds.")
+                .defineInRange("rerollCooldownSeconds", 60, 0, 600);
 
-    private ModConfig() {
+        oceanSalvageSpawnRate = builder
+                .comment("Ocean salvage spawn rate.")
+                .defineInRange("oceanSalvageSpawnRate", 1.0, 0.1, 3.0);
+
+        perPlayerVaultLoot = builder
+                .comment("Per-player vault loot.")
+                .define("perPlayerVaultLoot", true);
+
+        builder.pop();
+
+        SPEC = builder.build();
     }
 }

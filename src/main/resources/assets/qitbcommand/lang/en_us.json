@@ -86,6 +86,8 @@
   "item.qitbcommand.kraken_vault_key": "Kraken Vault Key",
   "block.qitbcommand.rift_vault_brick": "Rift Vault Brick",
   "entity.qitbcommand.rift_kraken": "Rift Kraken",
+  "bossbar.qitbcommand.rift_kraken.unleashed": "Rift Kraken — Unleashed",
+  "bossbar.qitbcommand.rim_tentacles": "Rim Tentacles",
   "entity.qitbcommand.rift_arena_tentacle": "Rift Arena Tentacle",
   "item.qitbcommand.rift_kraken_spawn_egg": "Rift Kraken Spawn Egg",
   "block.qitbcommand.rift_altar": "Rift Altar",

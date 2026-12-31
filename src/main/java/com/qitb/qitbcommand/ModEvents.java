@@ -14,7 +14,9 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.*;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.biome.Biome;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.common.Tags;
@@ -145,7 +147,15 @@ public class ModEvents {
         if (!(event.getEntity() instanceof Monster m)) return;
         if (!(event.getSource().getEntity() instanceof ServerPlayer sp)) return;
         if (m instanceof Drowned && sp.getRandom().nextFloat() < 0.12f) {
-            m.spawnAtLocation(ModItems.DRIFT_BOTTLE.get());
+            ServerLevel level = sp.serverLevel();
+            double x = m.getX();
+            double y = m.getY();
+            double z = m.getZ();
+            sp.server.execute(() -> {
+                ItemEntity drop = new ItemEntity(level, x, y, z, new ItemStack(ModItems.DRIFT_BOTTLE.get()));
+                drop.setDefaultPickUpDelay();
+                level.addFreshEntity(drop);
+            });
         }
 
         EmpireSavedData data = EmpireSavedData.get(sp.serverLevel());

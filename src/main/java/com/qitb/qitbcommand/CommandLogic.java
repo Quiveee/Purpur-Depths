@@ -17,6 +17,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class CommandLogic {
     private static final int DROP_COOLDOWN = 12000;   // 10m
@@ -26,6 +29,7 @@ public class CommandLogic {
     private static final int CANCEL_COOLDOWN = 3600;  // 3m
     public static final int MAX_CITIES = 5;
     private static final Random RNG = new Random();
+    public static final Set<UUID> visibleBorders = ConcurrentHashMap.newKeySet();
 
     public static String rankName(int contractsDone) {
         if (contractsDone >= 15) return "Grand Architect";
@@ -434,9 +438,19 @@ public class CommandLogic {
         sp.sendSystemMessage(Component.literal("[QitB Charter] Dismantled " + removed.name + ". Flag removed.").withStyle(ChatFormatting.RED));
     }
 
-    public static void toggleBorders(ServerPlayer sp) {
-        boolean visible = CityBorderRenderer.toggle(sp.getUUID());
+    public static boolean toggleBorders(ServerPlayer sp) {
+        UUID uuid = sp.getUUID();
+        boolean visible;
+        if (visibleBorders.contains(uuid)) {
+            visibleBorders.remove(uuid);
+            visible = false;
+        } else {
+            visibleBorders.add(uuid);
+            visible = true;
+        }
         sp.sendSystemMessage(Component.literal("[QitB] City border walls: " + (visible ? "§aVISIBLE" : "§7HIDDEN")));
+        sendSync(sp, false);
+        return visible;
     }
 
     private static void give(ServerPlayer sp, ItemStack stack) {

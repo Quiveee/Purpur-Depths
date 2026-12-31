@@ -106,12 +106,12 @@ public class RiftKrakenEntity extends Monster {
             SynchedEntityData.defineId(RiftKrakenEntity.class, EntityDataSerializers.INT);
 
     private final ServerBossEvent bossEvent = new ServerBossEvent(
-            Component.literal("Rift Kraken"),
+            Component.translatable("entity.qitbcommand.rift_kraken"),
             BossEvent.BossBarColor.PURPLE,
             BossEvent.BossBarOverlay.PROGRESS
     );
     private final ServerBossEvent rimTentacleBossEvent = new ServerBossEvent(
-            Component.literal("Rim Tentacles"),
+            Component.translatable("bossbar.qitbcommand.rim_tentacles"),
             BossEvent.BossBarColor.BLUE,
             BossEvent.BossBarOverlay.NOTCHED_6
     );
@@ -622,14 +622,14 @@ public class RiftKrakenEntity extends Monster {
             this.phaseTransitionDone = 1;
             this.entityData.set(ENRAGED, true);
             this.bossEvent.setColor(BossEvent.BossBarColor.RED);
-            this.bossEvent.setName(Component.literal("Rift Kraken — Unleashed"));
+            this.bossEvent.setName(Component.translatable("bossbar.qitbcommand.rift_kraken.unleashed"));
             this.triggerPhaseTwoBurst(sl);
         } else if (enraged) {
             this.bossEvent.setColor(BossEvent.BossBarColor.RED);
-            this.bossEvent.setName(Component.literal("Rift Kraken — Unleashed"));
+            this.bossEvent.setName(Component.translatable("bossbar.qitbcommand.rift_kraken.unleashed"));
         } else {
             this.bossEvent.setColor(BossEvent.BossBarColor.PURPLE);
-            this.bossEvent.setName(Component.literal("Rift Kraken"));
+            this.bossEvent.setName(Component.translatable("entity.qitbcommand.rift_kraken"));
         }
 
         // 3. Smoothly face nearest player so model eyes/mandibles track the fight
