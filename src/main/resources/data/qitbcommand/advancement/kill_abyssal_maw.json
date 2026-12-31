@@ -1,0 +1,28 @@
+{
+  "parent": "qitbcommand:kill_rift_shark",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:abyssal_maw_spawn_egg"
+    },
+    "title": {
+      "translate": "advancement.qitbcommand.kill_abyssal_maw.title"
+    },
+    "description": {
+      "translate": "advancement.qitbcommand.kill_abyssal_maw.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "kill_abyssal_maw": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "qitbcommand:abyssal_maw"
+        }
+      }
+    }
+  }
+}

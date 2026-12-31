@@ -1,0 +1,35 @@
+{
+  "parent": "qitbcommand:abyssal_rebreather",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:abyssal_charm"
+    },
+    "title": {
+      "translate": "advancement.qitbcommand.abyssal_charm.title"
+    },
+    "description": {
+      "translate": "advancement.qitbcommand.abyssal_charm.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_abyssal_charm": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "qitbcommand:abyssal_charm"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "experience": 75
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "parent": "qitbcommand:abyssal_flippers",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:tidehook_grapple"
+    },
+    "title": {
+      "translate": "advancement.qitbcommand.tidehook_grapple.title"
+    },
+    "description": {
+      "translate": "advancement.qitbcommand.tidehook_grapple.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_tidehook_grapple": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "qitbcommand:tidehook_grapple"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

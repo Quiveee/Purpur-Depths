@@ -1,0 +1,32 @@
+{
+  "parent": "qitbcommand:trench_compass",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:brass_diving_helmet"
+    },
+    "title": {
+      "translate": "advancement.qitbcommand.brass_diving_helmet.title"
+    },
+    "description": {
+      "translate": "advancement.qitbcommand.brass_diving_helmet.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_brass_diving_helmet": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "qitbcommand:brass_diving_helmet"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

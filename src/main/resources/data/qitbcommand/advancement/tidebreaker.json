@@ -1,11 +1,16 @@
 {
-  "parent": "qitbcommand:kill_rift_shark",
+  "parent": "qitbcommand:kill_abyssal_maw",
   "display": {
     "icon": {
       "id": "qitbcommand:tidebreaker"
     },
-    "title": "Ocean's Wrath",
-    "description": "Obtain the powerful Tidebreaker weapon.",
+    "title": {
+      "translate": "advancement.qitbcommand.tidebreaker.title"
+    },
+    "description": {
+      "translate": "advancement.qitbcommand.tidebreaker.description"
+    },
+    "frame": "goal",
     "show_toast": true,
     "announce_to_chat": true,
     "hidden": false
@@ -16,15 +21,15 @@
       "conditions": {
         "items": [
           {
-            "items": "qitbcommand:tidebreaker"
+            "items": [
+              "qitbcommand:tidebreaker"
+            ]
           }
         ]
       }
     }
   },
-  "requirements": [
-    [
-      "has_tidebreaker"
-    ]
-  ]
+  "rewards": {
+    "experience": 100
+  }
 }

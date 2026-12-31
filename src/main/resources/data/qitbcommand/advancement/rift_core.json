@@ -1,0 +1,35 @@
+{
+  "parent": "qitbcommand:rift_altar",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:rift_core"
+    },
+    "title": {
+      "translate": "advancement.qitbcommand.rift_core.title"
+    },
+    "description": {
+      "translate": "advancement.qitbcommand.rift_core.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_rift_core": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "qitbcommand:rift_core"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "experience": 100
+  }
+}

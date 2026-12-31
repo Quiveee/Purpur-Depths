@@ -1,0 +1,35 @@
+{
+  "parent": "qitbcommand:brass_diving_helmet",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:kelp_jerky"
+    },
+    "title": {
+      "translate": "advancement.qitbcommand.dive_provisions.title"
+    },
+    "description": {
+      "translate": "advancement.qitbcommand.dive_provisions.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_provisions": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "qitbcommand:kelp_jerky",
+              "qitbcommand:kelp_sac",
+              "qitbcommand:brine_flask",
+              "qitbcommand:thermal_flare"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

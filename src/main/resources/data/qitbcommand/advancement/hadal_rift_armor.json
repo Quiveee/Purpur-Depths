@@ -1,0 +1,85 @@
+{
+  "parent": "qitbcommand:harvest_riaftant_ore",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:hadal_rift_shell"
+    },
+    "title": {
+      "translate": "advancement.qitbcommand.hadal_rift_armor.title"
+    },
+    "description": {
+      "translate": "advancement.qitbcommand.hadal_rift_armor.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_mask": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "qitbcommand:hadal_rift_mask"
+            ]
+          }
+        ]
+      }
+    },
+    "has_shell": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "qitbcommand:hadal_rift_shell"
+            ]
+          }
+        ]
+      }
+    },
+    "has_greaves": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "qitbcommand:hadal_rift_greaves"
+            ]
+          }
+        ]
+      }
+    },
+    "has_treads": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "qitbcommand:hadal_rift_treads"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_mask"
+    ],
+    [
+      "has_shell"
+    ],
+    [
+      "has_greaves"
+    ],
+    [
+      "has_treads"
+    ]
+  ],
+  "rewards": {
+    "experience": 150
+  }
+}

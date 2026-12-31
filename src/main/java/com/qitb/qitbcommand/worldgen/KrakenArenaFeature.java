@@ -52,6 +52,13 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
     private static final double RIM_OUTER_RADIUS = RiftKrakenArenaSavedData.ARENA_RADIUS;
     private static final double RIM_LEDGE_WIDTH = 3.0D;
 
+    private static final int PILLAR_CAPITAL_HEIGHT = 6;
+    private static final int PILLAR_SHAFT_RADIUS = 4;
+    private static final int PILLAR_RIB_RADIUS = 5;
+    private static final int PILLAR_RING_INTERVAL = 9;
+    private static final int PILLAR_PLINTH_HEIGHT = 8;
+    private static final int PILLAR_MAX_RADIUS = PILLAR_RIB_RADIUS + (PILLAR_PLINTH_HEIGHT / 2);
+
     // One arena candidate site per 2048x2048 region cell. Candidates are searched in the
     // central 1024x1024 area (512..1536 inside the cell), which guarantees that arenas
     // in neighboring cells are always at least 1024 blocks apart (MIN_SEPARATION_SQ).
@@ -245,6 +252,9 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
                 }
             }
         }
+
+        // Structural support pillar directly beneath the center of the arena bowl
+        placeSupportPillar(level, pos, minX, minZ, cx, cz, arenaY, phase, seed, stone, slate, bulb);
 
         // 4 raised dormant Trench Pylon pedestals on diagonal axes
         int[][] pylonOffsets = {{7, 7}, {7, -7}, {-7, 7}, {-7, -7}};
@@ -450,6 +460,161 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
                                          int qy, int x, int z) {
         return biomeSource.getNoiseBiome(
                 QuartPos.fromBlock(x), qy, QuartPos.fromBlock(z), sampler).is(TARGET_BIOME);
+    }
+
+    private static void placeSupportPillar(WorldGenLevel level, BlockPos.MutableBlockPos pos,
+                                           int minX, int minZ, int cx, int cz, int arenaY,
+                                           double phase, long seed,
+                                           BlockState stone, BlockState slate, BlockState bulb) {
+        int minSafeY = level.getMinBuildHeight() + 2;
+        int capitalTopY = arenaY - 7;
+        int capitalBottomY = capitalTopY - PILLAR_CAPITAL_HEIGHT + 1;
+
+        for (int lx = 0; lx < 16; lx++) {
+            for (int lz = 0; lz < 16; lz++) {
+                int wx = minX + lx;
+                int wz = minZ + lz;
+                int dx = wx - cx;
+                int dz = wz - cz;
+                int adx = Math.abs(dx);
+                int adz = Math.abs(dz);
+
+                // Quick reject outside the widest stepped plinth footprint.
+                if (!isInPlinthSlice(adx, adz, 1)) {
+                    continue;
+                }
+
+                // Match the arena bowl's exact underside elevation for this column.
+                double dist = Math.sqrt(dx * dx + dz * dz);
+                double angle = Math.atan2(dz, dx);
+                double wobble = Math.sin(angle * 3.0D + phase) * 1.25D
+                        + Math.cos(angle * 5.0D - phase * 0.7D) * 0.6D;
+                double effDist = dist + wobble;
+                double norm = Math.min(1.0D, effDist / RIM_OUTER_RADIUS);
+                int bowlDepth = Math.max(1, (int) Math.round(
+                        (1.0D - norm * norm) * 8.0D + hash01(seed, wx, wz, 109) * 1.6D));
+                int bowlBottomY = arenaY - bowlDepth;
+
+                // Scan downward below the bowl until meeting solid non-water, non-replaceable terrain.
+                int scanStartY = Math.min(capitalTopY, bowlBottomY - 1);
+                if (scanStartY < minSafeY) {
+                    continue;
+                }
+                int seabedY = minSafeY - 1;
+                for (int y = scanStartY; y >= minSafeY; y--) {
+                    pos.set(wx, y, wz);
+                    if (isSolidPillarFoundation(level.getBlockState(pos))) {
+                        seabedY = y;
+                        break;
+                    }
+                }
+
+                int columnTopY = Math.min(arenaY - 1, Math.max(capitalTopY, bowlBottomY - 1));
+                for (int y = columnTopY; y > seabedY; y--) {
+                    int capStep = capitalTopY - y;
+                    int heightAboveBase = y - seabedY;
+
+                    boolean inSealingFill = y > capitalTopY && isInCapitalSlice(adx, adz, 0);
+                    boolean inCapital = capStep >= 0 && capStep < PILLAR_CAPITAL_HEIGHT
+                            && isInCapitalSlice(adx, adz, capStep);
+                    boolean inShaft = y < capitalBottomY && isInShaftSlice(adx, adz);
+                    boolean inPlinth = heightAboveBase >= 1 && heightAboveBase <= PILLAR_PLINTH_HEIGHT
+                            && isInPlinthSlice(adx, adz, heightAboveBase);
+
+                    if (!inSealingFill && !inCapital && !inShaft && !inPlinth) {
+                        continue;
+                    }
+
+                    pos.set(wx, y, wz);
+                    if (inSealingFill && isSolidPillarFoundation(level.getBlockState(pos))) {
+                        continue;
+                    }
+
+                    BlockState block;
+                    if (inSealingFill) {
+                        boolean outer = !isInCapitalSlice(adx + 1, adz, 0)
+                                || !isInCapitalSlice(adx, adz + 1, 0);
+                        block = outer ? slate : stone;
+                    } else if (inCapital) {
+                        boolean outer = !isInCapitalSlice(adx + 1, adz, capStep)
+                                || !isInCapitalSlice(adx, adz + 1, capStep);
+                        if (capStep == 2) {
+                            block = outer ? bulb : slate;
+                        } else if (capStep == 0 || capStep == 3 || capStep == 5) {
+                            block = outer ? slate : stone;
+                        } else {
+                            boolean ribOrCorner = outer && (adx == 0 || adz == 0 || adx == adz);
+                            block = ribOrCorner ? slate : stone;
+                        }
+                    } else if (inPlinth) {
+                        boolean outer = !isInPlinthSlice(adx + 1, adz, heightAboveBase)
+                                || !isInPlinthSlice(adx, adz + 1, heightAboveBase);
+                        boolean cardinalNode = (adx == 0 || adz == 0) && outer && heightAboveBase == 6;
+                        if (cardinalNode) {
+                            block = bulb;
+                        } else if (outer && (heightAboveBase % 2 == 0 || adx == 0 || adz == 0 || adx == adz)) {
+                            block = slate;
+                        } else {
+                            block = stone;
+                        }
+                    } else {
+                        boolean outer = !isInShaftSlice(adx + 1, adz)
+                                || !isInShaftSlice(adx, adz + 1);
+                        boolean accentRing = (capitalBottomY - y) % PILLAR_RING_INTERVAL == 0;
+                        if (accentRing) {
+                            block = outer ? bulb : slate;
+                        } else {
+                            int cheb = Math.max(adx, adz);
+                            boolean rib = cheb == PILLAR_RIB_RADIUS && (adx == 0 || adz == 0);
+                            boolean chamferCorner = adx + adz == PILLAR_SHAFT_RADIUS * 2 - 2
+                                    && adx > 0 && adz > 0;
+                            block = (rib || chamferCorner) ? slate : stone;
+                        }
+                    }
+
+                    level.setBlock(pos, block, 2);
+                }
+            }
+        }
+    }
+
+    private static boolean isSolidPillarFoundation(BlockState state) {
+        return !state.isAir()
+                && !state.is(Blocks.WATER)
+                && !state.canBeReplaced()
+                && state.getFluidState().isEmpty()
+                && state.blocksMotion();
+    }
+
+    private static boolean isInChamferedOctagon(int adx, int adz, int radius, int chamfer) {
+        int cheb = Math.max(adx, adz);
+        return cheb <= radius && (adx + adz) <= (radius * 2 - chamfer);
+    }
+
+    private static boolean isInCapitalSlice(int adx, int adz, int capStep) {
+        return switch (capStep) {
+            case 0 -> isInChamferedOctagon(adx, adz, 8, 4);
+            case 1 -> isInChamferedOctagon(adx, adz, 7, 3);
+            case 2 -> isInChamferedOctagon(adx, adz, 7, 4);
+            case 3 -> isInChamferedOctagon(adx, adz, 6, 3);
+            case 4 -> isInChamferedOctagon(adx, adz, 5, 2);
+            case 5 -> isInChamferedOctagon(adx, adz, 5, 3);
+            default -> false;
+        };
+    }
+
+    private static boolean isInShaftSlice(int adx, int adz) {
+        if (isInChamferedOctagon(adx, adz, PILLAR_SHAFT_RADIUS, 2)) {
+            return true;
+        }
+        return (adx == 0 && adz == PILLAR_RIB_RADIUS) || (adz == 0 && adx == PILLAR_RIB_RADIUS);
+    }
+
+    private static boolean isInPlinthSlice(int adx, int adz, int heightAboveBase) {
+        int extra = (PILLAR_PLINTH_HEIGHT - heightAboveBase) / 2 + 1;
+        int radius = PILLAR_RIB_RADIUS + extra;
+        int chamfer = (extra >= 3) ? 4 : 3;
+        return isInChamferedOctagon(adx, adz, radius, chamfer);
     }
 
     private static boolean inChunk(int x, int z, int minX, int minZ) {

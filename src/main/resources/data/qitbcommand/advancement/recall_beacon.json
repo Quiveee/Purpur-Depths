@@ -1,0 +1,35 @@
+{
+  "parent": "qitbcommand:supply_flare_gun",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:recall_beacon"
+    },
+    "title": {
+      "translate": "advancement.qitbcommand.recall_beacon.title"
+    },
+    "description": {
+      "translate": "advancement.qitbcommand.recall_beacon.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_recall_beacon": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "qitbcommand:recall_beacon"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

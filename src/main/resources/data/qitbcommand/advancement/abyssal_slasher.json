@@ -1,0 +1,35 @@
+{
+  "parent": "qitbcommand:rift_smithing_template",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:abyssal_slasher"
+    },
+    "title": {
+      "translate": "advancement.qitbcommand.abyssal_slasher.title"
+    },
+    "description": {
+      "translate": "advancement.qitbcommand.abyssal_slasher.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_abyssal_slasher": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "qitbcommand:abyssal_slasher"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "experience": 200
+  }
+}

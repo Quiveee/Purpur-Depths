@@ -1,30 +1,35 @@
 {
-  "parent": "qitbcommand:ocean_salvage",
+  "parent": "qitbcommand:brass_diving_helmet",
   "display": {
     "icon": {
       "id": "qitbcommand:abyssal_rebreather"
     },
-    "title": "Breath of the Abyssal",
-    "description": "Craft an Abyssal Rebreather for extended underwater operations.",
+    "title": {
+      "translate": "advancement.qitbcommand.abyssal_rebreather.title"
+    },
+    "description": {
+      "translate": "advancement.qitbcommand.abyssal_rebreather.description"
+    },
+    "frame": "goal",
     "show_toast": true,
     "announce_to_chat": true,
     "hidden": false
   },
   "criteria": {
-    "has_rebreather": {
+    "has_abyssal_rebreather": {
       "trigger": "minecraft:inventory_changed",
       "conditions": {
         "items": [
           {
-            "items": "qitbcommand:abyssal_rebreather"
+            "items": [
+              "qitbcommand:abyssal_rebreather"
+            ]
           }
         ]
       }
     }
   },
-  "requirements": [
-    [
-      "has_rebreather"
-    ]
-  ]
+  "rewards": {
+    "experience": 50
+  }
 }

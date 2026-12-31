@@ -82,6 +82,11 @@ public class RiftKrakenEntity extends Monster {
     private static final int ARENA_TENTACLE_COUNT = 6;
     private static final int INTRO_DURATION_TICKS = 40;
     private static final int DEATH_SEQUENCE_TICKS = 30;
+    private static final float PHASE_THREE_THRESHOLD = 0.15F;
+    private static final int FINAL_IMPLOSION_DURATION_TICKS = 400;
+    private static final double FINAL_IMPLOSION_RADIUS = ARENA_RADIUS + 4.0D;
+    private static final float FINAL_IMPLOSION_MAX_DAMAGE = 36.0F;
+    private static final float FINAL_IMPLOSION_MIN_DAMAGE = 18.0F;
     private static final int FX_PURPLE = 0x9B4DFF;
     private static final int FX_CRIMSON = 0xFF3878;
     private static final int FX_CYAN = 0x6EF5EB;
@@ -122,6 +127,9 @@ public class RiftKrakenEntity extends Monster {
     private int shroudCooldown = 140;
     private int staggerTicks = 0;
     private int phaseTransitionDone = 0;
+    private boolean phaseThreeTriggered = false;
+    private int finalImplosionTicks = 0;
+    private boolean finalImplosionFired = false;
     private int lastAttackType = ATTACK_NONE;
 
     // Active channeled abilities
@@ -260,6 +268,9 @@ public class RiftKrakenEntity extends Monster {
             tag.putLong("AnchorPos", this.anchorPos.asLong());
         }
         tag.putBoolean("Enraged", this.isEnraged());
+        tag.putBoolean("PhaseThreeTriggered", this.phaseThreeTriggered);
+        tag.putInt("FinalImplosionTicks", this.finalImplosionTicks);
+        tag.putBoolean("FinalImplosionFired", this.finalImplosionFired);
         if (!this.tentacleIds.isEmpty()) {
             ListTag tentacleList = new ListTag();
             for (UUID id : this.tentacleIds) {
@@ -279,6 +290,13 @@ public class RiftKrakenEntity extends Monster {
             this.entityData.set(ENRAGED, true);
             this.phaseTransitionDone = 1;
         }
+        this.phaseThreeTriggered = tag.getBoolean("PhaseThreeTriggered");
+        this.finalImplosionTicks = Math.max(0, tag.getInt("FinalImplosionTicks"));
+        this.finalImplosionFired = tag.getBoolean("FinalImplosionFired");
+        if (this.phaseThreeTriggered) {
+            this.entityData.set(ENRAGED, true);
+            this.phaseTransitionDone = 1;
+        }
         this.tentacleIds.clear();
         ListTag tentacleList = tag.getList("TentacleIds", Tag.TAG_STRING);
         for (int i = 0; i < tentacleList.size(); i++) {
@@ -292,6 +310,9 @@ public class RiftKrakenEntity extends Monster {
 
     @Override
     public void die(DamageSource source) {
+        if (!this.level().isClientSide && this.phaseThreeTriggered && this.finalImplosionTicks > 0 && !this.finalImplosionFired) {
+            this.cancelFinalImplosion();
+        }
         super.die(source);
         if (!this.level().isClientSide) {
             this.removeAllBossBarPlayers();
@@ -302,6 +323,7 @@ public class RiftKrakenEntity extends Monster {
     @Override
     public void remove(RemovalReason reason) {
         if (!this.level().isClientSide) {
+            this.finalImplosionTicks = 0;
             this.removeAllBossBarPlayers();
         }
         boolean destroyed = reason == RemovalReason.KILLED || reason == RemovalReason.DISCARDED;
@@ -424,7 +446,7 @@ public class RiftKrakenEntity extends Monster {
     }
 
     private void ensureArenaTentacles(ServerLevel sl) {
-        if (this.anchorPos == null || !this.tentacleIds.isEmpty()) {
+        if (this.phaseThreeTriggered || this.anchorPos == null || !this.tentacleIds.isEmpty()) {
             return;
         }
         double centerX = this.anchorPos.getX() + 0.5D;
@@ -590,7 +612,7 @@ public class RiftKrakenEntity extends Monster {
 
         this.ensureArenaTentacles(sl);
         this.refreshTentacleShield(sl);
-        if (this.previousAliveTentacles > 0 && this.aliveTentacleCount == 0) {
+        if (this.previousAliveTentacles > 0 && this.aliveTentacleCount == 0 && !this.phaseThreeTriggered) {
             this.staggerTicks = Math.max(this.staggerTicks, 55);
             this.pendingLashTicks = 0;
             this.slamTicks = 0;
@@ -614,22 +636,34 @@ public class RiftKrakenEntity extends Monster {
         // 1. Strict anchoring to the Rift Altar center
         this.tickAnchor(sl);
 
-        // 2. Boss bar & Phase 2 transition
+        // 2. Boss bar, Phase 2 & Phase 3 transitions
         float hpPct = this.getHealth() / this.getMaxHealth();
-        this.bossEvent.setProgress(hpPct);
+        this.bossEvent.setProgress(Mth.clamp(hpPct, 0.0F, 1.0F));
         boolean enraged = hpPct < 0.5F;
-        if (enraged && this.phaseTransitionDone == 0) {
-            this.phaseTransitionDone = 1;
-            this.entityData.set(ENRAGED, true);
-            this.bossEvent.setColor(BossEvent.BossBarColor.RED);
-            this.bossEvent.setName(Component.translatable("bossbar.qitbcommand.rift_kraken.unleashed"));
-            this.triggerPhaseTwoBurst(sl);
-        } else if (enraged) {
-            this.bossEvent.setColor(BossEvent.BossBarColor.RED);
-            this.bossEvent.setName(Component.translatable("bossbar.qitbcommand.rift_kraken.unleashed"));
-        } else {
-            this.bossEvent.setColor(BossEvent.BossBarColor.PURPLE);
-            this.bossEvent.setName(Component.translatable("entity.qitbcommand.rift_kraken"));
+        if (!this.phaseThreeTriggered && hpPct <= PHASE_THREE_THRESHOLD) {
+            if (this.phaseTransitionDone == 0) {
+                this.phaseTransitionDone = 1;
+                this.entityData.set(ENRAGED, true);
+            }
+            this.enterPhaseThree(sl);
+        } else if (!this.phaseThreeTriggered) {
+            if (enraged && this.phaseTransitionDone == 0) {
+                this.phaseTransitionDone = 1;
+                this.entityData.set(ENRAGED, true);
+                this.bossEvent.setColor(BossEvent.BossBarColor.RED);
+                this.bossEvent.setName(Component.translatable("bossbar.qitbcommand.rift_kraken.unleashed"));
+                this.triggerPhaseTwoBurst(sl);
+            } else if (enraged) {
+                this.bossEvent.setColor(BossEvent.BossBarColor.RED);
+                this.bossEvent.setName(Component.translatable("bossbar.qitbcommand.rift_kraken.unleashed"));
+            } else {
+                this.bossEvent.setColor(BossEvent.BossBarColor.PURPLE);
+                this.bossEvent.setName(Component.translatable("entity.qitbcommand.rift_kraken"));
+            }
+        }
+
+        if (this.phaseThreeTriggered) {
+            this.tickFinalImplosion(sl);
         }
 
         // 3. Smoothly face nearest player so model eyes/mandibles track the fight
@@ -832,6 +866,188 @@ public class RiftKrakenEntity extends Monster {
             p.setDeltaMovement(p.getDeltaMovement().add(kb.x, 0.35D, kb.z));
             p.hurtMarked = true;
             p.displayClientMessage(Component.literal("§c✦ The Rift Kraken tears open the void!"), true);
+        }
+    }
+
+    private void enterPhaseThree(ServerLevel sl) {
+        this.phaseThreeTriggered = true;
+        this.finalImplosionFired = false;
+        this.finalImplosionTicks = FINAL_IMPLOSION_DURATION_TICKS;
+        this.waveTicksRemaining = 0;
+
+        // Dismiss remaining active arena rim tentacles so the climax is a pure burn phase
+        this.dismissRemainingTentacles(sl);
+        this.tentacleIds.clear();
+        this.aliveTentacleCount = 0;
+        this.previousAliveTentacles = 0;
+        this.updateRimTentacleBossBar();
+
+        int secondsLeft = (int) Math.ceil(this.finalImplosionTicks / 20.0D);
+        this.bossEvent.setColor(BossEvent.BossBarColor.PINK);
+        this.bossEvent.setName(Component.translatable("bossbar.qitbcommand.rift_kraken.final_implosion", secondsLeft));
+
+        double cx = this.anchorPos != null ? this.anchorPos.getX() + 0.5D : this.getX();
+        double cy = this.anchorPos != null ? this.anchorPos.getY() + 1.8D : this.getY() + 1.6D;
+        double cz = this.anchorPos != null ? this.anchorPos.getZ() + 0.5D : this.getZ();
+
+        sl.playSound(null, this.blockPosition(), SoundEvents.WARDEN_ROAR, SoundSource.HOSTILE, 1.8F, 0.5F);
+        sl.playSound(null, this.blockPosition(), ModSounds.SIPHON_RIFT.get(), SoundSource.HOSTILE, 1.5F, 0.55F);
+        sl.playSound(null, this.blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 1.4F, 0.55F);
+        sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, cx, cy, cz, 2, 0.6D, 0.6D, 0.6D, 0.0D);
+        spawnVoidRing(sl, cx, cy - 0.6D, cz, 7.0D, this.tickCount * 0.45D, true);
+        spawnVoidBurst(sl, cx, cy, cz, 3.6D, 2.2F);
+        sendCombatFx(sl, 1, cx, cy, cz, this.getYRot(), FX_CRIMSON, 13.5F, 0.0F, 22);
+        sendCombatFx(sl, 2, cx, cy, cz, 0.0F, 0, 0.0F, 0.9F, 18);
+
+        this.attackCooldown = Math.min(this.attackCooldown, 20);
+
+        AABB arenaBox = new AABB(cx - FINAL_IMPLOSION_RADIUS, cy - 12.0D, cz - FINAL_IMPLOSION_RADIUS,
+                cx + FINAL_IMPLOSION_RADIUS, cy + 16.0D, cz + FINAL_IMPLOSION_RADIUS);
+        for (Player p : sl.getEntitiesOfClass(Player.class, arenaBox)) {
+            if (p.isCreative() || p.isSpectator()) continue;
+            Vec3 away = p.position().subtract(cx, p.getY(), cz);
+            Vec3 kb = away.lengthSqr() > 1.0E-4D ? away.normalize().scale(1.25D) : new Vec3(0.0D, 0.0D, 1.25D);
+            p.setDeltaMovement(p.getDeltaMovement().add(kb.x, 0.35D, kb.z));
+            p.hurtMarked = true;
+            p.displayClientMessage(Component.translatable("message.qitbcommand.rift_kraken.phase_three"), true);
+        }
+    }
+
+    private void dismissRemainingTentacles(ServerLevel sl) {
+        for (UUID id : new ArrayList<>(this.tentacleIds)) {
+            Entity entity = sl.getEntity(id);
+            if (entity instanceof RiftArenaTentacleEntity tentacle && !tentacle.isRemoved()) {
+                spawnVoidBurst(sl, tentacle.getX(), tentacle.getY() + 1.2D, tentacle.getZ(), 1.4D, 1.0F);
+                tentacle.discard();
+            }
+        }
+        BlockPos center = this.anchorPos != null ? this.anchorPos : this.blockPosition();
+        AABB search = new AABB(center).inflate(ARENA_RADIUS + 8.0D, 18.0D, ARENA_RADIUS + 8.0D);
+        for (RiftArenaTentacleEntity tentacle : sl.getEntitiesOfClass(RiftArenaTentacleEntity.class, search,
+                t -> this.getUUID().equals(t.getOwnerKrakenId()))) {
+            spawnVoidBurst(sl, tentacle.getX(), tentacle.getY() + 1.2D, tentacle.getZ(), 1.4D, 1.0F);
+            tentacle.discard();
+        }
+    }
+
+    private void tickFinalImplosion(ServerLevel sl) {
+        if (this.finalImplosionFired || this.finalImplosionTicks <= 0) {
+            this.bossEvent.setColor(BossEvent.BossBarColor.RED);
+            this.bossEvent.setName(Component.translatable("bossbar.qitbcommand.rift_kraken.phase_three"));
+            return;
+        }
+
+        this.finalImplosionTicks--;
+        int secondsLeft = (int) Math.ceil(this.finalImplosionTicks / 20.0D);
+        this.bossEvent.setName(Component.translatable("bossbar.qitbcommand.rift_kraken.final_implosion", secondsLeft));
+        if (this.finalImplosionTicks <= 100) {
+            this.bossEvent.setColor((this.finalImplosionTicks / 4) % 2 == 0
+                    ? BossEvent.BossBarColor.WHITE
+                    : BossEvent.BossBarColor.RED);
+        } else {
+            this.bossEvent.setColor(BossEvent.BossBarColor.PINK);
+        }
+
+        float urgency = 1.0F - (this.finalImplosionTicks / (float) FINAL_IMPLOSION_DURATION_TICKS);
+        double cx = this.anchorPos != null ? this.anchorPos.getX() + 0.5D : this.getX();
+        double cy = this.anchorPos != null ? this.anchorPos.getY() + 2.2D : this.getY() + 1.6D;
+        double cz = this.anchorPos != null ? this.anchorPos.getZ() + 0.5D : this.getZ();
+
+        // Escalating contracting ring and inward vortex telegraph
+        int particleInterval = Math.max(2, (int) Mth.lerp(urgency, 10.0F, 2.0F));
+        if (this.finalImplosionTicks % particleInterval == 0) {
+            double ringR = Mth.lerp(urgency, ARENA_RADIUS * 0.85D, 2.4D);
+            double spin = this.tickCount * (0.2D + urgency * 0.35D);
+            spawnParticleRing(sl, urgency > 0.7F ? ParticleTypes.CRIMSON_SPORE : ParticleTypes.REVERSE_PORTAL,
+                    cx, cy - 0.3D, cz, ringR, 28);
+            spawnParticleArc(sl, PURPLE_DUST, cx, cy, cz, ringR * 0.92D, 14, spin, Math.PI * 1.25D);
+            spawnParticleArc(sl, AIR_DUST, cx, cy + 0.4D, cz, Math.max(1.5D, ringR * 0.55D), 10, -spin, Math.PI);
+            if (this.finalImplosionTicks <= 100) {
+                sl.sendParticles(ParticleTypes.END_ROD, cx, cy, cz, 10, 1.8D, 1.6D, 1.8D, 0.14D);
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, cx, cy, cz, 10, 2.0D, 1.8D, 2.0D, 0.16D);
+            }
+            if (this.finalImplosionTicks % 10 == 0) {
+                sendCombatFx(sl, 1, cx, cy - 0.2D, cz, this.getYRot(),
+                        urgency > 0.65F ? FX_CRIMSON : FX_PURPLE, (float) Math.max(4.0D, ringR), 0.0F, 10);
+            }
+        }
+
+        // Escalating pulse audio cues
+        int soundInterval = this.finalImplosionTicks <= 40 ? 5
+                : (this.finalImplosionTicks <= 100 ? 10
+                : (this.finalImplosionTicks <= 200 ? 20 : 40));
+        if (this.finalImplosionTicks > 0 && this.finalImplosionTicks % soundInterval == 0) {
+            float pitch = 0.55F + urgency * 1.15F;
+            sl.playSound(null, this.blockPosition(), SoundEvents.WARDEN_HEARTBEAT,
+                    SoundSource.HOSTILE, 1.4F + urgency * 0.4F, pitch);
+            sl.playSound(null, this.blockPosition(), SoundEvents.CONDUIT_AMBIENT_SHORT,
+                    SoundSource.HOSTILE, 1.1F + urgency * 0.4F, pitch);
+            if (this.finalImplosionTicks <= 60) {
+                sl.playSound(null, this.blockPosition(), ModSounds.SIPHON_RIFT.get(),
+                        SoundSource.HOSTILE, 1.0F, 0.7F + urgency * 0.5F);
+            }
+        }
+
+        if (this.finalImplosionTicks == 0) {
+            this.triggerFinalVoidImplosion(sl, cx, cy, cz);
+        }
+    }
+
+    private void triggerFinalVoidImplosion(ServerLevel sl, double cx, double cy, double cz) {
+        this.finalImplosionFired = true;
+        this.finalImplosionTicks = 0;
+        this.bossEvent.setColor(BossEvent.BossBarColor.RED);
+        this.bossEvent.setName(Component.translatable("bossbar.qitbcommand.rift_kraken.phase_three"));
+
+        // Heavy arena-wide void implosion VFX & audio (no block destruction)
+        sl.playSound(null, cx, cy, cz, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 2.0F, 0.48F);
+        sl.playSound(null, cx, cy, cz, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.8F, 0.5F);
+        sl.playSound(null, cx, cy, cz, ModSounds.VOID_EXECUTION.get(), SoundSource.HOSTILE, 1.8F, 0.55F);
+        sl.playSound(null, cx, cy, cz, SoundEvents.WARDEN_ROAR, SoundSource.HOSTILE, 1.6F, 0.6F);
+
+        sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, cx, cy, cz, 5, 2.2D, 1.6D, 2.2D, 0.0D);
+        sl.sendParticles(ParticleTypes.DRAGON_BREATH, cx, cy, cz, 120, 6.0D, 3.5D, 6.0D, 0.25D);
+        sl.sendParticles(ParticleTypes.SQUID_INK, cx, cy, cz, 90, 6.5D, 3.0D, 6.5D, 0.3D);
+        sl.sendParticles(ParticleTypes.REVERSE_PORTAL, cx, cy, cz, 100, 7.0D, 3.5D, 7.0D, 0.35D);
+        spawnVoidRing(sl, cx, cy - 0.5D, cz, 10.0D, this.tickCount * 0.4D, true);
+        spawnVoidRing(sl, cx, cy - 0.3D, cz, 18.0D, -this.tickCount * 0.3D, true);
+        spawnVoidBurst(sl, cx, cy, cz, 6.5D, 3.2F);
+        sendCombatFx(sl, 1, cx, cy, cz, this.getYRot(), FX_CRIMSON, (float) ARENA_RADIUS, 0.0F, 26);
+        sendCombatFx(sl, 2, cx, cy, cz, 0.0F, 0, 0.0F, 1.0F, 24);
+
+        AABB blastBox = new AABB(
+                cx - FINAL_IMPLOSION_RADIUS, cy - 12.0D, cz - FINAL_IMPLOSION_RADIUS,
+                cx + FINAL_IMPLOSION_RADIUS, cy + 16.0D, cz + FINAL_IMPLOSION_RADIUS
+        );
+        for (Player p : sl.getEntitiesOfClass(Player.class, blastBox)) {
+            if (p.isCreative() || p.isSpectator()) continue;
+            double dist = p.position().distanceTo(new Vec3(cx, cy, cz));
+            if (dist > FINAL_IMPLOSION_RADIUS) continue;
+            float falloff = Mth.clamp((float) ((dist - 14.0D) / (FINAL_IMPLOSION_RADIUS - 14.0D)), 0.0F, 1.0F);
+            float damage = Mth.lerp(falloff, FINAL_IMPLOSION_MAX_DAMAGE, FINAL_IMPLOSION_MIN_DAMAGE);
+            p.hurt(this.damageSources().indirectMagic(this, this), damage);
+            p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 100, 0));
+            p.addEffect(new MobEffectInstance(MobEffects.WITHER, 100, 1));
+            Vec3 away = p.position().subtract(cx, cy, cz);
+            Vec3 kb = away.lengthSqr() > 1.0E-4D ? away.normalize().scale(1.65D) : new Vec3(0.0D, 0.0D, 1.65D);
+            p.setDeltaMovement(p.getDeltaMovement().add(kb.x, 0.55D, kb.z));
+            p.hurtMarked = true;
+            p.displayClientMessage(Component.translatable("message.qitbcommand.rift_kraken.implosion_detonated"), true);
+        }
+    }
+
+    private void cancelFinalImplosion() {
+        this.finalImplosionTicks = 0;
+        if (this.level() instanceof ServerLevel sl) {
+            double cx = this.anchorPos != null ? this.anchorPos.getX() + 0.5D : this.getX();
+            double cy = this.anchorPos != null ? this.anchorPos.getY() + 1.8D : this.getY() + 1.6D;
+            double cz = this.anchorPos != null ? this.anchorPos.getZ() + 0.5D : this.getZ();
+            sl.playSound(null, cx, cy, cz, SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 1.2F, 1.15F);
+            sl.sendParticles(ParticleTypes.END_ROD, cx, cy, cz, 35, 2.5D, 2.0D, 2.5D, 0.1D);
+            Component msg = Component.translatable("message.qitbcommand.rift_kraken.implosion_cancelled");
+            for (ServerPlayer player : this.bossEvent.getPlayers()) {
+                player.displayClientMessage(msg, true);
+            }
         }
     }
 

@@ -1,0 +1,32 @@
+{
+  "parent": "qitbcommand:enter_desolate_rifts",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:riaftant_ore"
+    },
+    "title": {
+      "translate": "advancement.qitbcommand.harvest_riaftant_ore.title"
+    },
+    "description": {
+      "translate": "advancement.qitbcommand.harvest_riaftant_ore.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_riaftant_ore": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "qitbcommand:riaftant_ore"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

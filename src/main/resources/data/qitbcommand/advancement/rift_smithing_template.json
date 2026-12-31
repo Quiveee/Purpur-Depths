@@ -1,0 +1,35 @@
+{
+  "parent": "qitbcommand:abyssal_shark_scale",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:rift_smithing_template"
+    },
+    "title": {
+      "translate": "advancement.qitbcommand.rift_smithing_template.title"
+    },
+    "description": {
+      "translate": "advancement.qitbcommand.rift_smithing_template.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_rift_smithing_template": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "qitbcommand:rift_smithing_template"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "experience": 75
+  }
+}

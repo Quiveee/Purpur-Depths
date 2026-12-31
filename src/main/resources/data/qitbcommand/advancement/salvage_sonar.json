@@ -1,0 +1,32 @@
+{
+  "parent": "qitbcommand:dispatch_desk",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:salvage_sonar"
+    },
+    "title": {
+      "translate": "advancement.qitbcommand.salvage_sonar.title"
+    },
+    "description": {
+      "translate": "advancement.qitbcommand.salvage_sonar.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_salvage_sonar": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "qitbcommand:salvage_sonar"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

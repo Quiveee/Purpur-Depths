@@ -1,0 +1,35 @@
+{
+  "parent": "qitbcommand:sunken_relay",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:trench_pylon"
+    },
+    "title": {
+      "translate": "advancement.qitbcommand.trench_pylon.title"
+    },
+    "description": {
+      "translate": "advancement.qitbcommand.trench_pylon.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_trench_pylon": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "qitbcommand:trench_pylon"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}
