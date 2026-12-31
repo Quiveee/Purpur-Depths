@@ -2,7 +2,10 @@ package com.qitb.qitbcommand;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -12,6 +15,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.monster.*;
+import net.minecraft.world.level.biome.Biome;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
@@ -59,6 +63,7 @@ public class ModEvents {
             if (pd.rerollCooldownTicks > 0) pd.rerollCooldownTicks--;
             if (pd.contractCooldownTicks > 0) pd.contractCooldownTicks--;
 
+            boolean moved = false;
             if (pd.contractType == 2 && sp.getY() >= pd.contractGoal) {
                 CommandLogic.completeContract(sp, data, pd);
             } else if (pd.contractType == 3 && sp.getY() <= pd.contractGoal) {
@@ -66,6 +71,9 @@ public class ModEvents {
             } else if (!Double.isNaN(pd.lastX)) {
                 double dx = sp.getX() - pd.lastX;
                 double dz = sp.getZ() - pd.lastZ;
+                if (dx != 0.0 || dz != 0.0) {
+                    moved = true;
+                }
                 double d = Math.hypot(dx, dz);
                 if (d > 0.01 && d < 25.0) {
                     pd.walkAccum += d;
@@ -87,6 +95,23 @@ public class ModEvents {
 
             if (doBarRefresh && pd.contractType != 0) {
                 BossBarManager.update(sp, pd);
+            }
+
+            if (doBarRefresh) {
+                ResourceKey<Biome> desolateRiftsKey = ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(QitBCommandMod.MODID, "desolate_rifts"));
+                var biome = sp.serverLevel().getBiome(sp.blockPosition());
+                if (moved && biome.is(desolateRiftsKey)) {
+                    ResourceLocation advId = ResourceLocation.fromNamespaceAndPath(QitBCommandMod.MODID, "enter_desolate_rifts");
+                    var advancement = sp.server.getAdvancements().get(advId);
+                    if (advancement != null) {
+                        var progress = sp.getAdvancements().getOrStartProgress(advancement);
+                        if (!progress.isDone()) {
+                            for (String criterion : progress.getRemainingCriteria()) {
+                                sp.getAdvancements().award(advancement, criterion);
+                            }
+                        }
+                    }
+                }
             }
 
             

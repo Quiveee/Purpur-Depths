@@ -14,9 +14,17 @@
     "entered_rifts": {
       "trigger": "minecraft:location",
       "conditions": {
-        "location": {
-          "biome": "qitbcommand:desolate_rifts"
-        }
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "biomes": "qitbcommand:desolate_rifts"
+              }
+            }
+          }
+        ]
       }
     }
   },

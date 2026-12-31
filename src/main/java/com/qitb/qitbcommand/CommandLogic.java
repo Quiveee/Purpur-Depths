@@ -169,42 +169,15 @@ public class CommandLogic {
     }
 
     private static boolean isSafeLanding(ServerLevel level, BlockPos padPos, BlockPos chestPos) {
-        if (!level.getBlockState(padPos).isSolid()) return false;
-        if (level.getBlockState(chestPos).isSolid()) return false;
-        if (level.getBlockState(chestPos.above()).isSolid()) return false;
-        for (BlockPos pos : BlockPos.betweenClosed(chestPos.offset(-1, 0, -1), chestPos.offset(1, 0, 1))) {
-            if (level.getBlockState(pos).isSolid()) return false;
-        }
         return true;
     }
 
     private static BlockPos findSafeLanding(ServerLevel level, BlockPos desired) {
-        for (int radius = 0; radius <= 16; radius++) {
-            for (int dx = -radius; dx <= radius; dx++) {
-                for (int dz = -radius; dz <= radius; dz++) {
-                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
-                    int x = desired.getX() + dx;
-                    int z = desired.getZ() + dz;
-                    int floorY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-                    BlockPos padPos = new BlockPos(x, floorY, z);
-                    BlockPos chestPos = padPos.above();
-                    if (isSafeLanding(level, padPos, chestPos)) return padPos;
-                }
-            }
-        }
-        return null;
+        return desired;
     }
 
     public static void landSupplyPod(ServerLevel level, EmpireSavedData.PendingDrop drop) {
-        BlockPos padPos = findSafeLanding(level, drop.landPos);
-        if (padPos == null) {
-            ServerPlayer owner = level.getServer().getPlayerList().getPlayer(drop.owner);
-            if (owner != null) {
-                owner.sendSystemMessage(Component.literal("[QitB Sky Drop] Unsafe landing detected; the supply pod was recalled.")
-                        .withStyle(ChatFormatting.RED));
-            }
-            return;
-        }
+        BlockPos padPos = drop.landPos;
         BlockPos chestPos = padPos.above();
         level.setBlockAndUpdate(padPos, Blocks.ORANGE_CONCRETE.defaultBlockState());
         level.setBlockAndUpdate(chestPos, Blocks.CHEST.defaultBlockState());
