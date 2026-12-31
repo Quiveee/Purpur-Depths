@@ -1,9 +1,12 @@
 package com.qitb.qitbcommand.client;
 
+import com.qitb.qitbcommand.ModItems;
+import com.qitb.qitbcommand.SabreCombat;
 import com.qitb.qitbcommand.network.CombatFxPayload;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -11,6 +14,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import org.joml.Matrix4f;
@@ -29,7 +33,27 @@ public class CombatFxClient {
     private static int thrustTicks;
     private static int thrustLength = 1;
 
+    private static int castTicks;
+    private static int castLength = 1;
+    private static int castStep;
+
+    private static int meterCharge;
+    private static int meterCast;
+    private static int meterWindow;
+
     public static void handle(CombatFxPayload payload) {
+        if (payload.fxType() == 8) { // charge meter and combo state
+            meterCharge = (int) payload.intensity();
+            meterCast = (int) payload.scale();
+            meterWindow = payload.durationTicks();
+            return;
+        }
+        if (payload.fxType() == 11) { // first-person rift pose
+            castStep = (int) payload.scale();
+            castLength = Math.max(1, payload.durationTicks());
+            castTicks = castLength;
+            return;
+        }
         if (payload.fxType() == 6) { // first-person thrust pose for the local player
             thrustLength = Math.max(1, payload.durationTicks());
             thrustTicks = thrustLength;
@@ -44,6 +68,49 @@ public class CombatFxClient {
                 : Mth.clamp((thrustLength - thrustTicks + partialTick) / thrustLength, 0.0F, 1.0F);
     }
 
+    /** 0..1 through the current rift pose, or -1 when idle. */
+    public static float castProgress(float partialTick) {
+        return castTicks <= 0 ? -1.0F
+                : Mth.clamp((castLength - castTicks + partialTick) / castLength, 0.0F, 1.0F);
+    }
+
+    /** Which combo step (0-2) the current rift pose belongs to. */
+    public static int castStep() {
+        return castStep;
+    }
+
+    /** Charge bar under the crosshair, with three combo pips while a chain is open. */
+    @SubscribeEvent
+    public static void onRenderGui(RenderGuiEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.options.hideGui || mc.player.isSpectator()
+                || !(mc.player.getMainHandItem().is(ModItems.VOID_TRENCH_SABRE.get())
+                || mc.player.getOffhandItem().is(ModItems.VOID_TRENCH_SABRE.get()))) {
+            return;
+        }
+        GuiGraphics gui = event.getGuiGraphics();
+        int width = 40;
+        int left = gui.guiWidth() / 2 - width / 2;
+        int top = gui.guiHeight() / 2 + 18;
+
+        gui.fill(left - 1, top - 1, left + width + 1, top + 3, 0x90000000);
+        int color = 0xFF7A3FC4;
+        if (meterCharge >= SabreCombat.EXECUTE_COST) { // full: pulse
+            color = (mc.player.tickCount / 5) % 2 == 0 ? 0xFFF0C8F8 : 0xFF9B4DFF;
+        }
+        gui.fill(left, top, left + width * meterCharge / SabreCombat.MAX_CHARGE, top + 2, color);
+
+        if (meterWindow <= 0) return;
+        int pipsLeft = gui.guiWidth() / 2 - 8;
+        for (int i = 0; i < SabreCombat.COMBO_STEPS; i++) {
+            int x = pipsLeft + i * 6;
+            gui.fill(x, top + 5, x + 4, top + 8, i < meterCast ? 0xFFF0C8F8 : 0x90000000);
+        }
+        // time left to land the next hit
+        int remaining = width * meterWindow / SabreCombat.COMBO_WINDOW_TICKS;
+        gui.fill(left, top + 10, left + remaining, top + 11, 0xC09B4DFF);
+    }
+
     /** Types 3 and up age in game ticks, so their timing does not depend on the frame rate. */
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
@@ -51,10 +118,14 @@ public class CombatFxClient {
         if (mc.level == null) {
             EFFECTS.clear();
             thrustTicks = 0;
+            castTicks = 0;
+            meterCharge = meterCast = meterWindow = 0;
             return;
         }
         if (mc.isPaused()) return;
         if (thrustTicks > 0) thrustTicks--;
+        if (castTicks > 0) castTicks--;
+        if (meterWindow > 0) meterWindow--;
         EFFECTS.removeIf(fx -> fx.fxType >= 3 && ++fx.age > fx.duration);
     }
 
@@ -100,7 +171,7 @@ public class CombatFxClient {
                     renderShockwave(buf, mat, fx, life);
                     drew = true;
                 }
-                case 3 -> {
+                case 3, 9, 10 -> {
                     renderRiftWave(buf, mat, fx, partial);
                     drew = true;
                 }
@@ -208,13 +279,15 @@ public class CombatFxClient {
         Vec3 side = fwd.cross(new Vec3(0, 1, 0));
         side = side.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : side.normalize();
         Vec3 top = side.cross(fwd).normalize();
-        float roll = 0.38f; // keep in step with SabreEffectManager
+        // keep roll and width in step with SabreEffectManager
+        float roll = fx.fxType == 9 ? -0.38f : fx.fxType == 10 ? 0.0f : 0.38f;
+        double width = fx.fxType == 10 ? 1.35 : 1.0;
         Vec3 right = side.scale(Mth.cos(roll)).add(top.scale(Mth.sin(roll)));
         Vec3 up = top.scale(Mth.cos(roll)).subtract(side.scale(Mth.sin(roll)));
 
         double front = Math.min(fx.scale, 1.0 + age);
         float fade = age < 8 ? 1.0f : Math.max(0.0f, 1.0f - (float) ((age - 8) / Math.max(1, fx.duration - 8)));
-        double half = 1.0 + 1.3 * Math.min(1.0, front / 4.0);
+        double half = (1.0 + 1.3 * Math.min(1.0, front / 4.0)) * width;
         int segs = 18;
         for (int echo = 2; echo >= 0; echo--) {
             double f = front - echo * 1.1;

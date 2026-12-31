@@ -42,13 +42,18 @@ public final class RiftGuideBookScreen {
                     "Void-Trench Sabre\n\n" +
                     "Passive: faster underwater mining, Dolphin's Grace.\n\n" +
                     "Right-Click:\n" +
-                    "Siphon Rift (5s). 8m wave pulls foes 3m, 4-6 dmg. Each returns 2 air bubbles."
+                    "Siphon Rift. Cast again within 1.5s for a 3-hit combo (4, 4, 6 dmg). Then 5s cooldown."
             ),
             Component.literal(
-                    "Sabre Combo\n\n" +
-                    "Sneak + Right-Click:\n" +
-                    "Trench Dash (8s).\n\n" +
-                    "Dash through a siphoned foe within 5s: Void Execution, up to +10 dmg. A kill resets Siphon Rift."
+                    "Trench Dash\n\n" +
+                    "Sneak + Right-Click (8s).\n\n" +
+                    "A lunging slash. You cannot be hurt for the first 0.5s."
+            ),
+            Component.literal(
+                    "Void Execution\n\n" +
+                    "Hits fill the charge meter.\n\n" +
+                    "At full charge, dash through a siphoned foe: +6 to +14 dmg.\n\n" +
+                    "A kill resets Siphon Rift."
             ),
             Component.literal(
                     "Loot & Structures\n\n" +

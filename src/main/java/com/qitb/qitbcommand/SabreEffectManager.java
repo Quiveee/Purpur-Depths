@@ -2,6 +2,7 @@ package com.qitb.qitbcommand;
 
 import com.mojang.math.Transformation;
 import com.qitb.qitbcommand.network.CombatFxPayload;
+import com.qitb.qitbcommand.network.RiftPullPayload;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -15,10 +16,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Brightness;
 import net.minecraft.util.Mth;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -36,13 +36,15 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/** Server side of the Void-Trench Sabre: rift wave, pulls, air tethers, void marks and the dash. */
+/** Server side of the Void-Trench Sabre: charge meter, rift combo, pulls, air tethers, void marks and the dash. */
 @EventBusSubscriber(modid = QitBCommandMod.MODID)
 public class SabreEffectManager {
     static final int PURPLE = 0x9B4DFF;
@@ -51,36 +53,55 @@ public class SabreEffectManager {
     private static final DustParticleOptions AIR_DUST = new DustParticleOptions(new Vector3f(0.94F, 0.82F, 1.0F), 1.2F);
 
     private static final double SIPHON_RANGE = 8.0;
-    private static final float SIPHON_DAMAGE = 4.0F;
+    // The three rift steps: cut, backhand, collapse
+    private static final float[] STEP_DAMAGE = {4.0F, 4.0F, 6.0F};
+    private static final double[] STEP_PULL = {3.0, 1.5, 3.0};
+    private static final int[] STEP_AIR = {60, 30, 30}; // 30 = 1 bubble
+    private static final float[] STEP_ROLL = {0.38F, -0.38F, 0.0F}; // keep in step with CombatFxClient
+    private static final double[] STEP_WIDTH = {1.0, 1.0, 1.35}; // keep in step with CombatFxClient
+    private static final int[] STEP_FX = {3, 9, 10};
     private static final float SIPHON_DAMAGE_PER_EXTRA = 0.5F;
-    private static final float SIPHON_DAMAGE_CAP = 6.0F;
-    private static final double PULL_DISTANCE = 3.0;
-    private static final int AIR_PER_HIT = 60; // 2 bubbles
+    private static final float SIPHON_EXTRA_CAP = 2.0F;
+    private static final double PLAYER_PULL_IMPULSE = 0.12;
     private static final int MARK_TICKS = 100;
     private static final float DASH_DAMAGE = 5.0F;
-    private static final float EXECUTE_BONUS = 4.0F;
-    private static final float EXECUTE_MISSING_HEALTH_BONUS = 6.0F;
+    private static final float EXECUTE_BONUS = 6.0F;
+    private static final float EXECUTE_MISSING_HEALTH_BONUS = 8.0F;
 
     private static final String FX_TAG = "qitb_sabre_fx";
     private static final String MARK_UNTIL = "qitb_void_mark_until";
     private static final String MARK_OWNER = "qitb_void_mark_owner";
+    private static final String CHARGE = "qitb_sabre_charge";
+    private static final String CHARGE_AT = "qitb_sabre_charge_at";
+    private static final String SWING_STRENGTH = "qitb_sabre_swing_strength";
+    private static final String IFRAMES_UNTIL = "qitb_sabre_iframes_until";
     private static final List<Effect> EFFECTS = new ArrayList<>();
 
-    static void castSiphon(ServerLevel level, ServerPlayer owner) {
+    static void castSiphon(ServerLevel level, ServerPlayer owner, int step) {
         Vec3 eye = owner.getEyePosition();
         Vec3 look = owner.getLookAngle().normalize();
         BlockHitResult wall = level.clip(new ClipContext(eye, eye.add(look.scale(SIPHON_RANGE)),
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, owner));
         double reach = wall.getType() == HitResult.Type.MISS ? SIPHON_RANGE : eye.distanceTo(wall.getLocation());
 
-        EFFECTS.add(new RiftWave(level, owner, eye, look, reach));
-        level.playSound(null, owner.blockPosition(), ModSounds.SIPHON_RIFT.get(), SoundSource.PLAYERS, 1.1F, 1.0F);
+        EFFECTS.add(new RiftWave(level, owner, eye, look, reach, step));
+        boolean finisher = step == SabreCombat.COMBO_STEPS - 1;
+        level.playSound(null, owner.blockPosition(),
+                finisher ? ModSounds.RIFT_COLLAPSE.get() : ModSounds.SIPHON_RIFT.get(),
+                SoundSource.PLAYERS, finisher ? 1.3F : 1.1F, step == 1 ? 1.18F : 1.0F);
+        if (finisher) {
+            shake(owner, 0.5F, 8);
+        }
+        // First-person pose for this step
+        PacketDistributor.sendToPlayer(owner,
+                new CombatFxPayload(11, eye.x, eye.y, eye.z, 0.0F, 0, step, 0.0F, 8));
         Vec3 origin = eye.subtract(0.0, 0.45, 0.0);
         // For the rift wave the intensity field carries the pitch
-        sendFx(level, 3, origin, owner.getYRot(), PURPLE, (float) reach, owner.getXRot(), 14);
+        sendFx(level, STEP_FX[step], origin, owner.getYRot(), PURPLE, (float) reach, owner.getXRot(), 14);
     }
 
     static void startDash(ServerLevel level, ServerPlayer owner) {
+        owner.getPersistentData().putLong(IFRAMES_UNTIL, level.getGameTime() + SabreCombat.DASH_IFRAME_TICKS);
         EFFECTS.add(new Dash(level, owner));
         level.playSound(null, owner.blockPosition(), ModSounds.TRENCH_DASH.get(), SoundSource.PLAYERS, 1.0F, 1.0F);
         Vec3 origin = owner.position().add(0.0, owner.getBbHeight() * 0.45, 0.0);
@@ -114,8 +135,61 @@ public class SabreEffectManager {
         }
     }
 
+    /** Trench Dash i-frames. /kill and the void still get through. */
+    @SubscribeEvent
+    public static void onIncomingDamage(LivingIncomingDamageEvent event) {
+        if (event.getEntity() instanceof ServerPlayer sp
+                && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+                && SabreCombat.invulnerable(sp.getPersistentData().getLong(IFRAMES_UNTIL), sp.level().getGameTime())) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** The swing strength is read here because it has been reset by the time the hit lands. */
+    @SubscribeEvent
+    public static void onAttack(AttackEntityEvent event) {
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            sp.getPersistentData().putFloat(SWING_STRENGTH, sp.getAttackStrengthScale(0.5F));
+        }
+    }
+
+    static void chargeFromMelee(ServerPlayer owner, LivingEntity target) {
+        if (isFoe(owner, target)) {
+            addCharge(owner, SabreCombat.meleeCharge(owner.getPersistentData().getFloat(SWING_STRENGTH)));
+        }
+    }
+
+    static int charge(ServerPlayer owner) {
+        CompoundTag data = owner.getPersistentData();
+        return SabreCombat.decayed(data.getInt(CHARGE), owner.level().getGameTime() - data.getLong(CHARGE_AT));
+    }
+
+    private static void setCharge(ServerPlayer owner, int value) {
+        owner.getPersistentData().putInt(CHARGE, value);
+        owner.getPersistentData().putLong(CHARGE_AT, owner.level().getGameTime());
+    }
+
+    private static void addCharge(ServerPlayer owner, int amount) {
+        if (amount <= 0) {
+            return;
+        }
+        int before = charge(owner);
+        int after = SabreCombat.gain(before, amount);
+        setCharge(owner, after);
+        if (before < SabreCombat.EXECUTE_COST && after >= SabreCombat.EXECUTE_COST) {
+            owner.level().playSound(null, owner.blockPosition(), ModSounds.CHARGE_READY.get(),
+                    SoundSource.PLAYERS, 0.8F, 1.0F);
+            owner.displayClientMessage(Component.literal("§d§lVoid Execution charged"), true);
+        }
+    }
+
     private static boolean canTarget(ServerPlayer owner, LivingEntity e) {
-        if (e == owner || !e.isAlive() || e.isSpectator() || !e.isAttackable() || e instanceof ArmorStand
+        return e.isAlive() && e.isAttackable() && isFoe(owner, e);
+    }
+
+    /** Who counts as an enemy. Separate from canTarget so that a killing blow still charges the meter. */
+    private static boolean isFoe(ServerPlayer owner, LivingEntity e) {
+        if (e == owner || e.isSpectator() || e instanceof ArmorStand
                 || owner.isAlliedTo(e) || owner.isPassengerOfSameVehicle(e)) {
             return false;
         }
@@ -151,15 +225,15 @@ public class SabreEffectManager {
         EFFECTS.add(new Mark(level, owner.getUUID(), target));
     }
 
-    private static boolean consumeMark(LivingEntity target, ServerPlayer owner) {
+    private static boolean isMarked(LivingEntity target, ServerPlayer owner) {
         CompoundTag data = target.getPersistentData();
-        if (!data.hasUUID(MARK_OWNER) || !data.getUUID(MARK_OWNER).equals(owner.getUUID())) {
-            return false;
-        }
-        boolean active = data.getLong(MARK_UNTIL) > target.level().getGameTime();
-        data.remove(MARK_UNTIL);
-        data.remove(MARK_OWNER);
-        return active;
+        return data.hasUUID(MARK_OWNER) && data.getUUID(MARK_OWNER).equals(owner.getUUID())
+                && data.getLong(MARK_UNTIL) > target.level().getGameTime();
+    }
+
+    private static void clearMark(LivingEntity target) {
+        target.getPersistentData().remove(MARK_UNTIL);
+        target.getPersistentData().remove(MARK_OWNER);
     }
 
     private abstract static class Effect {
@@ -191,7 +265,6 @@ public class SabreEffectManager {
     /** The travelling crescent. The smooth ribbon is drawn client side; this adds hits and tumbling shards. */
     private static final class RiftWave extends Effect {
         private static final int SHARDS = 11;
-        private static final float ROLL = 0.38F;
         private final Vec3 origin;
         private final Vec3 forward;
         private final Vec3 right;
@@ -199,31 +272,36 @@ public class SabreEffectManager {
         private final double reach;
         private final float damage;
         private final int caught;
+        private final int step;
+        private final double width;
         private final int life;
         private final List<LivingEntity> victims = new ArrayList<>();
         private final List<Double> distances = new ArrayList<>();
         private boolean shaken;
 
-        RiftWave(ServerLevel level, ServerPlayer owner, Vec3 eye, Vec3 look, double reach) {
+        RiftWave(ServerLevel level, ServerPlayer owner, Vec3 eye, Vec3 look, double reach, int step) {
             super(level, owner.getUUID());
+            this.step = step;
+            this.width = STEP_WIDTH[step];
+            float roll = STEP_ROLL[step];
             this.origin = eye.subtract(0.0, 0.45, 0.0);
             this.forward = look;
             Vec3 side = look.cross(new Vec3(0.0, 1.0, 0.0));
             side = side.lengthSqr() < 1.0E-4 ? new Vec3(1.0, 0.0, 0.0) : side.normalize();
             Vec3 top = side.cross(look).normalize();
-            this.right = side.scale(Mth.cos(ROLL)).add(top.scale(Mth.sin(ROLL)));
-            this.up = top.scale(Mth.cos(ROLL)).subtract(side.scale(Mth.sin(ROLL)));
+            this.right = side.scale(Mth.cos(roll)).add(top.scale(Mth.sin(roll)));
+            this.up = top.scale(Mth.cos(roll)).subtract(side.scale(Mth.sin(roll)));
             this.reach = reach;
             this.life = Mth.ceil(reach) + 2;
 
-            AABB box = new AABB(eye, eye.add(look.scale(reach))).inflate(2.5);
+            AABB box = new AABB(eye, eye.add(look.scale(reach))).inflate(3.0);
             for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, ex -> canTarget(owner, ex))) {
                 Vec3 rel = e.getBoundingBox().getCenter().subtract(eye);
                 double along = rel.dot(look);
                 if (along < -0.5 || along > reach + e.getBbWidth() * 0.5) {
                     continue;
                 }
-                if (rel.subtract(look.scale(along)).length() > 1.6 + e.getBbWidth() * 0.5
+                if (rel.subtract(look.scale(along)).length() > 1.6 * width + e.getBbWidth() * 0.5
                         || !clearPath(level, owner, eye, e)) {
                     continue;
                 }
@@ -231,8 +309,8 @@ public class SabreEffectManager {
                 distances.add(along);
             }
             this.caught = victims.size();
-            this.damage = Math.min(SIPHON_DAMAGE_CAP,
-                    SIPHON_DAMAGE + SIPHON_DAMAGE_PER_EXTRA * Math.max(0, caught - 1));
+            this.damage = STEP_DAMAGE[step]
+                    + Math.min(SIPHON_EXTRA_CAP, SIPHON_DAMAGE_PER_EXTRA * Math.max(0, caught - 1));
 
             for (int i = 0; i < SHARDS; i++) {
                 addShard(i % 3 == 0 ? Blocks.AMETHYST_BLOCK.defaultBlockState()
@@ -273,7 +351,7 @@ public class SabreEffectManager {
                 }
             }
 
-            double half = 1.0 + 1.3 * Math.min(1.0, front / 4.0);
+            double half = (1.0 + 1.3 * Math.min(1.0, front / 4.0)) * width;
             float fade = Math.min(1.0F, (life - age + 1) / 4.0F);
             for (int i = 0; i < parts.size(); i++) {
                 double s = -1.0 + 2.0 * i / (SHARDS - 1.0);
@@ -306,10 +384,12 @@ public class SabreEffectManager {
             }
             Vec3 center = target.getBoundingBox().getCenter();
             mark(level, owner, target);
+            addCharge(owner, SabreCombat.RIFT_CHARGE);
             if (target.isAlive()) {
-                EFFECTS.add(new Pull(level, ownerId, target, owner.position()));
+                EFFECTS.removeIf(e -> e instanceof Pull p && p.target == target);
+                EFFECTS.add(new Pull(level, ownerId, target, owner.position(), STEP_PULL[step]));
             }
-            EFFECTS.add(new Tether(level, ownerId, center));
+            EFFECTS.add(new Tether(level, ownerId, center, STEP_AIR[step]));
             sendFx(level, 4, center, owner.getYRot(), PURPLE, 1.6F + Math.min(1.0F, caught * 0.25F), 0.0F, 8);
             level.sendParticles(PURPLE_DUST, center.x, center.y, center.z, 14, 0.3, 0.35, 0.3, 0.0);
             if (target.isInWater()) {
@@ -323,14 +403,17 @@ public class SabreEffectManager {
         }
     }
 
-    /** Steers by velocity, so normal collision keeps the victim out of walls. */
+    /**
+     * Steers by velocity, so normal collision keeps the victim out of walls. Players are nudged through
+     * RiftPullPayload instead, which adds to their own movement and leaves their sprint alone.
+     */
     private static final class Pull extends Effect {
         private static final int LIFE = 10;
         private final LivingEntity target;
         private final Vec3 destination;
         private final boolean swimming;
 
-        Pull(ServerLevel level, UUID ownerId, LivingEntity target, Vec3 caster) {
+        Pull(ServerLevel level, UUID ownerId, LivingEntity target, Vec3 caster, double distance) {
             super(level, ownerId);
             this.target = target;
             this.swimming = target.isInWater();
@@ -340,7 +423,7 @@ public class SabreEffectManager {
             }
             double gap = 1.2 + target.getBbWidth() * 0.5;
             double resist = Mth.clamp(target.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE), 0.0, 1.0);
-            double travel = Mth.clamp(to.length() - gap, 0.0, PULL_DISTANCE) * (1.0 - resist);
+            double travel = Mth.clamp(to.length() - gap, 0.0, distance) * (1.0 - resist);
             this.destination = travel > 0.1 ? target.position().add(to.normalize().scale(travel)) : null;
             // Also replaces the knockback from the hit, which points the wrong way
             steer();
@@ -356,6 +439,14 @@ public class SabreEffectManager {
             }
             if (rest.lengthSqr() < 0.06) {
                 return false;
+            }
+            if (target instanceof ServerPlayer player) {
+                // Not on the first tick: the hit's own knockback packet would overwrite the nudge
+                if (age > 0) {
+                    Vec3 nudge = rest.normalize().scale(PLAYER_PULL_IMPULSE);
+                    PacketDistributor.sendToPlayer(player, new RiftPullPayload(nudge.x, nudge.y, nudge.z));
+                }
+                return true;
             }
             Vec3 step = rest.scale(0.4);
             if (step.length() > 0.7) {
@@ -376,8 +467,10 @@ public class SabreEffectManager {
             if (age <= LIFE && steer()) {
                 return true;
             }
-            target.setDeltaMovement(target.getDeltaMovement().multiply(0.3, 1.0, 0.3));
-            target.hurtMarked = true;
+            if (!(target instanceof ServerPlayer)) {
+                target.setDeltaMovement(target.getDeltaMovement().multiply(0.3, 1.0, 0.3));
+                target.hurtMarked = true;
+            }
             return false;
         }
     }
@@ -387,10 +480,12 @@ public class SabreEffectManager {
         private static final int TRAVEL = 14;
         private final Vec3 start;
         private final Vec3 bend;
+        private final int air;
         private Vec3 last;
 
-        Tether(ServerLevel level, UUID ownerId, Vec3 start) {
+        Tether(ServerLevel level, UUID ownerId, Vec3 start, int air) {
             super(level, ownerId);
+            this.air = air;
             this.start = start;
             this.last = start;
             this.bend = new Vec3(level.random.nextDouble() * 3.0 - 1.5, 0.6 + level.random.nextDouble() * 1.4,
@@ -427,7 +522,7 @@ public class SabreEffectManager {
             if (age < TRAVEL) {
                 return true;
             }
-            owner.setAirSupply(Math.min(owner.getMaxAirSupply(), owner.getAirSupply() + AIR_PER_HIT));
+            owner.setAirSupply(Math.min(owner.getMaxAirSupply(), owner.getAirSupply() + air));
             level.playSound(null, owner.blockPosition(), SoundEvents.BUBBLE_COLUMN_BUBBLE_POP,
                     SoundSource.PLAYERS, 0.8F, 1.1F + level.random.nextFloat() * 0.3F);
             return false;
@@ -468,6 +563,7 @@ public class SabreEffectManager {
         private final Vec3 look;
         private final Set<UUID> hit = new HashSet<>();
         private Vec3 last;
+        private boolean executing; // one full meter covers every marked foe in this dash
 
         Dash(ServerLevel level, ServerPlayer owner) {
             super(level, owner.getUUID());
@@ -479,7 +575,6 @@ public class SabreEffectManager {
             owner.setDeltaMovement(look.x * speed, y, look.z * speed);
             owner.hurtMarked = true;
             owner.resetFallDistance();
-            owner.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 12, 0, false, false, true));
         }
 
         @Override
@@ -511,9 +606,10 @@ public class SabreEffectManager {
         }
 
         private void cut(ServerPlayer owner, LivingEntity target) {
-            boolean marked = consumeMark(target, owner);
+            boolean marked = isMarked(target, owner);
+            boolean execute = marked && (executing || charge(owner) >= SabreCombat.EXECUTE_COST);
             float damage = DASH_DAMAGE;
-            if (marked) {
+            if (execute) {
                 float missing = 1.0F - Mth.clamp(target.getHealth() / target.getMaxHealth(), 0.0F, 1.0F);
                 damage += EXECUTE_BONUS + EXECUTE_MISSING_HEALTH_BONUS * missing;
             }
@@ -527,9 +623,22 @@ public class SabreEffectManager {
                 level.playSound(null, target.blockPosition(), ModSounds.SABRE_UNDERWATER_HIT.get(),
                         SoundSource.PLAYERS, 0.9F, 1.05F);
             }
-            if (!marked) {
+            if (!execute) {
+                if (!executing) {
+                    addCharge(owner, SabreCombat.DASH_CHARGE);
+                }
+                if (marked) {
+                    // The mark stays, so it can still be executed once the meter is full
+                    owner.displayClientMessage(Component.literal(
+                            "§5Void Execution §7needs a full charge (" + charge(owner) + "%)"), true);
+                }
                 return;
             }
+            if (!executing) {
+                executing = true;
+                setCharge(owner, charge(owner) - SabreCombat.EXECUTE_COST);
+            }
+            clearMark(target);
             float size = Math.max(1.8F, target.getBbHeight() * 1.3F);
             sendFx(level, 5, center, owner.getYRot(), PURPLE, size, 0.0F, 14);
             shake(owner, 0.9F, 14);

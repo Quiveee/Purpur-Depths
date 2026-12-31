@@ -7,7 +7,11 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 public record CombatFxPayload(
-        int fxType,       // 0 = slash arc, 1 = shockwave ring, 2 = camera shake
+        // 0 slash arc, 1 shockwave ring, 2 camera shake, 3 rift, 4 sabre cut, 5 implosion, 6 dash pose,
+        // 7 dash streak, 9 rift backhand, 10 rift collapse
+        // Sent to the wielder only: 8 = HUD meter (scale = combo hits cast, intensity = charge,
+        // durationTicks = combo window left), 11 = rift pose (scale = combo step)
+        int fxType,
         double x, double y, double z,
         float yaw,
         int color,       // 0xRRGGBB

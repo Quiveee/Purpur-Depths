@@ -31,5 +31,17 @@
     "sounds": [
       "qitbcommand:item/void_sabre/void_execution"
     ]
+  },
+  "item.void_sabre.rift_collapse": {
+    "subtitle": "subtitles.qitbcommand.void_sabre.rift_collapse",
+    "sounds": [
+      { "name": "qitbcommand:item/void_sabre/siphon_rift", "pitch": 0.7 }
+    ]
+  },
+  "item.void_sabre.charge_ready": {
+    "subtitle": "subtitles.qitbcommand.void_sabre.charge_ready",
+    "sounds": [
+      { "name": "minecraft:block.respawn_anchor.charge", "type": "event", "pitch": 1.4 }
+    ]
   }
 }

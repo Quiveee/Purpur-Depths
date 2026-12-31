@@ -16,6 +16,9 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> TRENCH_DASH = register("item.void_sabre.trench_dash");
     public static final DeferredHolder<SoundEvent, SoundEvent> VOID_EXECUTION = register("item.void_sabre.void_execution");
 
+    public static final DeferredHolder<SoundEvent, SoundEvent> RIFT_COLLAPSE = register("item.void_sabre.rift_collapse");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CHARGE_READY = register("item.void_sabre.charge_ready");
+
     private static DeferredHolder<SoundEvent, SoundEvent> register(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(
                 ResourceLocation.fromNamespaceAndPath(QitBCommandMod.MODID, name)));

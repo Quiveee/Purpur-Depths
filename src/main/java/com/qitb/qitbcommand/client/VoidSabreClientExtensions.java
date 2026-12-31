@@ -40,14 +40,32 @@ public final class VoidSabreClientExtensions {
                     return true;
                 }
 
-                if (swingProcess <= 0.0F || player.isAutoSpinAttack()) {
+                // Rift combo: the opener is the normal draw cut, then a backhand, then an overhead collapse
+                float cast = CombatFxClient.castProgress(partialTick);
+                int step = cast >= 0.0F ? CombatFxClient.castStep() : 0;
+                if (step == 2) {
+                    float hold = Mth.sin(cast * Mth.PI);
+                    float k = Mth.clamp((cast - 0.25F) / 0.5F, 0.0F, 1.0F);
+                    float slam = k * k * (3.0F - 2.0F * k);
+                    pose.translate(side * (0.56F - 0.36F * hold), -0.52F + hold * Mth.lerp(slam, 0.5F, -0.2F),
+                            -0.72F - 0.25F * hold * slam);
+                    pose.translate(0.0F, -0.2F, 0.0F);
+                    pose.mulPose(Axis.XP.rotationDegrees(hold * Mth.lerp(slam, 35.0F, -95.0F)));
+                    pose.translate(0.0F, 0.2F, 0.0F);
+                    return true;
+                }
+
+                if ((step == 0 && swingProcess <= 0.0F) || player.isAutoSpinAttack()) {
                     return false;
                 }
                 // A fast draw cut: high and outside, sweeping low across the body
-                float t = Mth.clamp(swingProcess, 0.0F, 1.0F);
+                float t = Mth.clamp(step == 1 ? cast : swingProcess, 0.0F, 1.0F);
                 float envelope = Mth.sin(t * Mth.PI);
                 float k = Mth.clamp(t / 0.65F, 0.0F, 1.0F);
                 float cut = k * k * (3.0F - 2.0F * k);
+                if (step == 1) {
+                    cut = 1.0F - cut; // same path, run backwards
+                }
                 float across = Mth.cos(cut * Mth.PI);
 
                 pose.translate(side * 0.56F, -0.52F - equipProcess * 0.6F * (1.0F - 0.7F * envelope), -0.72F);

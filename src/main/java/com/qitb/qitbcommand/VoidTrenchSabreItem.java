@@ -42,6 +42,9 @@ public class VoidTrenchSabreItem extends SwordItem {
     private static final String LAST_CAST = "qitb_sabre_last_cast";
     private static final String LAST_SWING = "qitb_sabre_last_swing";
     private static final String LAST_WHOOSH = "qitb_sabre_last_whoosh";
+    private static final String COMBO_CAST = "qitb_sabre_combo_cast";
+    private static final String COMBO_AT = "qitb_sabre_combo_at";
+    private static final String METER_SENT = "qitb_sabre_meter_sent";
 
     public VoidTrenchSabreItem(Properties properties) {
         // Iron-tier base: 1 (base) + 2 (iron) + 3 = 6 attack damage; 4.0 - 2.4 = 1.6 attack speed
@@ -59,6 +62,9 @@ public class VoidTrenchSabreItem extends SwordItem {
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
         if (attacker.isInWater()) {
             attacker.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, 20, 0, false, false, true));
+        }
+        if (attacker instanceof ServerPlayer sp) {
+            SabreEffectManager.chargeFromMelee(sp, target);
         }
         if (attacker.level() instanceof ServerLevel sl) {
             double y = target.getY() + target.getBbHeight() * 0.6;
@@ -115,6 +121,15 @@ public class VoidTrenchSabreItem extends SwordItem {
         }
 
         boolean dash = sp.isShiftKeyDown();
+        long now = sp.level().getGameTime();
+        CompoundTag data = sp.getPersistentData();
+        int step = 0;
+        if (!dash) {
+            step = SabreCombat.nextStep(data.getInt(COMBO_CAST), now - data.getLong(COMBO_AT));
+            if (step == SabreCombat.TOO_SOON) {
+                return InteractionResultHolder.consume(stack);
+            }
+        }
         String name = dash ? "Trench Dash" : "Siphon Rift";
         String key = dash ? DASH_READY : SIPHON_READY;
         int cooldown = dash ? DASH_COOLDOWN_TICKS : SIPHON_COOLDOWN_TICKS;
@@ -122,7 +137,8 @@ public class VoidTrenchSabreItem extends SwordItem {
             cooldown = Math.max(10, Math.round(cooldown * 0.30F)); // 70% shorter with full Hadal set
         }
 
-        int left = remaining(sp, key, cooldown);
+        // Follow-up rift steps ignore the cooldown, which keeps running from the latest cast
+        int left = step > 0 ? 0 : remaining(sp, key, cooldown);
         if (left > 0) {
             sp.displayClientMessage(Component.literal(
                     "§5" + name + " §7recharging: " + String.format("%.1f", left / 20.0F) + "s"), true);
@@ -133,24 +149,51 @@ public class VoidTrenchSabreItem extends SwordItem {
             return InteractionResultHolder.fail(stack);
         }
 
-        long now = sp.level().getGameTime();
-        sp.getPersistentData().putLong(key, now + cooldown);
-        sp.getPersistentData().putLong(LAST_CAST, now);
+        data.putLong(key, now + cooldown);
+        data.putLong(LAST_CAST, now);
         if (dash) {
             SabreEffectManager.startDash(sp.serverLevel(), sp);
         } else {
-            SabreEffectManager.castSiphon(sp.serverLevel(), sp);
+            data.putInt(COMBO_CAST, step + 1);
+            data.putLong(COMBO_AT, now);
+            SabreEffectManager.castSiphon(sp.serverLevel(), sp, step);
         }
         sp.swing(hand, true);
-        stack.hurtAndBreak(dash ? 2 : 1, sp, LivingEntity.getSlotForHand(hand));
+        if (dash || step == 0) { // a whole combo costs the same durability as one rift
+            stack.hurtAndBreak(dash ? 2 : 1, sp, LivingEntity.getSlotForHand(hand));
+        }
+        showCooldownSweep(sp);
+        return InteractionResultHolder.consume(stack);
+    }
 
-        // Show the vanilla cooldown sweep only while neither ability is usable
-        int wait = Math.min(remaining(sp, SIPHON_READY, SIPHON_COOLDOWN_TICKS),
-                remaining(sp, DASH_READY, DASH_COOLDOWN_TICKS));
+    /** The vanilla sweep blocks right-click, so it only shows while neither ability is usable. */
+    private void showCooldownSweep(ServerPlayer sp) {
+        int siphon = comboOpen(sp) ? 0 : remaining(sp, SIPHON_READY, SIPHON_COOLDOWN_TICKS);
+        int wait = Math.min(siphon, remaining(sp, DASH_READY, DASH_COOLDOWN_TICKS));
         if (wait > 0) {
             sp.getCooldowns().addCooldown(this, wait);
         }
-        return InteractionResultHolder.consume(stack);
+    }
+
+    private static boolean comboOpen(ServerPlayer sp) {
+        CompoundTag data = sp.getPersistentData();
+        return SabreCombat.comboOpen(data.getInt(COMBO_CAST), sp.level().getGameTime() - data.getLong(COMBO_AT));
+    }
+
+    /** Sends the HUD state when it changes, plus once a second in case the client lost it. */
+    private static void syncMeter(ServerPlayer sp, long now) {
+        CompoundTag data = sp.getPersistentData();
+        int charge = SabreEffectManager.charge(sp);
+        boolean open = comboOpen(sp);
+        int cast = open ? data.getInt(COMBO_CAST) : 0;
+        int windowLeft = open ? (int) (SabreCombat.COMBO_WINDOW_TICKS - (now - data.getLong(COMBO_AT))) : 0;
+        int state = charge * SabreCombat.COMBO_STEPS + cast;
+        if (data.contains(METER_SENT) && data.getInt(METER_SENT) == state && now % 20 != 0) {
+            return;
+        }
+        data.putInt(METER_SENT, state);
+        PacketDistributor.sendToPlayer(sp, new CombatFxPayload(8, sp.getX(), sp.getY(), sp.getZ(),
+                0.0F, 0, cast, charge, windowLeft));
     }
 
     private static int remaining(ServerPlayer sp, String key, int max) {
@@ -166,6 +209,16 @@ public class VoidTrenchSabreItem extends SwordItem {
 
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
+        if (entity instanceof ServerPlayer held && (held.getMainHandItem() == stack || held.getOffhandItem() == stack)) {
+            long now = level.getGameTime();
+            syncMeter(held, now);
+            CompoundTag data = held.getPersistentData();
+            // The combo just lapsed, so the rift is now really on cooldown
+            if (data.getInt(COMBO_CAST) < SabreCombat.COMBO_STEPS
+                    && now - data.getLong(COMBO_AT) == SabreCombat.COMBO_WINDOW_TICKS + 1) {
+                showCooldownSweep(held);
+            }
+        }
         if (selected && entity instanceof ServerPlayer sp) {
             long now = level.getGameTime();
             if (sp.getPersistentData().getLong(SIPHON_READY) == now) {
@@ -187,13 +240,16 @@ public class VoidTrenchSabreItem extends SwordItem {
         tooltip.add(Component.literal("Full Hadal Set: -70% ability cooldowns").withStyle(ChatFormatting.AQUA));
         tooltip.add(Component.literal("Slipstream Edge: underwater mining & Dolphin's Grace on hit")
                 .withStyle(ChatFormatting.LIGHT_PURPLE));
-        tooltip.add(Component.literal("Right-Click: Siphon Rift (5s)").withStyle(ChatFormatting.DARK_PURPLE));
-        tooltip.add(Component.literal(" 8m wave, pulls 3m, 4-6 magic dmg, +2 air per foe")
+        tooltip.add(Component.literal("Right-Click: Siphon Rift, 3-hit combo (5s)")
+                .withStyle(ChatFormatting.DARK_PURPLE));
+        tooltip.add(Component.literal(" 8m waves that pull and steal air: 4, 4, then 6 magic dmg")
                 .withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.literal("Sneak + Right-Click: Trench Dash (8s)").withStyle(ChatFormatting.DARK_PURPLE));
-        tooltip.add(Component.literal(" 5 dmg lunge slash through everything in the way")
+        tooltip.add(Component.literal(" 5 dmg lunge, untouchable for 0.5s")
                 .withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.literal("Void Execution: dash through a siphoned foe for +4 to +10")
+        tooltip.add(Component.literal("Void Charge: hits fill the meter, idling drains it")
+                .withStyle(ChatFormatting.LIGHT_PURPLE));
+        tooltip.add(Component.literal("Void Execution: full meter + dash a siphoned foe, +6 to +14")
                 .withStyle(ChatFormatting.LIGHT_PURPLE));
         tooltip.add(Component.literal(" More on wounded prey; a kill resets Siphon Rift")
                 .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
