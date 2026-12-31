@@ -784,6 +784,7 @@ public class RiftSharkEntity extends Monster {
                 double angle = Math.PI * 2.0 / count * i;
                 piranha.moveTo(this.getX() + Math.cos(angle) * 2.8, this.getY() + 0.3,
                         this.getZ() + Math.sin(angle) * 2.8, this.getYRot(), 0.0F);
+                piranha.setBossSummoned(true);
                 piranha.setTarget(target);
                 level.addFreshEntity(piranha);
             }
