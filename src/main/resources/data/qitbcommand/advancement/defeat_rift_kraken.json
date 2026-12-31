@@ -1,0 +1,28 @@
+{
+  "parent": "qitbcommand:unlock_vault_seal",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:rift_core"
+    },
+    "title": "Ruler of the Trench",
+    "description": "Defeat the colossal Rift Kraken.",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "killed_kraken": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "qitbcommand:rift_kraken"
+        }
+      }
+    }
+  },
+  "requirements": [
+    [
+      "killed_kraken"
+    ]
+  ]
+}

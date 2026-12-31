@@ -1,0 +1,30 @@
+{
+  "parent": "qitbcommand:kill_rift_shark",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:riftcaller"
+    },
+    "title": "Summoning the Depths",
+    "description": "Craft a Riftcaller item.",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_riftcaller": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "qitbcommand:riftcaller"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_riftcaller"
+    ]
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "display": {
+    "icon": {
+      "id": "qitbcommand:rift_guide_book"
+    },
+    "title": "QitB Command: Abyssal Depths",
+    "description": "Begin your maritime exploration and trench investigation.",
+    "background": "minecraft:textures/gui/advancements/backgrounds/adventure.png",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "has_guide_book": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "qitbcommand:rift_guide_book"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_guide_book"
+    ]
+  ]
+}

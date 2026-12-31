@@ -1,0 +1,30 @@
+{
+  "parent": "qitbcommand:root",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:dispatch_desk"
+    },
+    "title": "Command Headquarters",
+    "description": "Craft or acquire a Dispatch Desk.",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_dispatch_desk": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "qitbcommand:dispatch_desk"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_dispatch_desk"
+    ]
+  ]
+}

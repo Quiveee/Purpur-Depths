@@ -1,0 +1,33 @@
+{
+  "parent": "qitbcommand:ocean_salvage",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:trench_pylon"
+    },
+    "title": "Deep Sea Infrastructure",
+    "description": "Obtain a Trench Pylon or Rift Buoy to map the trench.",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_infrastructure": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "qitbcommand:trench_pylon",
+              "qitbcommand:rift_buoy"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_infrastructure"
+    ]
+  ]
+}

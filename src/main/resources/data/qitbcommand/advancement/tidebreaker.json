@@ -1,0 +1,30 @@
+{
+  "parent": "qitbcommand:kill_rift_shark",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:tidebreaker"
+    },
+    "title": "Ocean's Wrath",
+    "description": "Obtain the powerful Tidebreaker weapon.",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_tidebreaker": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "qitbcommand:tidebreaker"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_tidebreaker"
+    ]
+  ]
+}

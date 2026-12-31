@@ -1,0 +1,30 @@
+{
+  "parent": "qitbcommand:unlock_void_trench_sabre",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:vault_seal_lock"
+    },
+    "title": "Seal Breaker",
+    "description": "Obtain a Kraken Vault Key and unlock the seal.",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_vault_key": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "qitbcommand:kraken_vault_key"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_vault_key"
+    ]
+  ]
+}

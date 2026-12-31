@@ -1,0 +1,28 @@
+{
+  "parent": "qitbcommand:trench_pylon_buoy",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:rift_stone"
+    },
+    "title": "Into the Void",
+    "description": "Venture into the Desolate Rifts biome.",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "entered_rifts": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "location": {
+          "biome": "qitbcommand:desolate_rifts"
+        }
+      }
+    }
+  },
+  "requirements": [
+    [
+      "entered_rifts"
+    ]
+  ]
+}

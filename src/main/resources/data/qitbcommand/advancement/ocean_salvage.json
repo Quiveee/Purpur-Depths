@@ -1,0 +1,33 @@
+{
+  "parent": "qitbcommand:dispatch_desk",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:rift_salvage_crate"
+    },
+    "title": "Maritime Salvage",
+    "description": "Recover a Salvage Crate or Rift Salvage Crate from the ocean floor.",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_salvage": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "qitbcommand:salvage_crate",
+              "qitbcommand:rift_salvage_crate"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_salvage"
+    ]
+  ]
+}

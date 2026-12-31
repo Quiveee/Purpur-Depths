@@ -1,0 +1,30 @@
+{
+  "parent": "qitbcommand:craft_hadal_set",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:void_trench_sabre"
+    },
+    "title": "Void Edge",
+    "description": "Forge the Void Trench Sabre.",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_sabre": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "qitbcommand:void_trench_sabre"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_sabre"
+    ]
+  ]
+}

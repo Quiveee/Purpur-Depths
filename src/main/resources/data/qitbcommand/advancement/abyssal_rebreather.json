@@ -1,0 +1,30 @@
+{
+  "parent": "qitbcommand:ocean_salvage",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:abyssal_rebreather"
+    },
+    "title": "Breath of the Abyssal",
+    "description": "Craft an Abyssal Rebreather for extended underwater operations.",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_rebreather": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "qitbcommand:abyssal_rebreather"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_rebreather"
+    ]
+  ]
+}

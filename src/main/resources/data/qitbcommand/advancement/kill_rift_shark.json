@@ -1,0 +1,28 @@
+{
+  "parent": "qitbcommand:enter_desolate_rifts",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:riftfang"
+    },
+    "title": "Apex Predator",
+    "description": "Defeat a Rift Shark lurking in the trench waters.",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "killed_shark": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "qitbcommand:rift_shark"
+        }
+      }
+    }
+  },
+  "requirements": [
+    [
+      "killed_shark"
+    ]
+  ]
+}

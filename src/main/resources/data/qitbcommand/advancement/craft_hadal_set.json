@@ -1,0 +1,30 @@
+{
+  "parent": "qitbcommand:craft_riftcaller",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:hadal_rift_mask"
+    },
+    "title": "Hadal Resilience",
+    "description": "Craft a complete Hadal Rift armor set.",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_hadal_mask": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "qitbcommand:hadal_rift_mask"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_hadal_mask"
+    ]
+  ]
+}
