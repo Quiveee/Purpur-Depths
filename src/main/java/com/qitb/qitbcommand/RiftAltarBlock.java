@@ -2,12 +2,17 @@ package com.qitb.qitbcommand;
 
 import com.qitb.qitbcommand.client.CombatFxClient;
 import com.qitb.qitbcommand.entity.RiftKrakenEntity;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -62,6 +67,13 @@ public class RiftAltarBlock extends Block implements SimpleWaterloggedBlock {
     private static final Map<BlockPos, Long> LAST_FX_TICK = new HashMap<>();
     private static final Map<BlockPos, Long> LAST_WARNING_TICK = new HashMap<>();
 
+    public record AltarKey(ResourceKey<Level> dimension, long posLong) {}
+    private static final Set<AltarKey> ACTIVE_ALTARS = ConcurrentHashMap.newKeySet();
+
+    public static Set<AltarKey> getActiveAltars() {
+        return Collections.unmodifiableSet(ACTIVE_ALTARS);
+    }
+
     public RiftAltarBlock(Properties properties) {
         super(properties);
         this.registerDefaultState(this.stateDefinition.any()
@@ -81,12 +93,23 @@ public class RiftAltarBlock extends Block implements SimpleWaterloggedBlock {
         BlockState state = level.getBlockState(pos);
         if (state.is(ModBlocks.RIFT_ALTAR.get()) && state.getValue(ACTIVE)) {
             level.setBlock(pos, state.setValue(ACTIVE, false), 3);
+            ACTIVE_ALTARS.remove(new AltarKey(level.dimension(), pos.asLong()));
             level.sendParticles(ParticleTypes.SOUL,
                     pos.getX() + 0.5D, pos.getY() + 1.1D, pos.getZ() + 0.5D,
                     22, 0.45D, 0.5D, 0.45D, 0.04D);
             level.playSound(null, pos, SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(),
                     SoundSource.BLOCKS, 1.0F, 0.7F);
         }
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())) {
+            if (level instanceof ServerLevel sl) {
+                ACTIVE_ALTARS.remove(new AltarKey(sl.dimension(), pos.asLong()));
+            }
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
     private static boolean hasLiveKrakenNear(ServerLevel level, BlockPos pos) {
@@ -256,6 +279,7 @@ public class RiftAltarBlock extends Block implements SimpleWaterloggedBlock {
                 }
 
                 level.setBlock(pos, state.setValue(ACTIVE, true), 3);
+                ACTIVE_ALTARS.add(new AltarKey(sl.dimension(), pos.asLong()));
 
                 double sx = pos.getX() + 0.5D;
                 double sy = pos.getY() + 1.4D;

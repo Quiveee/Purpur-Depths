@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "qitbcommand:brine_flask" },
+    { "item": "qitbcommand:kelp_sac" },
+    { "item": "qitbcommand:violet_petals" },
+    { "item": "minecraft:prismarine_shard" }
+  ],
+  "result": {
+    "id": "qitbcommand:brine_flask_deep",
+    "count": 1
+  }
+}

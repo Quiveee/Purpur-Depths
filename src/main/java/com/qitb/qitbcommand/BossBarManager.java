@@ -11,6 +11,23 @@ import java.util.UUID;
 
 public class BossBarManager {
     private static final Map<UUID, ServerBossEvent> BARS = new HashMap<>();
+    private static final Map<UUID, ServerBossEvent> ALTAR_BARS = new HashMap<>();
+
+    public static void updateAltar(ServerPlayer sp, String title, BossEvent.BossBarColor color, float progress) {
+        ServerBossEvent bar = ALTAR_BARS.computeIfAbsent(sp.getUUID(), id ->
+                new ServerBossEvent(Component.literal(title), color, BossEvent.BossBarOverlay.NOTCHED_10));
+        bar.setName(Component.literal(title));
+        bar.setColor(color);
+        bar.setProgress(Math.min(1.0f, Math.max(0.0f, progress)));
+        bar.addPlayer(sp);
+    }
+
+    public static void removeAltar(ServerPlayer sp) {
+        ServerBossEvent bar = ALTAR_BARS.remove(sp.getUUID());
+        if (bar != null) {
+            bar.removeAllPlayers();
+        }
+    }
 
     public static void update(ServerPlayer sp, EmpireSavedData.PlayerData pd) {
         if (pd.contractType == 0) {

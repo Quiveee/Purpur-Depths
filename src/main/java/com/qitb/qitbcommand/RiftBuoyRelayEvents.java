@@ -2,6 +2,7 @@ package com.qitb.qitbcommand;
 
 import com.qitb.qitbcommand.network.OpenBuoyNetworkPayload;
 import com.qitb.qitbcommand.worldgen.RiftBuoySavedData;
+import com.qitb.qitbcommand.worldgen.RiftVaultSavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -187,6 +188,33 @@ public final class RiftBuoyRelayEvents {
             return;
         }
         for (ServerLevel level : event.getServer().getAllLevels()) {
+            RiftVaultSavedData riftVaultSavedData = RiftVaultSavedData.get(level);
+            for (RiftVaultSavedData.VaultEntry entry : riftVaultSavedData.getVaultEntries()) {
+                if (!entry.isUnlocked()) {
+                    continue;
+                }
+                BlockPos center = entry.center();
+                if (!level.isLoaded(center)) {
+                    continue;
+                }
+                AABB coreBox = new AABB(center).inflate(4.0D, 3.0D, 4.0D);
+                for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class, coreBox)) {
+                    if (entry.revealedPlayers().add(player.getUUID())) {
+                        riftVaultSavedData.setDirty();
+                        level.playSound(null, center, SoundEvents.VAULT_ACTIVATE, SoundSource.BLOCKS, 0.95f, 1.15f);
+                        level.playSound(null, center, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.9f, 1.25f);
+                        level.sendParticles(ParticleTypes.GLOW,
+                                center.getX() + 0.5D, center.getY() + 0.5D, center.getZ() + 0.5D,
+                                35, 1.8D, 1.2D, 1.8D, 0.05D);
+                        level.sendParticles(ParticleTypes.END_ROD,
+                                center.getX() + 0.5D, center.getY() + 0.5D, center.getZ() + 0.5D,
+                                18, 1.2D, 0.8D, 1.2D, 0.03D);
+                        player.displayClientMessage(
+                                Component.literal("§d✦ Vault Core Unsealed"), true);
+                    }
+                }
+            }
+
             RiftBuoySavedData data = RiftBuoySavedData.get(level);
             if (data.getAll().isEmpty()) {
                 continue;

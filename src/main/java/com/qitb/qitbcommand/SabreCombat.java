@@ -15,6 +15,16 @@ public final class SabreCombat {
     public static final int COMBO_WINDOW_TICKS = 30;
     static final int TOO_SOON = -1;
 
+    // Crescent slash ribbon VFX (client-only renderer in CombatFxClient)
+    public static final int CRESCENT_FX = 15;
+    public static final int CRESCENT_COLOR_CYAN = 0x6EF5EB;
+    public static final int CRESCENT_COLOR_PURPLE = 0xC45CFF;
+    public static final float CRESCENT_MELEE_SCALE = 3.2F;
+    public static final float CRESCENT_FINISHER_SCALE = 4.8F;
+    public static final float CRESCENT_DASH_SCALE = 4.2F;
+    public static final int CRESCENT_MELEE_TICKS = 7;
+    public static final int CRESCENT_FINISHER_TICKS = 9;
+
     static final int DASH_IFRAME_TICKS = 10;
 
     static int gain(int current, int amount) {

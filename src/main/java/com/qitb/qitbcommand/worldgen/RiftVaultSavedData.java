@@ -10,13 +10,32 @@ import net.minecraft.world.level.saveddata.SavedData;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 public class RiftVaultSavedData extends SavedData {
     private static final String NAME = "qitbcommand_rift_vaults";
     public static final double MIN_SEPARATION_SQ = 960.0D * 960.0D;
 
-    private final List<BlockPos> vaults = new ArrayList<>();
+    public static final class VaultEntry {
+        private final BlockPos center;
+        private boolean unlocked;
+        private final Set<UUID> revealedPlayers = new HashSet<>();
+
+        public VaultEntry(BlockPos center, boolean unlocked) {
+            this.center = center.immutable();
+            this.unlocked = unlocked;
+        }
+
+        public BlockPos center() { return center; }
+        public boolean isUnlocked() { return unlocked; }
+        public void setUnlocked(boolean unlocked) { this.unlocked = unlocked; }
+        public Set<UUID> revealedPlayers() { return revealedPlayers; }
+    }
+
+    private final List<VaultEntry> vaults = new ArrayList<>();
 
     public static RiftVaultSavedData get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(
@@ -26,8 +45,8 @@ public class RiftVaultSavedData extends SavedData {
     }
 
     public boolean canPlaceAt(BlockPos pos) {
-        for (BlockPos existing : vaults) {
-            if (existing.distSqr(pos) < MIN_SEPARATION_SQ) {
+        for (VaultEntry existing : vaults) {
+            if (existing.center.distSqr(pos) < MIN_SEPARATION_SQ) {
                 return false;
             }
         }
@@ -35,19 +54,27 @@ public class RiftVaultSavedData extends SavedData {
     }
 
     public void recordVault(BlockPos pos) {
-        vaults.add(pos.immutable());
+        vaults.add(new VaultEntry(pos, false));
         this.setDirty();
     }
 
-    public List<BlockPos> getVaults() {
+    public List<VaultEntry> getVaultEntries() {
         return Collections.unmodifiableList(vaults);
     }
 
-    public BlockPos findNearest(BlockPos origin, double maxDist) {
-        BlockPos best = null;
+    public List<BlockPos> getVaults() {
+        List<BlockPos> posList = new ArrayList<>();
+        for (VaultEntry v : vaults) {
+            posList.add(v.center);
+        }
+        return Collections.unmodifiableList(posList);
+    }
+
+    public VaultEntry findNearestEntry(BlockPos origin, double maxDist) {
+        VaultEntry best = null;
         double bestSq = maxDist * maxDist;
-        for (BlockPos v : vaults) {
-            double d2 = origin.distSqr(v);
+        for (VaultEntry v : vaults) {
+            double d2 = origin.distSqr(v.center);
             if (d2 <= bestSq) {
                 bestSq = d2;
                 best = v;
@@ -56,12 +83,29 @@ public class RiftVaultSavedData extends SavedData {
         return best;
     }
 
+    public BlockPos findNearest(BlockPos origin, double maxDist) {
+        VaultEntry best = findNearestEntry(origin, maxDist);
+        return best != null ? best.center : null;
+    }
+
     public static RiftVaultSavedData load(CompoundTag tag, HolderLookup.Provider provider) {
         RiftVaultSavedData data = new RiftVaultSavedData();
         ListTag list = tag.getList("vaults", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
             CompoundTag c = list.getCompound(i);
-            data.vaults.add(new BlockPos(c.getInt("x"), c.getInt("y"), c.getInt("z")));
+            BlockPos pos = new BlockPos(c.getInt("x"), c.getInt("y"), c.getInt("z"));
+            boolean unlocked = c.contains("unlocked") && c.getBoolean("unlocked");
+            VaultEntry entry = new VaultEntry(pos, unlocked);
+            if (c.contains("revealed", Tag.TAG_LIST)) {
+                ListTag revList = c.getList("revealed", Tag.TAG_COMPOUND);
+                for (int j = 0; j < revList.size(); j++) {
+                    CompoundTag rt = revList.getCompound(j);
+                    if (rt.hasUUID("id")) {
+                        entry.revealedPlayers.add(rt.getUUID("id"));
+                    }
+                }
+            }
+            data.vaults.add(entry);
         }
         return data;
     }
@@ -69,11 +113,21 @@ public class RiftVaultSavedData extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
         ListTag list = new ListTag();
-        for (BlockPos p : vaults) {
+        for (VaultEntry v : vaults) {
             CompoundTag c = new CompoundTag();
-            c.putInt("x", p.getX());
-            c.putInt("y", p.getY());
-            c.putInt("z", p.getZ());
+            c.putInt("x", v.center.getX());
+            c.putInt("y", v.center.getY());
+            c.putInt("z", v.center.getZ());
+            c.putBoolean("unlocked", v.unlocked);
+            if (!v.revealedPlayers.isEmpty()) {
+                ListTag revList = new ListTag();
+                for (UUID uuid : v.revealedPlayers) {
+                    CompoundTag rt = new CompoundTag();
+                    rt.putUUID("id", uuid);
+                    revList.add(rt);
+                }
+                c.put("revealed", revList);
+            }
             list.add(c);
         }
         tag.put("vaults", list);

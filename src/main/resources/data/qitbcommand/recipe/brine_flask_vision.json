@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "qitbcommand:brine_flask" },
+    { "item": "qitbcommand:anemone_petals" },
+    { "item": "minecraft:glow_ink_sac" },
+    { "item": "minecraft:golden_carrot" }
+  ],
+  "result": {
+    "id": "qitbcommand:brine_flask_vision",
+    "count": 1
+  }
+}

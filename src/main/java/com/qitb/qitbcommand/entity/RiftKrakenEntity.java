@@ -491,9 +491,9 @@ public class RiftKrakenEntity extends Monster {
         if (sl.addFreshEntity(tentacle)) {
             this.tentacleIds.add(tentacle.getUUID());
             sl.sendParticles(ParticleTypes.REVERSE_PORTAL, anchor.x, anchor.y + 0.7D, anchor.z,
-                    22, 0.55D, 1.2D, 0.55D, 0.12D);
+                    8, 0.55D, 1.2D, 0.55D, 0.10D);
             sl.sendParticles(ParticleTypes.SPLASH, anchor.x, anchor.y + 0.8D, anchor.z,
-                    18, 0.65D, 1.0D, 0.65D, 0.18D);
+                    6, 0.65D, 1.0D, 0.65D, 0.14D);
             sendCombatFx(sl, 1, anchor.x, anchor.y + 0.25D, anchor.z, 0.0F,
                     empowered ? FX_CRIMSON : FX_PURPLE, 4.2F, 0.0F, 12);
             return true;
@@ -535,8 +535,8 @@ public class RiftKrakenEntity extends Monster {
 
     private void playShieldCue(ServerLevel sl, DamageSource source) {
         double centerY = this.getY() + this.getBbHeight() * 0.55D;
-        for (int i = 0; i < 24; i++) {
-            double angle = (Math.PI * 2.0D * i) / 24.0D;
+        for (int i = 0; i < 12; i++) {
+            double angle = (Math.PI * 2.0D * i) / 12.0D;
             sl.sendParticles(i % 2 == 0 ? ParticleTypes.END_ROD : ParticleTypes.REVERSE_PORTAL,
                     this.getX() + Math.cos(angle) * 2.7D,
                     centerY + Math.sin(angle * 2.0D) * 0.45D,
@@ -548,9 +548,11 @@ public class RiftKrakenEntity extends Monster {
                 ? attacker.position().add(0.0D, attacker.getBbHeight() * 0.5D, 0.0D)
                 : new Vec3(this.getX(), centerY, this.getZ());
         sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, hit.x, hit.y, hit.z,
-                16, 0.35D, 0.35D, 0.35D, 0.08D);
+                8, 0.35D, 0.35D, 0.35D, 0.06D);
         sl.sendParticles(ParticleTypes.REVERSE_PORTAL, this.getX(), centerY, this.getZ(),
-                20, 1.8D, 1.4D, 1.8D, 0.12D);
+                8, 1.8D, 1.4D, 1.8D, 0.08D);
+        sendCombatFx(sl, 1, this.getX(), centerY, this.getZ(), this.getYRot(),
+                this.isEnraged() ? FX_CRIMSON : FX_CYAN, 3.2F, 0.0F, 10);
         sl.playSound(null, this.blockPosition(), SoundEvents.SHIELD_BLOCK,
                 SoundSource.HOSTILE, 1.25F, 0.72F);
         sl.playSound(null, this.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME,
@@ -594,10 +596,10 @@ public class RiftKrakenEntity extends Monster {
             double spiralR = 1.6D + progress * 3.8D;
             sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,
                     ax + Math.cos(spiralAngle) * spiralR, riseY - 0.6D + progress * 2.2D,
-                    az + Math.sin(spiralAngle) * spiralR, 3, 0.12D, 0.15D, 0.12D, 0.03D);
+                    az + Math.sin(spiralAngle) * spiralR, 2, 0.12D, 0.15D, 0.12D, 0.03D);
             sl.sendParticles(ParticleTypes.REVERSE_PORTAL,
                     ax - Math.cos(spiralAngle) * spiralR, riseY - 0.4D + progress * 2.0D,
-                    az - Math.sin(spiralAngle) * spiralR, 4, 0.16D, 0.18D, 0.16D, 0.06D);
+                    az - Math.sin(spiralAngle) * spiralR, 2, 0.16D, 0.18D, 0.16D, 0.04D);
             if (elapsed > 0 && elapsed % 5 == 0 && (elapsed / 5) <= ARENA_TENTACLE_COUNT) {
                 int slot = (elapsed / 5) - 1;
                 this.spawnSingleRimTentacle(sl, slot, ax, az, this.anchorPos.getY(),
@@ -738,7 +740,7 @@ public class RiftKrakenEntity extends Monster {
             this.staggerTicks--;
             if (this.tickCount % 5 == 0) {
                 sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 1.8D, this.getZ(),
-                        8, 1.4D, 1.0D, 1.4D, 0.06D);
+                        4, 1.4D, 1.0D, 1.4D, 0.05D);
             }
             return;
         }
@@ -750,8 +752,10 @@ public class RiftKrakenEntity extends Monster {
         if (this.shroudTimer > 0) {
             this.shroudTimer--;
             if (this.tickCount % 4 == 0) {
-                sl.sendParticles(ParticleTypes.SQUID_INK, this.getX(), this.getY() + 1.6D, this.getZ(),
-                        12, 2.6D, 1.7D, 2.6D, 0.05D);
+                sl.sendParticles(DEEP_DUST, this.getX(), this.getY() + 1.6D, this.getZ(),
+                        6, 2.4D, 1.6D, 2.4D, 0.02D);
+                sl.sendParticles(PURPLE_DUST, this.getX(), this.getY() + 1.5D, this.getZ(),
+                        4, 2.8D, 1.7D, 2.8D, 0.01D);
             }
             if (this.shroudTimer == 0) {
                 this.entityData.set(SHROUDED, false);
@@ -764,6 +768,10 @@ public class RiftKrakenEntity extends Monster {
             this.shroudTimer = this.arenaPylonRingActive ? 95 : 140;
             sl.playSound(null, this.blockPosition(), SoundEvents.SQUID_SQUIRT,
                     SoundSource.HOSTILE, 1.4F, 0.52F);
+            sendCombatFx(sl, 1, this.getX(), this.getY() + 1.5D, this.getZ(),
+                    this.getYRot(), FX_PURPLE, 5.5F, 0.0F, 14);
+            sendCombatFx(sl, 2, this.getX(), this.getY() + 1.5D, this.getZ(),
+                    0.0F, 0, 0.0F, 0.35F, 10);
             AABB inkBox = this.getBoundingBox().inflate(18.0D);
             int darknessTicks = this.arenaPylonRingActive ? 55 : 95;
             for (Player p : sl.getEntitiesOfClass(Player.class, inkBox)) {
@@ -860,7 +868,7 @@ public class RiftKrakenEntity extends Monster {
             this.setPos(targetAnchor.x, Math.max(this.anchorPos.getY() + 2.0D, targetAnchor.y), targetAnchor.z);
             this.setDeltaMovement(Vec3.ZERO);
             sl.sendParticles(ParticleTypes.REVERSE_PORTAL, this.getX(), this.getY() + 1.4D, this.getZ(),
-                    16, 1.0D, 1.0D, 1.0D, 0.1D);
+                    6, 1.0D, 1.0D, 1.0D, 0.08D);
         } else {
             Vec3 desiredVel = toAnchor.scale(0.14D);
             this.setDeltaMovement(this.getDeltaMovement().scale(0.55D).add(desiredVel));
@@ -891,11 +899,13 @@ public class RiftKrakenEntity extends Monster {
         sl.playSound(null, this.blockPosition(), SoundEvents.WARDEN_ROAR, SoundSource.HOSTILE, 1.6F, 0.65F);
         sl.playSound(null, this.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.0F, 0.55F);
         sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, this.getX(), this.getY() + 1.8D, this.getZ(),
-                2, 0.5D, 0.5D, 0.5D, 0.0D);
-        sl.sendParticles(ParticleTypes.DRAGON_BREATH, this.getX(), this.getY() + 1.8D, this.getZ(),
-                65, 2.8D, 2.0D, 2.8D, 0.14D);
+                1, 0.5D, 0.5D, 0.5D, 0.0D);
+        sl.sendParticles(PURPLE_DUST, this.getX(), this.getY() + 1.8D, this.getZ(),
+                20, 2.8D, 2.0D, 2.8D, 0.04D);
+        sl.sendParticles(ParticleTypes.REVERSE_PORTAL, this.getX(), this.getY() + 1.8D, this.getZ(),
+                12, 2.4D, 1.8D, 2.4D, 0.10D);
         sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 1.8D, this.getZ(),
-                45, 2.5D, 2.0D, 2.5D, 0.18D);
+                16, 2.5D, 2.0D, 2.5D, 0.12D);
         sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_ENRAGE.get(),
                 SoundSource.HOSTILE, 1.2F, 0.7F);
         sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_TENTACLE_SLAM.get(),
@@ -958,9 +968,10 @@ public class RiftKrakenEntity extends Monster {
         sl.playSound(null, this.blockPosition(), SoundEvents.WARDEN_ROAR, SoundSource.HOSTILE, 1.8F, 0.5F);
         sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_ENRAGE.get(), SoundSource.HOSTILE, 1.5F, 0.55F);
         sl.playSound(null, this.blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 1.4F, 0.55F);
-        sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, cx, cy, cz, 2, 0.6D, 0.6D, 0.6D, 0.0D);
+        sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, cx, cy, cz, 1, 0.6D, 0.6D, 0.6D, 0.0D);
         spawnVoidRing(sl, cx, cy - 0.6D, cz, 7.0D, this.tickCount * 0.45D, true);
         spawnVoidBurst(sl, cx, cy, cz, 3.6D, 2.2F);
+        sendCombatFx(sl, 0, cx, cy + 0.2D, cz, this.getYRot(), FX_CRIMSON, 7.5F, 12.0F, 12);
         sendCombatFx(sl, 1, cx, cy, cz, this.getYRot(), FX_CRIMSON, 13.5F, 0.0F, 22);
         sendCombatFx(sl, 2, cx, cy, cz, 0.0F, 0, 0.0F, 0.9F, 18);
 
@@ -1024,12 +1035,12 @@ public class RiftKrakenEntity extends Monster {
             double ringR = Mth.lerp(urgency, ARENA_RADIUS * 0.85D, 2.4D);
             double spin = this.tickCount * (0.2D + urgency * 0.35D);
             spawnParticleRing(sl, urgency > 0.7F ? ParticleTypes.CRIMSON_SPORE : ParticleTypes.REVERSE_PORTAL,
-                    cx, cy - 0.3D, cz, ringR, 28);
-            spawnParticleArc(sl, PURPLE_DUST, cx, cy, cz, ringR * 0.92D, 14, spin, Math.PI * 1.25D);
-            spawnParticleArc(sl, AIR_DUST, cx, cy + 0.4D, cz, Math.max(1.5D, ringR * 0.55D), 10, -spin, Math.PI);
+                    cx, cy - 0.3D, cz, ringR, 18);
+            spawnParticleArc(sl, PURPLE_DUST, cx, cy, cz, ringR * 0.92D, 8, spin, Math.PI * 1.25D);
+            spawnParticleArc(sl, AIR_DUST, cx, cy + 0.4D, cz, Math.max(1.5D, ringR * 0.55D), 6, -spin, Math.PI);
             if (this.finalImplosionTicks <= 100) {
-                sl.sendParticles(ParticleTypes.END_ROD, cx, cy, cz, 10, 1.8D, 1.6D, 1.8D, 0.14D);
-                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, cx, cy, cz, 10, 2.0D, 1.8D, 2.0D, 0.16D);
+                sl.sendParticles(ParticleTypes.END_ROD, cx, cy, cz, 5, 1.8D, 1.6D, 1.8D, 0.10D);
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, cx, cy, cz, 5, 2.0D, 1.8D, 2.0D, 0.12D);
             }
             if (this.finalImplosionTicks % 10 == 0) {
                 sendCombatFx(sl, 1, cx, cy - 0.2D, cz, this.getYRot(),
@@ -1070,14 +1081,17 @@ public class RiftKrakenEntity extends Monster {
         sl.playSound(null, cx, cy, cz, ModSounds.KRAKEN_MAELSTROM.get(), SoundSource.HOSTILE, 1.8F, 0.55F);
         sl.playSound(null, cx, cy, cz, SoundEvents.WARDEN_ROAR, SoundSource.HOSTILE, 1.6F, 0.6F);
 
-        sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, cx, cy, cz, 5, 2.2D, 1.6D, 2.2D, 0.0D);
-        sl.sendParticles(ParticleTypes.DRAGON_BREATH, cx, cy, cz, 120, 6.0D, 3.5D, 6.0D, 0.25D);
-        sl.sendParticles(ParticleTypes.SQUID_INK, cx, cy, cz, 90, 6.5D, 3.0D, 6.5D, 0.3D);
-        sl.sendParticles(ParticleTypes.REVERSE_PORTAL, cx, cy, cz, 100, 7.0D, 3.5D, 7.0D, 0.35D);
+        sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, cx, cy, cz, 2, 2.2D, 1.6D, 2.2D, 0.0D);
+        sl.sendParticles(PURPLE_DUST, cx, cy, cz, 28, 6.0D, 3.2D, 6.0D, 0.05D);
+        sl.sendParticles(ParticleTypes.REVERSE_PORTAL, cx, cy, cz, 24, 7.0D, 3.5D, 7.0D, 0.20D);
+        spawnParticleRing(sl, PURPLE_DUST, cx, cy, cz, 12.0D, 24);
+        spawnParticleRing(sl, DEEP_DUST, cx, cy - 0.4D, cz, 18.0D, 16);
         spawnVoidRing(sl, cx, cy - 0.5D, cz, 10.0D, this.tickCount * 0.4D, true);
         spawnVoidRing(sl, cx, cy - 0.3D, cz, 18.0D, -this.tickCount * 0.3D, true);
         spawnVoidBurst(sl, cx, cy, cz, 6.5D, 3.2F);
+        sendCombatFx(sl, 0, cx, cy + 0.4D, cz, this.getYRot(), FX_CRIMSON, 14.0F, 14.0F, 14);
         sendCombatFx(sl, 1, cx, cy, cz, this.getYRot(), FX_CRIMSON, (float) ARENA_RADIUS, 0.0F, 26);
+        sendCombatFx(sl, 1, cx, cy - 0.2D, cz, this.getYRot(), FX_CYAN, 10.0F, 0.0F, 20);
         sendCombatFx(sl, 2, cx, cy, cz, 0.0F, 0, 0.0F, 1.0F, 24);
 
         AABB blastBox = new AABB(
@@ -1109,7 +1123,8 @@ public class RiftKrakenEntity extends Monster {
             double cy = this.anchorPos != null ? this.anchorPos.getY() + 1.8D : this.getY() + 1.6D;
             double cz = this.anchorPos != null ? this.anchorPos.getZ() + 0.5D : this.getZ();
             sl.playSound(null, cx, cy, cz, SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 1.2F, 1.15F);
-            sl.sendParticles(ParticleTypes.END_ROD, cx, cy, cz, 35, 2.5D, 2.0D, 2.5D, 0.1D);
+            sl.sendParticles(ParticleTypes.END_ROD, cx, cy, cz, 14, 2.5D, 2.0D, 2.5D, 0.08D);
+            sendCombatFx(sl, 1, cx, cy, cz, this.getYRot(), FX_CYAN, 5.0F, 0.0F, 12);
             Component msg = Component.translatable("message.qitbcommand.rift_kraken.implosion_cancelled");
             for (ServerPlayer player : this.bossEvent.getPlayers()) {
                 player.displayClientMessage(msg, true);
@@ -1125,11 +1140,11 @@ public class RiftKrakenEntity extends Monster {
             if (this.pendingLashTicks % 3 == 0) {
                 double windR = radius * (1.0D - this.pendingLashTicks / 16.0D);
                 double spin = this.tickCount * 0.22D;
-                spawnParticleRing(sl, ParticleTypes.SOUL_FIRE_FLAME, this.getX(), this.getY() + 0.6D, this.getZ(), windR, 18);
+                spawnParticleRing(sl, ParticleTypes.SOUL_FIRE_FLAME, this.getX(), this.getY() + 0.6D, this.getZ(), windR, 10);
                 spawnParticleArc(sl, PURPLE_DUST, this.getX(), this.getY() + 0.75D, this.getZ(), windR * 0.9D,
-                        12, spin, Math.PI * 1.2D);
+                        8, spin, Math.PI * 1.2D);
                 spawnParticleArc(sl, DEEP_DUST, this.getX(), this.getY() + 0.5D, this.getZ(), windR * 1.05D,
-                        10, spin + Math.PI, Math.PI * 0.9D);
+                        6, spin + Math.PI, Math.PI * 0.9D);
             }
             if (this.pendingLashTicks == 0) {
                 sl.playSound(null, this.blockPosition(), SoundEvents.ELDER_GUARDIAN_CURSE,
@@ -1137,13 +1152,17 @@ public class RiftKrakenEntity extends Monster {
                 sl.playSound(null, this.blockPosition(), ModSounds.SABRE_UNDERWATER_HIT.get(),
                         SoundSource.HOSTILE, 1.1F, 0.72F);
                 sl.sendParticles(ParticleTypes.SPLASH, this.getX(), this.getY() + 1.0D, this.getZ(),
-                        55, 4.5D, 0.9D, 4.5D, 0.25D);
+                        20, 4.5D, 0.9D, 4.5D, 0.18D);
                 spawnVoidRing(sl, this.getX(), this.getY() + 0.5D, this.getZ(), radius, this.tickCount * 0.3D, enraged);
                 spawnSlashArc(sl, this.getX(), this.getY() + 0.85D, this.getZ(), radius * 0.92D,
                         this.tickCount * 0.4D, Math.PI * 1.35D);
                 spawnVoidBurst(sl, this.getX(), this.getY() + 1.0D, this.getZ(), radius * 0.5D, 1.2F);
                 sendCombatFx(sl, 0, this.getX(), this.getY() + 1.0D, this.getZ(),
                         this.getYRot(), enraged ? FX_CRIMSON : FX_PURPLE, (float) radius, 0.0F, 10);
+                sendCombatFx(sl, 1, this.getX(), this.getY() + 0.6D, this.getZ(),
+                        this.getYRot(), enraged ? FX_CRIMSON : FX_PURPLE, (float) radius, 0.0F, 14);
+                sendCombatFx(sl, 2, this.getX(), this.getY() + 1.0D, this.getZ(),
+                        0.0F, 0, 0.0F, enraged ? 0.55F : 0.4F, 10);
                 for (Player p : sl.getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(radius))) {
                     if (p.isCreative() || p.isSpectator()) continue;
                     p.hurt(this.damageSources().mobAttack(this), this.isExposed() ? 7.0F : (enraged ? 13.0F : 11.0F));
@@ -1186,21 +1205,25 @@ public class RiftKrakenEntity extends Monster {
             double ringR = 2.0D + (this.maelstromTicks / 70.0D) * 9.5D;
             for (int arm = 0; arm < 3; arm++) {
                 double ang = baseAngle + arm * (Math.PI * 2.0D / 3.0D);
-                sl.sendParticles(ParticleTypes.PORTAL,
-                        cx + Math.cos(ang) * ringR, cy + Math.sin(this.tickCount * 0.2D + arm) * 0.8D, cz + Math.sin(ang) * ringR,
-                        3, 0.25D, 0.25D, 0.25D, 0.08D);
+                if (this.tickCount % 2 == 0) {
+                    sl.sendParticles(ParticleTypes.REVERSE_PORTAL,
+                            cx + Math.cos(ang) * ringR, cy + Math.sin(this.tickCount * 0.2D + arm) * 0.8D, cz + Math.sin(ang) * ringR,
+                            1, 0.20D, 0.20D, 0.20D, 0.04D);
+                }
                 sl.sendParticles(PURPLE_DUST,
                         cx + Math.cos(ang + 0.25D) * ringR * 0.96D, cy + 0.25D, cz + Math.sin(ang + 0.25D) * ringR * 0.96D,
-                        2, 0.18D, 0.22D, 0.18D, 0.0D);
+                        1, 0.16D, 0.20D, 0.16D, 0.0D);
                 sl.sendParticles(DEEP_DUST,
                         cx + Math.cos(ang - 0.22D) * ringR * 0.9D, cy - 0.15D, cz + Math.sin(ang - 0.22D) * ringR * 0.9D,
-                        2, 0.15D, 0.18D, 0.15D, 0.0D);
+                        1, 0.14D, 0.16D, 0.14D, 0.0D);
                 sl.sendParticles(AIR_DUST,
                         cx + Math.cos(ang + 0.5D) * ringR * 0.62D, cy + 0.55D, cz + Math.sin(ang + 0.5D) * ringR * 0.62D,
                         1, 0.05D, 0.05D, 0.05D, 0.0D);
-                sl.sendParticles(ParticleTypes.BUBBLE_POP,
-                        cx + Math.cos(ang + 0.4D) * (ringR * 0.65D), cy + 0.5D, cz + Math.sin(ang + 0.4D) * (ringR * 0.65D),
-                        2, 0.2D, 0.2D, 0.2D, 0.04D);
+                if (this.tickCount % 3 == 0) {
+                    sl.sendParticles(ParticleTypes.BUBBLE_POP,
+                            cx + Math.cos(ang + 0.4D) * (ringR * 0.65D), cy + 0.5D, cz + Math.sin(ang + 0.4D) * (ringR * 0.65D),
+                            1, 0.2D, 0.2D, 0.2D, 0.03D);
+                }
             }
             if (this.maelstromTicks % 4 == 0) {
                 spawnSlashArc(sl, cx, cy + 0.15D, cz, ringR * 0.98D, baseAngle * 1.6D, Math.PI * 0.8D);
@@ -1235,10 +1258,12 @@ public class RiftKrakenEntity extends Monster {
                         SoundSource.HOSTILE, 1.05F, 0.82F);
                 sl.playSound(null, this.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(),
                         SoundSource.HOSTILE, 0.9F, 0.7F);
-                sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, cx, cy + 0.5D, cz, 2, 0.6D, 0.6D, 0.6D, 0.0D);
-                sl.sendParticles(ParticleTypes.SQUID_INK, cx, cy + 0.5D, cz, 50, 3.2D, 1.8D, 3.2D, 0.2D);
+                sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, cx, cy + 0.5D, cz, 1, 0.6D, 0.6D, 0.6D, 0.0D);
+                sl.sendParticles(PURPLE_DUST, cx, cy + 0.5D, cz, 18, 3.2D, 1.8D, 3.2D, 0.03D);
                 spawnVoidRing(sl, cx, cy + 0.2D, cz, 7.5D, this.tickCount * 0.3D, enraged);
                 spawnVoidBurst(sl, cx, cy + 0.5D, cz, 4.0D, 2.4F);
+                sendCombatFx(sl, 0, cx, cy + 0.4D, cz, this.getYRot(),
+                        enraged ? FX_CRIMSON : FX_PURPLE, 6.8F, 10.0F, 12);
                 sendCombatFx(sl, 1, cx, cy + 0.3D, cz, this.getYRot(),
                         enraged ? FX_CRIMSON : FX_PURPLE, 9.5F, 0.0F, 16);
                 sendCombatFx(sl, 2, cx, cy + 0.3D, cz, 0.0F, 0, 0.0F, 0.75F, 12);
@@ -1267,10 +1292,10 @@ public class RiftKrakenEntity extends Monster {
                 // Telegraph: contracting ring & upward surge
                 if (this.slamTicks % 3 == 0) {
                     double r = 3.0D + (this.slamTicks - 18) * 0.45D;
-                    spawnParticleRing(sl, ParticleTypes.DRAGON_BREATH, cx, cy, cz, r, 24);
-                    spawnParticleArc(sl, PURPLE_DUST, cx, cy + 0.1D, cz, r * 0.95D, 12,
+                    spawnParticleRing(sl, enraged ? ParticleTypes.CRIMSON_SPORE : PURPLE_DUST, cx, cy, cz, r, 14);
+                    spawnParticleArc(sl, PURPLE_DUST, cx, cy + 0.1D, cz, r * 0.95D, 8,
                             this.tickCount * 0.25D, Math.PI * 1.2D);
-                    spawnParticleArc(sl, DEEP_DUST, cx, cy - 0.05D, cz, r * 1.02D, 10,
+                    spawnParticleArc(sl, DEEP_DUST, cx, cy - 0.05D, cz, r * 1.02D, 6,
                             -this.tickCount * 0.22D, Math.PI);
                 }
             } else if (this.slamTicks == 18) {
@@ -1282,7 +1307,7 @@ public class RiftKrakenEntity extends Monster {
                         SoundSource.HOSTILE, 1.1F, 0.6F);
                 sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_TENTACLE_SLAM.get(),
                         SoundSource.HOSTILE, 1.1F, 0.7F);
-                sl.sendParticles(ParticleTypes.SPLASH, cx, cy + 0.5D, cz, 65, 3.0D, 0.8D, 3.0D, 0.25D);
+                sl.sendParticles(ParticleTypes.SPLASH, cx, cy + 0.5D, cz, 24, 3.0D, 0.8D, 3.0D, 0.18D);
                 spawnVoidRing(sl, cx, cy + 0.15D, cz, 3.4D, this.tickCount * 0.3D, enraged);
                 spawnSlashArc(sl, cx, cy + 0.4D, cz, 3.9D, this.tickCount * 0.35D, Math.PI * 1.5D);
                 spawnVoidBurst(sl, cx, cy + 0.45D, cz, 2.6D, 1.4F);
@@ -1295,13 +1320,13 @@ public class RiftKrakenEntity extends Monster {
                 this.slamRingRadius += enraged ? 0.85D : 0.68D;
                 double ringSpin = this.tickCount * 0.32D;
                 spawnParticleRing(sl, this.isEnraged() ? ParticleTypes.CRIMSON_SPORE : ParticleTypes.END_ROD,
-                        cx, cy + 0.15D, cz, this.slamRingRadius, 36);
-                spawnParticleRing(sl, ParticleTypes.PORTAL, cx, cy + 0.35D, cz, this.slamRingRadius * 0.72D, 24);
-                spawnParticleArc(sl, PURPLE_DUST, cx, cy + 0.22D, cz, this.slamRingRadius, 18,
+                        cx, cy + 0.15D, cz, this.slamRingRadius, 20);
+                spawnParticleRing(sl, DEEP_DUST, cx, cy + 0.35D, cz, this.slamRingRadius * 0.72D, 10);
+                spawnParticleArc(sl, PURPLE_DUST, cx, cy + 0.22D, cz, this.slamRingRadius, 12,
                         ringSpin, Math.PI * 1.25D);
-                spawnParticleArc(sl, DEEP_DUST, cx, cy + 0.05D, cz, this.slamRingRadius * 0.88D, 14,
+                spawnParticleArc(sl, DEEP_DUST, cx, cy + 0.05D, cz, this.slamRingRadius * 0.88D, 8,
                         ringSpin + Math.PI, Math.PI);
-                spawnParticleArc(sl, AIR_DUST, cx, cy + 0.42D, cz, this.slamRingRadius * 1.02D, 10,
+                spawnParticleArc(sl, AIR_DUST, cx, cy + 0.42D, cz, this.slamRingRadius * 1.02D, 6,
                         ringSpin + Math.PI * 0.5D, Math.PI * 0.6D);
 
                 AABB waveBox = new AABB(cx - this.slamRingRadius - 1.5D, cy - 2.0D, cz - this.slamRingRadius - 1.5D,
@@ -1372,18 +1397,18 @@ public class RiftKrakenEntity extends Monster {
                 sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_MAELSTROM.get(),
                         SoundSource.HOSTILE, 1.0F, 0.72F);
                 // Particle tether: violet core, deep dust sheath, air beads and bubbles
-                for (int i = 0; i < 18; i++) {
-                    double t = i / 17.0D;
+                for (int i = 0; i < 12; i++) {
+                    double t = i / 11.0D;
                     double x = Mth.lerp(t, this.getX(), target.getX());
                     double y = Mth.lerp(t, this.getY() + 1.4D, target.getY() + 1.0D);
                     double z = Mth.lerp(t, this.getZ(), target.getZ());
-                    sl.sendParticles(ParticleTypes.WITCH, x, y, z, 2, 0.08D, 0.08D, 0.08D, 0.04D);
+                    sl.sendParticles(ParticleTypes.WITCH, x, y, z, 1, 0.08D, 0.08D, 0.08D, 0.03D);
                     sl.sendParticles(PURPLE_DUST, x, y, z, 1, 0.05D, 0.05D, 0.05D, 0.0D);
                     sl.sendParticles(DEEP_DUST, x, y - 0.05D, z, 1, 0.06D, 0.06D, 0.06D, 0.0D);
                     if (i % 2 == 0) {
                         sl.sendParticles(AIR_DUST, x, y + 0.05D, z, 1, 0.03D, 0.03D, 0.03D, 0.0D);
                     }
-                    if (i > 12) {
+                    if (i > 8) {
                         sl.sendParticles(ParticleTypes.BUBBLE_POP, x, y, z, 1, 0.06D, 0.06D, 0.06D, 0.0D);
                     }
                 }
@@ -1392,6 +1417,8 @@ public class RiftKrakenEntity extends Monster {
                 sendCombatFx(sl, 3, this.getX(), this.getY() + 1.4D, this.getZ(),
                         this.getYRot(), enraged ? FX_CRIMSON : FX_PURPLE,
                         (float) Math.min(18.0D, target.distanceTo(this)), this.getXRot(), 12);
+                sendCombatFx(sl, 1, targetCenter.x, targetCenter.y, targetCenter.z,
+                        0.0F, enraged ? FX_CRIMSON : FX_PURPLE, 2.6F, 0.0F, 10);
                 Vec3 pull = this.position().subtract(target.position()).normalize().scale(enraged ? 1.35D : 1.15D);
                 target.setDeltaMovement(target.getDeltaMovement().add(pull.x, 0.2D, pull.z));
                 target.hurtMarked = true;
@@ -1451,13 +1478,14 @@ public class RiftKrakenEntity extends Monster {
         sl.playSound(null, mouth.x, mouth.y, mouth.z, ModSounds.KRAKEN_ROAR.get(),
                 SoundSource.HOSTILE, 0.55F, 1.0F + this.random.nextFloat() * 0.25F);
         sl.sendParticles(ParticleTypes.REVERSE_PORTAL, mouth.x, mouth.y, mouth.z,
-                10, 0.25D, 0.25D, 0.25D, 0.08D);
+                5, 0.25D, 0.25D, 0.25D, 0.06D);
         sl.sendParticles(PURPLE_DUST, mouth.x, mouth.y, mouth.z,
-                7, 0.2D, 0.2D, 0.2D, 0.0D);
+                4, 0.2D, 0.2D, 0.2D, 0.0D);
         sl.sendParticles(DEEP_DUST, mouth.x, mouth.y, mouth.z,
-                5, 0.18D, 0.18D, 0.18D, 0.0D);
-        sl.sendParticles(ParticleTypes.SQUID_INK, mouth.x, mouth.y, mouth.z,
-                3, 0.15D, 0.15D, 0.15D, 0.02D);
+                3, 0.18D, 0.18D, 0.18D, 0.0D);
+        float orbYaw = (float) (Mth.atan2(vel.z, vel.x) * (180.0D / Math.PI)) - 90.0F;
+        sendCombatFx(sl, 0, mouth.x, mouth.y, mouth.z, orbYaw,
+                enraged ? FX_CRIMSON : FX_PURPLE, 2.4F, 0.0F, 8);
     }
 
     private void tickRiftOrbs(ServerLevel sl) {
@@ -1477,16 +1505,16 @@ public class RiftKrakenEntity extends Monster {
             }
 
             orb.pos = orb.pos.add(orb.vel);
-            sl.sendParticles(ParticleTypes.DRAGON_BREATH, orb.pos.x, orb.pos.y, orb.pos.z,
-                    2, 0.08D, 0.08D, 0.08D, 0.01D);
-            sl.sendParticles(ParticleTypes.END_ROD, orb.pos.x, orb.pos.y, orb.pos.z,
-                    1, 0.04D, 0.04D, 0.04D, 0.005D);
             sl.sendParticles(PURPLE_DUST, orb.pos.x, orb.pos.y, orb.pos.z,
                     1, 0.06D, 0.06D, 0.06D, 0.0D);
+            if (orb.age % 2 == 0) {
+                sl.sendParticles(ParticleTypes.REVERSE_PORTAL, orb.pos.x, orb.pos.y, orb.pos.z,
+                        1, 0.05D, 0.05D, 0.05D, 0.02D);
+                sl.sendParticles(ParticleTypes.END_ROD, orb.pos.x, orb.pos.y, orb.pos.z,
+                        1, 0.04D, 0.04D, 0.04D, 0.005D);
+            }
             if (orb.age % 3 == 0) {
                 sl.sendParticles(DEEP_DUST, orb.pos.x, orb.pos.y, orb.pos.z,
-                        1, 0.05D, 0.05D, 0.05D, 0.0D);
-                sl.sendParticles(ParticleTypes.BUBBLE_POP, orb.pos.x, orb.pos.y, orb.pos.z,
                         1, 0.05D, 0.05D, 0.05D, 0.0D);
             }
 
@@ -1507,7 +1535,7 @@ public class RiftKrakenEntity extends Monster {
 
             if (hit || orb.age >= orb.maxAge) {
                 sl.sendParticles(ParticleTypes.WITCH, orb.pos.x, orb.pos.y, orb.pos.z,
-                        14, 0.35D, 0.35D, 0.35D, 0.09D);
+                        6, 0.35D, 0.35D, 0.35D, 0.06D);
                 spawnVoidBurst(sl, orb.pos.x, orb.pos.y, orb.pos.z, 1.0D, 0.75F);
                 sendCombatFx(sl, 4, orb.pos.x, orb.pos.y, orb.pos.z,
                         this.getYRot(), this.isEnraged() ? FX_CRIMSON : FX_PURPLE, 1.8F, 0.0F, 7);
@@ -1537,6 +1565,11 @@ public class RiftKrakenEntity extends Monster {
         sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_MAELSTROM.get(),
                 SoundSource.HOSTILE, 0.9F, 0.85F);
         BlockPos origin = this.anchorPos != null ? this.anchorPos : this.blockPosition();
+        double ox = origin.getX() + 0.5D;
+        double oy = origin.getY() + 2.0D;
+        double oz = origin.getZ() + 0.5D;
+        sendCombatFx(sl, 1, ox, oy, oz, this.getYRot(), FX_CRIMSON, 5.0F, 0.0F, 14);
+        sendCombatFx(sl, 2, ox, oy, oz, 0.0F, 0, 0.0F, 0.3F, 10);
         for (int i = 0; i < toSpawn; i++) {
             double ang = this.random.nextDouble() * Math.PI * 2.0D;
             double sx = origin.getX() + 0.5D + Math.cos(ang) * 8.5D;
@@ -1547,8 +1580,10 @@ public class RiftKrakenEntity extends Monster {
                 piranha.moveTo(sx, sy, sz, this.random.nextFloat() * 360.0F, 0.0F);
                 sl.addFreshEntity(piranha);
                 sl.sendParticles(ParticleTypes.REVERSE_PORTAL, sx, sy + 0.3D, sz,
-                        18, 0.45D, 0.45D, 0.45D, 0.12D);
+                        8, 0.45D, 0.45D, 0.45D, 0.10D);
                 spawnVoidBurst(sl, sx, sy + 0.3D, sz, 0.9D, 0.7F);
+                sendCombatFx(sl, 1, sx, sy + 0.3D, sz, this.getYRot(),
+                        FX_CRIMSON, 2.4F, 0.0F, 10);
             }
         }
     }
@@ -1571,31 +1606,29 @@ public class RiftKrakenEntity extends Monster {
     /** Layered dust/portal ring matching the Void-Trench Sabre's void look. */
     private static void spawnVoidRing(ServerLevel sl, double cx, double cy, double cz, double radius,
                                       double rotation, boolean enraged) {
-        spawnParticleRing(sl, enraged ? ParticleTypes.CRIMSON_SPORE : PURPLE_DUST, cx, cy, cz, radius, 30);
-        spawnParticleRing(sl, DEEP_DUST, cx, cy - 0.08D, cz, radius * 0.82D, 22);
-        spawnParticleArc(sl, ParticleTypes.END_ROD, cx, cy + 0.12D, cz, radius * 1.04D, 10,
+        spawnParticleRing(sl, enraged ? ParticleTypes.CRIMSON_SPORE : PURPLE_DUST, cx, cy, cz, radius, 16);
+        spawnParticleRing(sl, DEEP_DUST, cx, cy - 0.08D, cz, radius * 0.82D, 10);
+        spawnParticleArc(sl, ParticleTypes.END_ROD, cx, cy + 0.12D, cz, radius * 1.04D, 6,
                 rotation, Math.PI * 0.9D);
-        spawnParticleArc(sl, ParticleTypes.REVERSE_PORTAL, cx, cy + 0.05D, cz, radius * 0.92D, 12,
+        spawnParticleArc(sl, ParticleTypes.REVERSE_PORTAL, cx, cy + 0.05D, cz, radius * 0.92D, 6,
                 rotation + Math.PI, Math.PI * 0.7D);
     }
 
     /** Slash crescent: bright outer arc plus a thin inner trail. */
     private static void spawnSlashArc(ServerLevel sl, double cx, double cy, double cz, double radius,
                                       double rotation, double sweep) {
-        spawnParticleArc(sl, ParticleTypes.SWEEP_ATTACK, cx, cy, cz, radius, 7, rotation, sweep);
-        spawnParticleArc(sl, PURPLE_DUST, cx, cy + 0.08D, cz, radius * 0.94D, 20, rotation, sweep);
-        spawnParticleArc(sl, DEEP_DUST, cx, cy - 0.06D, cz, radius * 0.78D, 14, rotation, sweep);
-        spawnParticleArc(sl, AIR_DUST, cx, cy + 0.16D, cz, radius * 1.02D, 10, rotation, sweep);
+        spawnParticleArc(sl, ParticleTypes.SWEEP_ATTACK, cx, cy, cz, radius, 4, rotation, sweep);
+        spawnParticleArc(sl, PURPLE_DUST, cx, cy + 0.08D, cz, radius * 0.94D, 12, rotation, sweep);
+        spawnParticleArc(sl, DEEP_DUST, cx, cy - 0.06D, cz, radius * 0.78D, 8, rotation, sweep);
+        spawnParticleArc(sl, AIR_DUST, cx, cy + 0.16D, cz, radius * 1.02D, 6, rotation, sweep);
     }
 
     /** Focused void burst echoing the Sabre's Void Execution hit. */
     private static void spawnVoidBurst(ServerLevel sl, double x, double y, double z, double spread, float power) {
-        sl.sendParticles(ParticleTypes.SQUID_INK, x, y, z, (int) (18 * power), spread * 0.5D, spread * 0.4D, spread * 0.5D, 0.08D);
-        sl.sendParticles(ParticleTypes.REVERSE_PORTAL, x, y, z, (int) (26 * power), spread * 0.4D, spread * 0.45D, spread * 0.4D, 0.18D);
-        sl.sendParticles(PURPLE_DUST, x, y, z, (int) (16 * power), spread * 0.5D, spread * 0.4D, spread * 0.5D, 0.02D);
-        sl.sendParticles(DEEP_DUST, x, y, z, (int) (12 * power), spread * 0.55D, spread * 0.35D, spread * 0.55D, 0.01D);
-        sl.sendParticles(AIR_DUST, x, y, z, (int) (10 * power), spread * 0.35D, spread * 0.35D, spread * 0.35D, 0.0D);
-        sl.sendParticles(ParticleTypes.BUBBLE_POP, x, y, z, (int) (10 * power), spread * 0.4D, spread * 0.3D, spread * 0.4D, 0.02D);
+        sl.sendParticles(PURPLE_DUST, x, y, z, Math.max(4, (int) (8 * power)), spread * 0.5D, spread * 0.4D, spread * 0.5D, 0.02D);
+        sl.sendParticles(DEEP_DUST, x, y, z, Math.max(3, (int) (6 * power)), spread * 0.55D, spread * 0.35D, spread * 0.55D, 0.01D);
+        sl.sendParticles(AIR_DUST, x, y, z, Math.max(2, (int) (5 * power)), spread * 0.35D, spread * 0.35D, spread * 0.35D, 0.0D);
+        sl.sendParticles(ParticleTypes.REVERSE_PORTAL, x, y, z, Math.max(3, (int) (8 * power)), spread * 0.4D, spread * 0.45D, spread * 0.4D, 0.10D);
     }
 
     private void tickCoordinatedTentacles(ServerLevel sl) {

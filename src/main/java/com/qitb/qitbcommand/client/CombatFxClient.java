@@ -377,6 +377,10 @@ public class CombatFxClient {
                         renderDashStreak(buf, mat, fx, partial);
                         drew = true;
                     }
+                    case 15 -> {
+                        renderCrescentSlashRibbon(buf, mat, fx, partial);
+                        drew = true;
+                    }
                 }
             }
             if (drew) {
@@ -466,6 +470,10 @@ public class CombatFxClient {
     private static final int VOID_BLACK = 0x14101C;
     private static final int DEEP_VIOLET = 0x5E3490;
     private static final int PALE_VIOLET = 0xF0C8F8;
+    private static final int RIBBON_DEEP_PURPLE = 0x3A1466;
+    private static final int RIBBON_VIOLET = 0x7C3AED;
+    private static final int RIBBON_CYAN = 0x6EF5EB;
+    private static final int RIBBON_WHITE_CYAN = 0xEAFFFF;
 
     /** Crescent that flies along the look direction. fx.intensity carries the pitch, fx.scale the reach. */
     private static void renderRiftWave(BufferBuilder buf, Matrix4f mat, Fx fx, float partial) {
@@ -563,6 +571,77 @@ public class CombatFxClient {
             double r = fx.scale * 1.4 * Math.sqrt(k);
             ring(buf, mat, c, x, z, r, 0.35 * (1.0f - k), PALE_VIOLET, 1.0f - k);
             ring(buf, mat, c, x, z, r * 0.7, 0.5 * (1.0f - k), VOID_BLACK, 0.8f * (1.0f - k));
+        }
+    }
+
+    /** Sweeping crescent ribbon: deep-purple outer rim, electric inner edge, white-cyan leading tip. */
+    private static void renderCrescentSlashRibbon(BufferBuilder buf, Matrix4f mat, Fx fx, float partial) {
+        float t = Mth.clamp((fx.age + partial) / fx.duration, 0.0f, 1.0f);
+        float ease = 1.0f - (float) Math.pow(1.0f - t, 3.0f);
+        float fade = t < 0.14f ? t / 0.14f
+                : (float) Math.pow(1.0f - (t - 0.14f) / 0.86f, 1.65f);
+        float alphaCap = 0.62f * fade;
+        if (alphaCap <= 0.002f) {
+            return;
+        }
+        Vec3 origin = new Vec3(fx.x, fx.y, fx.z);
+        Vec3 fwd = Vec3.directionFromRotation(0.0f, fx.yaw);
+        if (fwd.lengthSqr() < 1.0E-4) {
+            fwd = new Vec3(0.0, 0.0, 1.0);
+        }
+        fwd = fwd.normalize();
+        Vec3 side = new Vec3(-fwd.z, 0.0, fwd.x);
+        Vec3 up = new Vec3(0.0, 1.0, 0.0);
+        float tilt = (float) Math.toRadians(Mth.clamp(fx.intensity, -55.0f, 55.0f));
+        Vec3 tiltedSide = side.scale(Mth.cos(tilt)).add(up.scale(Mth.sin(tilt)));
+        Vec3 center = origin.add(fwd.scale(fx.scale * 0.28 * ease)).add(up.scale(0.05));
+        float reach = fx.scale * (0.82f + 0.18f * ease);
+        float width = Math.max(0.32f, fx.scale * 0.23f);
+        float span = (float) Math.toRadians(150.0);
+        float head = 1.0f - (float) Math.pow(1.0f - Math.min(1.0f, t / 0.62f), 2.2f);
+        float start = -span * 0.5f;
+        float end = start + span * head;
+        int accent = fx.color != 0 ? fx.color : RIBBON_CYAN;
+        int segs = 22;
+        for (int i = 0; i < segs; i++) {
+            float a0 = start + span * i / segs;
+            float a1 = start + span * (i + 1) / segs;
+            if (a0 >= end) {
+                break;
+            }
+            float a1c = Math.min(a1, end);
+            float k0 = (float) i / segs;
+            float k1 = (a1c - start) / span;
+            float w0 = width * (float) Math.sin(Math.PI * Mth.clamp(k0, 0.0f, 1.0f));
+            float w1 = width * (float) Math.sin(Math.PI * Mth.clamp(k1, 0.0f, 1.0f));
+            Vec3 d0 = fwd.scale(Math.cos(a0)).add(tiltedSide.scale(Math.sin(a0)));
+            Vec3 d1 = fwd.scale(Math.cos(a1c)).add(tiltedSide.scale(Math.sin(a1c)));
+            Vec3 outer0 = center.add(d0.scale(reach));
+            Vec3 outer1 = center.add(d1.scale(reach));
+            Vec3 mid0 = center.add(d0.scale(reach - w0 * 0.55));
+            Vec3 mid1 = center.add(d1.scale(reach - w1 * 0.55));
+            Vec3 inner0 = center.add(d0.scale(reach - w0));
+            Vec3 inner1 = center.add(d1.scale(reach - w1));
+            band(buf, mat, outer0, outer1, mid0, mid1,
+                    RIBBON_DEEP_PURPLE, alphaCap * 0.94f, RIBBON_VIOLET, alphaCap * 0.70f);
+            band(buf, mat, mid0, mid1, inner0, inner1,
+                    RIBBON_VIOLET, alphaCap * 0.72f, accent, alphaCap * 0.80f);
+        }
+        // Bright white-cyan leading tip at the forward edge of the sweep.
+        if (head > 0.02f) {
+            float tipStart = Math.max(start, end - span * 0.07f);
+            float kt0 = (tipStart - start) / span;
+            float kt1 = (end - start) / span;
+            float w0 = width * (float) Math.sin(Math.PI * Mth.clamp(kt0, 0.0f, 1.0f));
+            float w1 = width * (float) Math.sin(Math.PI * Mth.clamp(kt1, 0.0f, 1.0f));
+            Vec3 d0 = fwd.scale(Math.cos(tipStart)).add(tiltedSide.scale(Math.sin(tipStart)));
+            Vec3 d1 = fwd.scale(Math.cos(end)).add(tiltedSide.scale(Math.sin(end)));
+            Vec3 outer0 = center.add(d0.scale(reach));
+            Vec3 outer1 = center.add(d1.scale(reach));
+            Vec3 inner0 = center.add(d0.scale(reach - w0));
+            Vec3 inner1 = center.add(d1.scale(reach - w1));
+            band(buf, mat, outer0, outer1, inner0, inner1,
+                    RIBBON_WHITE_CYAN, alphaCap, RIBBON_CYAN, alphaCap * 0.52f);
         }
     }
 

@@ -1,5 +1,6 @@
 package com.qitb.qitbcommand;
 
+import com.qitb.qitbcommand.worldgen.RiftVaultSavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -55,6 +56,15 @@ public class VaultSealLockBlock extends Block {
         if (!state.getValue(UNLOCKED) && stack.is(ModItems.KRAKEN_VAULT_KEY.get())) {
             if (!level.isClientSide) {
                 level.setBlock(pos, state.setValue(UNLOCKED, true), 3);
+
+                if (level instanceof ServerLevel sl) {
+                    RiftVaultSavedData vaultData = RiftVaultSavedData.get(sl);
+                    RiftVaultSavedData.VaultEntry entry = vaultData.findNearestEntry(pos, 24.0D);
+                    if (entry != null) {
+                        entry.setUnlocked(true);
+                        vaultData.setDirty();
+                    }
+                }
 
                 for (int dx = -16; dx <= 16; dx++) {
                     for (int dy = -10; dy <= 10; dy++) {

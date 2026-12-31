@@ -16,7 +16,9 @@
       "conditions": {
         "items": [
           {
-            "items": "qitbcommand:unlock_vault_seal"
+            "items": [
+              "qitbcommand:kraken_vault_key"
+            ]
           }
         ]
       }

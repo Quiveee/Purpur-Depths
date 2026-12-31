@@ -7,6 +7,7 @@ import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterials;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -38,6 +39,22 @@ public class ModItems {
     public static final DeferredItem<Item> RECALL_BEACON = ITEMS.register(
             "recall_beacon",
             () -> new RecallBeaconItem(new Item.Properties().stacksTo(1))
+    );
+
+    public static final DeferredItem<Item> PYLON_BEACON = ITEMS.register(
+            "pylon_beacon",
+            () -> new RecallBeaconItem(
+                    new Item.Properties().stacksTo(1).rarity(Rarity.RARE),
+                    RecallBeaconItem.Variant.PYLON
+            )
+    );
+
+    public static final DeferredItem<Item> DEEP_RECALL = ITEMS.register(
+            "deep_recall",
+            () -> new RecallBeaconItem(
+                    new Item.Properties().stacksTo(1).rarity(Rarity.RARE),
+                    RecallBeaconItem.Variant.DEEP
+            )
     );
 
     public static final DeferredItem<Item> SURVEY_SEXTANT = ITEMS.register(
@@ -156,7 +173,22 @@ public class ModItems {
 
     public static final DeferredItem<Item> BRINE_FLASK = ITEMS.register(
             "brine_flask",
-            BrineFlaskItem::new
+            () -> new BrineFlaskItem(BrineFlaskItem.Variant.BASE)
+    );
+
+    public static final DeferredItem<Item> BRINE_FLASK_VISION = ITEMS.register(
+            "brine_flask_vision",
+            () -> new BrineFlaskItem(BrineFlaskItem.Variant.VISION)
+    );
+
+    public static final DeferredItem<Item> BRINE_FLASK_VIGOR = ITEMS.register(
+            "brine_flask_vigor",
+            () -> new BrineFlaskItem(BrineFlaskItem.Variant.VIGOR)
+    );
+
+    public static final DeferredItem<Item> BRINE_FLASK_DEEP = ITEMS.register(
+            "brine_flask_deep",
+            () -> new BrineFlaskItem(BrineFlaskItem.Variant.DEEP)
     );
 
     public static final DeferredItem<Item> TIDEHOOK_GRAPPLE = ITEMS.register(

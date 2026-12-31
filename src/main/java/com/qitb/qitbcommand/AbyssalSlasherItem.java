@@ -1,5 +1,6 @@
 package com.qitb.qitbcommand;
 
+import com.qitb.qitbcommand.network.CombatFxPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -21,7 +22,9 @@ import net.minecraft.world.item.Tiers;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
 
@@ -30,6 +33,8 @@ public class AbyssalSlasherItem extends SwordItem {
     public static final int SURGE_COOLDOWN_TICKS = 200;  // 10s
     private static final String CLEAVE_READY = "qitb_slasher_cleave_ready";
     private static final String SURGE_READY = "qitb_slasher_surge_ready";
+    private static final String LAST_CAST = "qitb_slasher_last_cast";
+    private static final String LAST_SWING = "qitb_slasher_last_swing";
 
     public AbyssalSlasherItem(Properties properties) {
         // Netherite base: 1 (player) + 4 (netherite) + 4 = 9 attack damage; 4.0 - 2.4 = 1.6 attack speed
@@ -60,6 +65,7 @@ public class AbyssalSlasherItem extends SwordItem {
         }
 
         data.putLong(key, now + cooldown);
+        data.putLong(LAST_CAST, now);
         ServerLevel sl = sp.serverLevel();
         if (surge) {
             castTrenchSurge(sl, sp);
@@ -71,7 +77,39 @@ public class AbyssalSlasherItem extends SwordItem {
         return InteractionResultHolder.consume(stack);
     }
 
+    @Override
+    public boolean onEntitySwing(ItemStack stack, LivingEntity entity) {
+        if (entity instanceof ServerPlayer sp) {
+            CompoundTag data = sp.getPersistentData();
+            long now = sp.level().getGameTime();
+            long sinceSwing = now - data.getLong(LAST_SWING);
+            if (sinceSwing >= 0 && sinceSwing < 4) {
+                return false;
+            }
+            if (now - data.getLong(LAST_CAST) <= 1) {
+                return false;
+            }
+            if (sp.pick(sp.blockInteractionRange(), 0.0F, false).getType() == HitResult.Type.BLOCK) {
+                return false;
+            }
+            data.putLong(LAST_SWING, now);
+            float tilt = sp.getRandom().nextBoolean() ? 18.0F : -18.0F;
+            sendCrescent(sp.serverLevel(), sp, 4.4F, 8, tilt);
+        }
+        return false;
+    }
+
+    private static void sendCrescent(ServerLevel sl, ServerPlayer sp, float scale, int ticks, float tilt) {
+        double x = sp.getX();
+        double y = sp.getY() + sp.getEyeHeight() * 0.75D;
+        double z = sp.getZ();
+        PacketDistributor.sendToPlayersNear(sl, null, x, y, z, 30.0D,
+                new CombatFxPayload(SabreCombat.CRESCENT_FX, x, y, z, sp.getYRot(),
+                        SabreCombat.CRESCENT_COLOR_PURPLE, scale, tilt, ticks));
+    }
+
     private static void castAbyssalCleave(ServerLevel sl, ServerPlayer sp) {
+        sendCrescent(sl, sp, 5.6F, 9, 12.0F);
         Vec3 eye = sp.getEyePosition();
         Vec3 look = sp.getLookAngle().normalize();
         for (double d = 1.5D; d <= 10.0D; d += 0.6D) {
@@ -95,6 +133,7 @@ public class AbyssalSlasherItem extends SwordItem {
     }
 
     private static void castTrenchSurge(ServerLevel sl, ServerPlayer sp) {
+        sendCrescent(sl, sp, 6.4F, 10, 6.0F);
         Vec3 origin = sp.position().add(0.0D, 0.8D, 0.0D);
         for (int i = 0; i < 36; i++) {
             double a = (Math.PI * 2.0D * i) / 36.0D;

@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.BossEvent;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -100,6 +101,21 @@ public class ModEvents {
             }
 
             if (doBarRefresh) {
+                boolean nearAltar = false;
+                for (RiftAltarBlock.AltarKey altarKey : RiftAltarBlock.getActiveAltars()) {
+                    if (altarKey.dimension().equals(sp.serverLevel().dimension())) {
+                        BlockPos altarPos = BlockPos.of(altarKey.posLong());
+                        if (sp.blockPosition().distSqr(altarPos) <= 26.0 * 26.0) {
+                            nearAltar = true;
+                            BossBarManager.updateAltar(sp, "Rift Altar Awakening — 100%", BossEvent.BossBarColor.PURPLE, 1.0f);
+                            break;
+                        }
+                    }
+                }
+                if (!nearAltar) {
+                    BossBarManager.removeAltar(sp);
+                }
+
                 ResourceKey<Biome> desolateRiftsKey = ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(QitBCommandMod.MODID, "desolate_rifts"));
                 var biome = sp.serverLevel().getBiome(sp.blockPosition());
                 if (moved && biome.is(desolateRiftsKey)) {

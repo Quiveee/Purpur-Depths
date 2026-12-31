@@ -78,36 +78,21 @@ public class SunkenRelayBlock extends Block implements SimpleWaterloggedBlock {
                                                Player player, BlockHitResult hit) {
         if (!level.isClientSide && player instanceof ServerPlayer sp) {
             ServerLevel sl = sp.serverLevel();
-            sl.playSound(null, pos, SoundEvents.CONDUIT_ACTIVATE, SoundSource.BLOCKS, 1.0f, 1.0f);
-            sl.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.8f, 1.3f);
-            sl.sendParticles(ParticleTypes.GLOW, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5, 26, 0.6, 0.6, 0.6, 0.05);
-            sl.destroyBlock(pos, false);
+            sl.playSound(null, pos, SoundEvents.CONDUIT_ACTIVATE, SoundSource.BLOCKS, 0.9f, 1.2f);
+            sl.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.7f, 1.4f);
+            sl.sendParticles(ParticleTypes.GLOW, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5, 24, 0.5, 0.5, 0.5, 0.04);
+            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5, 16, 0.4, 0.4, 0.4, 0.06);
 
-            sp.giveExperiencePoints(80);
-            give(sp, new ItemStack(ModItems.CAPTAINS_LOG.get()));
-            give(sp, new ItemStack(Items.DIAMOND, 2 + RNG.nextInt(3)));
-            give(sp, new ItemStack(Items.IRON_INGOT, 8 + RNG.nextInt(9)));
-            give(sp, new ItemStack(Items.COPPER_INGOT, 12 + RNG.nextInt(12)));
-            give(sp, new ItemStack(Items.REDSTONE, 14 + RNG.nextInt(10)));
-            give(sp, new ItemStack(Items.PRISMARINE_CRYSTALS, 6 + RNG.nextInt(6)));
+            int connected = 0;
+            try {
+                var snap = com.qitb.qitbcommand.worldgen.RiftBuoySavedData.getConnectedNetwork(sl, pos);
+                if (snap != null && snap.nodes() != null) {
+                    connected = Math.max(0, snap.nodes().size() - 1);
+                }
+            } catch (Exception ignored) {}
 
-            int rare = RNG.nextInt(100);
-            if (rare < 35) {
-                give(sp, new ItemStack(ModItems.TIDEBREAKER.get()));
-                sp.sendSystemMessage(Component.literal("[Sunken Relay] Signal decoded! Recovered the TIDEBREAKER!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
-            } else if (rare < 60) {
-                give(sp, new ItemStack(ModItems.RECALL_BEACON.get()));
-                sp.sendSystemMessage(Component.literal("[Sunken Relay] Signal decoded! Salvaged an Emergency Recall Beacon!").withStyle(ChatFormatting.GOLD));
-            } else if (rare < 75) {
-                give(sp, new ItemStack(ModItems.ABYSSAL_CHARM.get()));
-                sp.sendSystemMessage(Component.literal("[Sunken Relay] Signal decoded! Salvaged an Abyssal Dive Charm!").withStyle(ChatFormatting.AQUA));
-            } else if (rare < 88) {
-                give(sp, new ItemStack(Items.HEART_OF_THE_SEA, 1));
-                sp.sendSystemMessage(Component.literal("[Sunken Relay] Signal decoded! Recovered a Heart of the Sea!").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
-            } else {
-                give(sp, new ItemStack(Items.GOLDEN_APPLE, 2));
-                sp.sendSystemMessage(Component.literal("[Sunken Relay] Black-box decoded! Recovered high-value relay salvage.").withStyle(ChatFormatting.AQUA));
-            }
+            sp.displayClientMessage(
+                    Component.literal("§b✦ Sunken Relay Signal Booster Active §f| Range Boost: 72m | Nodes: " + connected), true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

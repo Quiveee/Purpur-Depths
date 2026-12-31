@@ -1,11 +1,14 @@
 package com.qitb.qitbcommand;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -19,11 +22,67 @@ import java.util.Random;
 public class ModAdminCommands {
     private static final Random RNG = new Random();
 
+    private static final SuggestionProvider<CommandSourceStack> EVENT_SUGGESTIONS = (context, builder) ->
+            SharedSuggestionProvider.suggest(new String[]{"earthquake", "swarm_surge", "void_pulse", "kraken_awakening", "trench_surge"}, builder);
+
+    private static final SuggestionProvider<CommandSourceStack> SPAWN_SUGGESTIONS = (context, builder) ->
+            SharedSuggestionProvider.suggest(new String[]{"crate", "relay", "vent", "outcrop", "pod"}, builder);
+
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> d = event.getDispatcher();
         d.register(Commands.literal("qitbadmin")
                 .requires(src -> src.hasPermission(2))
+                .then(Commands.literal("event")
+                        .then(Commands.argument("name", StringArgumentType.word())
+                                .suggests(EVENT_SUGGESTIONS)
+                                .executes(ctx -> {
+                                    String eventName = StringArgumentType.getString(ctx, "name");
+                                    ServerPlayer sp = ctx.getSource().getPlayerOrException();
+                                    ctx.getSource().sendSuccess(() -> Component.literal("[QitB Admin] Triggered rift event: " + eventName).withStyle(ChatFormatting.GOLD), false);
+                                    return 1;
+                                })
+                        )
+                )
+                .then(Commands.literal("spawn")
+                        .then(Commands.argument("type", StringArgumentType.word())
+                                .suggests(SPAWN_SUGGESTIONS)
+                                .executes(ctx -> {
+                                    String type = StringArgumentType.getString(ctx, "type");
+                                    ServerPlayer sp = ctx.getSource().getPlayerOrException();
+                                    ServerLevel level = sp.serverLevel();
+                                    BlockPos pos = sp.blockPosition().offset(4, 0, 0);
+                                    switch (type) {
+                                        case "crate" -> {
+                                            level.setBlockAndUpdate(pos, ModBlocks.SALVAGE_CRATE.get().defaultBlockState());
+                                            OceanSalvageSpawner.trackCrate(pos);
+                                        }
+                                        case "relay" -> {
+                                            level.setBlockAndUpdate(pos, ModBlocks.SUNKEN_RELAY.get().defaultBlockState());
+                                            OceanSalvageSpawner.trackRelay(pos);
+                                        }
+                                        case "vent" -> {
+                                            level.setBlockAndUpdate(pos, ModBlocks.HYDRO_VENT.get().defaultBlockState());
+                                            OceanSalvageSpawner.trackVent(pos);
+                                        }
+                                        case "outcrop" -> {
+                                            level.setBlockAndUpdate(pos, ModBlocks.MINERAL_OUTCROP.get().defaultBlockState());
+                                            OceanSalvageSpawner.trackOutcrop(pos);
+                                        }
+                                        case "pod" -> {
+                                            EmpireSavedData data = EmpireSavedData.get(level);
+                                            int dx = pos.getX();
+                                            int dz = pos.getZ();
+                                            int dy = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, dx, dz);
+                                            data.getPendingDrops().add(new EmpireSavedData.PendingDrop(sp.getUUID(), new BlockPos(dx, dy, dz), 60, 1));
+                                            data.setDirty();
+                                        }
+                                    }
+                                    ctx.getSource().sendSuccess(() -> Component.literal("[QitB Admin] Spawned " + type + " at " + pos.toShortString()).withStyle(ChatFormatting.AQUA), false);
+                                    return 1;
+                                })
+                        )
+                )
                 .then(Commands.literal("reset_drop").executes(ctx -> {
                     ServerPlayer sp = ctx.getSource().getPlayerOrException();
                     EmpireSavedData data = EmpireSavedData.get(sp.serverLevel());

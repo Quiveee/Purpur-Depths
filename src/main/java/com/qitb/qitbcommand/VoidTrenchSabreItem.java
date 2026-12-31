@@ -110,6 +110,17 @@ public class VoidTrenchSabreItem extends SwordItem {
         data.putLong(LAST_WHOOSH, now);
         sp.level().playSound(null, sp.blockPosition(), ModSounds.SABRE_SWING.get(), SoundSource.PLAYERS,
                 0.7F, 0.94F + sp.getRandom().nextFloat() * 0.14F);
+        float tilt = sp.getRandom().nextBoolean() ? 16.0F : -16.0F;
+        sendCrescent(sp, SabreCombat.CRESCENT_MELEE_SCALE, SabreCombat.CRESCENT_MELEE_TICKS, tilt);
+    }
+
+    private static void sendCrescent(ServerPlayer sp, float scale, int ticks, float tilt) {
+        double x = sp.getX();
+        double y = sp.getY() + sp.getEyeHeight() * 0.75D;
+        double z = sp.getZ();
+        PacketDistributor.sendToPlayersNear(sp.serverLevel(), null, x, y, z, 28.0D,
+                new CombatFxPayload(SabreCombat.CRESCENT_FX, x, y, z, sp.getYRot(),
+                        SabreCombat.CRESCENT_COLOR_CYAN, scale, tilt, ticks));
     }
 
     @Override
@@ -153,10 +164,14 @@ public class VoidTrenchSabreItem extends SwordItem {
         data.putLong(LAST_CAST, now);
         if (dash) {
             SabreEffectManager.startDash(sp.serverLevel(), sp);
+            sendCrescent(sp, SabreCombat.CRESCENT_DASH_SCALE, SabreCombat.CRESCENT_FINISHER_TICKS, 10.0F);
         } else {
             data.putInt(COMBO_CAST, step + 1);
             data.putLong(COMBO_AT, now);
             SabreEffectManager.castSiphon(sp.serverLevel(), sp, step);
+            boolean finisher = step >= SabreCombat.COMBO_STEPS - 1;
+            sendCrescent(sp, finisher ? SabreCombat.CRESCENT_FINISHER_SCALE : 4.0F,
+                    finisher ? SabreCombat.CRESCENT_FINISHER_TICKS : 8, finisher ? 24.0F : 14.0F);
         }
         sp.swing(hand, true);
         if (dash || step == 0) { // a whole combo costs the same durability as one rift

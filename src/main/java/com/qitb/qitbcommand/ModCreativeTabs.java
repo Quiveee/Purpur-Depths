@@ -30,6 +30,8 @@ public class ModCreativeTabs {
                         output.accept(ModItems.RIFT_SALVAGE_CRATE.get());
                         output.accept(ModItems.SUPPLY_FLARE_GUN.get());
                         output.accept(ModItems.RECALL_BEACON.get());
+                        output.accept(ModItems.PYLON_BEACON.get());
+                        output.accept(ModItems.DEEP_RECALL.get());
                         output.accept(ModItems.SURVEY_SEXTANT.get());
                         output.accept(ModItems.DRIFT_BOTTLE.get());
                         output.accept(ModItems.SUNKEN_RELAY.get());
@@ -73,6 +75,9 @@ public class ModCreativeTabs {
                         output.accept(ModItems.KELP_GRAZER_SPAWN_EGG.get());
                         output.accept(ModItems.KELP_SAC.get());
                         output.accept(ModItems.BRINE_FLASK.get());
+                        output.accept(ModItems.BRINE_FLASK_VISION.get());
+                        output.accept(ModItems.BRINE_FLASK_VIGOR.get());
+                        output.accept(ModItems.BRINE_FLASK_DEEP.get());
                         output.accept(ModItems.TIDEHOOK_GRAPPLE.get());
                         output.accept(ModItems.ABYSSAL_REBREATHER.get());
                         output.accept(ModItems.THERMAL_FLARE.get());
