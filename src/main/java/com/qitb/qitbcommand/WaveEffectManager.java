@@ -15,8 +15,14 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -35,12 +41,97 @@ public class WaveEffectManager {
     private static final List<Effect> EFFECTS = new ArrayList<>();
     private static final Map<UUID, MarkEffect> MARKS = new HashMap<>();
 
-    public static void spawnWave(ServerLevel level, ServerPlayer owner, Vec3 start, Vec3 dir) {
-        EFFECTS.add(new WaveEffect(level, owner.getUUID(), start, dir));
+    public static void spawnWave(ServerLevel level, ServerPlayer owner, Vec3 start, Vec3 dir,
+                                 TidebreakerCombat.Wave wave) {
+        EFFECTS.add(new WaveEffect(level, owner.getUUID(), start, dir, wave));
     }
 
-    public static void spawnPressureRing(ServerLevel level, Vec3 center) {
-        EFFECTS.add(new PressureEffect(level, center));
+    /** Instant 360° hit around the caster, with the expanding ring and water column as visuals. */
+    public static void pressureBurst(ServerPlayer owner, TidebreakerCombat.Burst burst) {
+        ServerLevel level = owner.serverLevel();
+        EFFECTS.add(new PressureEffect(level, owner.position(), burst.radius()));
+        AABB box = owner.getBoundingBox().inflate(burst.radius(), 2.5, burst.radius());
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, ex -> canAffect(owner, ex))) {
+            Vec3 rel = e.position().subtract(owner.position());
+            if (rel.horizontalDistance() > burst.radius() + e.getBbWidth() * 0.5) {
+                continue;
+            }
+            strike(owner, e, new Vec3(rel.x, 0.0, rel.z).normalize(), burst.hit());
+        }
+    }
+
+    /** Parts mobs, turns projectiles away and launches the caster along their look. Touches no blocks. */
+    public static void hydroJet(ServerPlayer owner, TidebreakerCombat.Jet jet) {
+        ServerLevel level = owner.serverLevel();
+        Vec3 look = owner.getLookAngle();
+        Vec3 center = owner.getBoundingBox().getCenter();
+        AABB box = owner.getBoundingBox().inflate(jet.radius());
+
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, ex -> canAffect(owner, ex))) {
+            Vec3 rel = e.getBoundingBox().getCenter().subtract(center);
+            if (rel.length() > jet.radius() + e.getBbWidth() * 0.5) {
+                continue;
+            }
+            // Sideways off the jet's path, and a bit away from the caster
+            Vec3 aside = rel.subtract(look.scale(rel.dot(look))).normalize();
+            strike(owner, e, aside.add(rel.normalize()).normalize(), jet.hit());
+        }
+
+        for (Projectile shot : level.getEntitiesOfClass(Projectile.class, box, p -> canDeflect(owner, p))) {
+            Vec3 away = shot.position().subtract(center).normalize();
+            shot.setDeltaMovement(away.scale(shot.getDeltaMovement().length()));
+            shot.hasImpulse = true;
+            shot.hurtMarked = true;
+        }
+
+        for (int i = 0; i < 6; i++) {
+            Vec3 p = center.subtract(look.scale(i * 0.5));
+            level.sendParticles(ParticleTypes.BUBBLE, p.x, p.y, p.z, 10, 0.25, 0.25, 0.25, 0.15);
+        }
+
+        if (!owner.isPassenger()) {
+            owner.setDeltaMovement(look.scale(jet.boost()));
+            owner.hurtMarked = true; // sends the new velocity to the caster's own client
+            owner.resetFallDistance();
+        }
+    }
+
+    /** Spares the caster, their pets and allies, creative players, and players PvP rules protect. */
+    public static boolean canAffect(ServerPlayer owner, Entity target) {
+        if (target == owner || !target.isAlive() || target.isSpectator() || target.isInvulnerable()
+                || target instanceof ArmorStand || owner.isPassengerOfSameVehicle(target)) {
+            return false;
+        }
+        if (target instanceof OwnableEntity pet && owner.getUUID().equals(pet.getOwnerUUID())) {
+            return false;
+        }
+        if (target instanceof Player p) {
+            return !p.isCreative() && owner.canHarmPlayer(p);
+        }
+        return !owner.isAlliedTo(target);
+    }
+
+    private static boolean canDeflect(ServerPlayer owner, Projectile shot) {
+        Entity shooter = shot.getOwner();
+        if (shooter == owner || shot.getDeltaMovement().lengthSqr() < 0.01) {
+            return false; // own shots, and anything already stuck or resting
+        }
+        if (shooter instanceof Player p) {
+            return owner.canHarmPlayer(p);
+        }
+        return shooter == null || !owner.isAlliedTo(shooter);
+    }
+
+    private static void strike(ServerPlayer owner, LivingEntity target, Vec3 away, TidebreakerCombat.Hit hit) {
+        target.clearFire();
+        target.hurt(owner.serverLevel().damageSources().playerAttack(owner), hit.damage());
+        // push() ignores knockback resistance, so apply it here to keep bosses anchored
+        double give = Math.max(0.0, 1.0 - target.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+        target.push(away.x * hit.knockback() * give, (away.y * hit.knockback() + hit.lift()) * give,
+                away.z * hit.knockback() * give);
+        target.hurtMarked = true;
+        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                hit.slowTicks(), hit.slowLevel(), false, true));
     }
 
     public static void applyUndertowMark(ServerLevel level, LivingEntity target) {
@@ -140,22 +231,24 @@ public class WaveEffectManager {
     }
 
     private static final class WaveEffect extends Effect {
-        private static final int LIFE = 24;
-        private static final int COLUMNS = 9;
-        private static final double SPEED = 0.75;
+        private static final double SPACING = 0.7;
         private final UUID ownerId;
         private final Vec3 start;
         private final Vec3 dir;
         private final Vec3 right;
+        private final TidebreakerCombat.Wave wave;
+        private final double halfWidth;
         private final Set<UUID> hit = new HashSet<>();
 
-        WaveEffect(ServerLevel level, UUID ownerId, Vec3 start, Vec3 dir) {
+        WaveEffect(ServerLevel level, UUID ownerId, Vec3 start, Vec3 dir, TidebreakerCombat.Wave wave) {
             super(level);
             this.ownerId = ownerId;
             this.start = start;
             this.dir = dir;
             this.right = new Vec3(-dir.z, 0.0, dir.x);
-            for (int i = 0; i < COLUMNS; i++) {
+            this.wave = wave;
+            this.halfWidth = (wave.columns() / 2) * SPACING;
+            for (int i = 0; i < wave.columns(); i++) {
                 addPart(start, Blocks.PRISMARINE.defaultBlockState());
                 addPart(start, Blocks.BLUE_ICE.defaultBlockState());
                 addPart(start, Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState());
@@ -169,16 +262,18 @@ public class WaveEffectManager {
 
         @Override
         boolean tick() {
-            if (age > LIFE) {
+            // The wave dies with its caster's presence, so PvP rules can always be checked
+            ServerPlayer owner = level.getServer().getPlayerList().getPlayer(ownerId);
+            if (age > wave.lifeTicks() || owner == null || owner.serverLevel() != level) {
                 return false;
             }
-            double travelled = age * SPEED;
-            float envelope = Math.min(1.0F, age / 4.0F) * Math.min(1.0F, (LIFE - age + 1) / 6.0F);
+            double travelled = age * wave.speed();
+            float envelope = Math.min(1.0F, age / 4.0F) * Math.min(1.0F, (wave.lifeTicks() - age + 1) / 6.0F);
             float yaw = (float) Math.atan2(dir.x, dir.z);
-            for (int i = 0; i < COLUMNS; i++) {
-                double side = (i - COLUMNS / 2) * 0.7;
+            for (int i = 0; i < wave.columns(); i++) {
+                double side = (i - wave.columns() / 2) * SPACING;
                 double front = travelled - curve(side);
-                float h = (float) (2.0 + (1.0 - Math.abs(side) / 3.2) * 1.8) * envelope;
+                float h = (float) (2.0 + (1.0 - Math.abs(side) / (halfWidth + 0.4)) * 1.8) * wave.height() * envelope;
                 layer(i * 3, yaw, side, front, h * 0.20F, 0.0F, 0.75F, h * 0.40F, 0.9F);
                 layer(i * 3 + 1, yaw, side, front + 0.15, h * 0.58F, 0.2F, 0.72F, h * 0.38F, 0.65F);
                 layer(i * 3 + 2, yaw, side, front + 0.55, h * 0.84F, 0.7F, 0.78F, h * 0.22F, 0.95F);
@@ -187,7 +282,7 @@ public class WaveEffectManager {
                     level.sendParticles(ParticleTypes.SPLASH, p.x, p.y + h, p.z, 4, 0.25, 0.1, 0.25, 0.1);
                 }
             }
-            hitTargets(travelled);
+            hitTargets(owner, travelled);
             return true;
         }
 
@@ -198,25 +293,23 @@ public class WaveEffectManager {
             pose(index, center, new Quaternionf().rotationY(yaw).rotateX(lean), new Vector3f(width, height, depth), 2);
         }
 
-        private void hitTargets(double travelled) {
+        private void hitTargets(ServerPlayer owner, double travelled) {
             Vec3 c = start.add(dir.scale(travelled));
-            AABB box = new AABB(c.x - 4.5, c.y - 1.0, c.z - 4.5, c.x + 4.5, c.y + 3.8, c.z + 4.5);
-            ServerPlayer owner = level.getServer().getPlayerList().getPlayer(ownerId);
+            double reach = halfWidth + 0.4;
+            double pad = reach + curve(reach) + 2.5;
+            AABB box = new AABB(c.x - pad, c.y - 1.0, c.z - pad, c.x + pad, c.y + 3.8, c.z + pad);
             // The first tick also covers the gap between the caster and the spawn point
             double back = age == 1 ? 2.5 : 1.2;
             for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
-                    ex -> ex.isAlive() && !ex.getUUID().equals(ownerId) && !hit.contains(ex.getUUID()))) {
+                    ex -> !hit.contains(ex.getUUID()) && canAffect(owner, ex))) {
                 Vec3 rel = e.position().subtract(start);
                 double side = rel.x * right.x + rel.z * right.z;
                 double offset = rel.x * dir.x + rel.z * dir.z - (travelled - curve(side));
-                if (Math.abs(side) > 3.2 || offset < -back || offset > 1.2) {
+                if (Math.abs(side) > reach + e.getBbWidth() * 0.5 || offset < -back || offset > 1.2) {
                     continue;
                 }
                 hit.add(e.getUUID());
-                e.hurt(owner != null ? level.damageSources().playerAttack(owner) : level.damageSources().magic(), 9.0F);
-                e.push(dir.x * 1.4, 0.55, dir.z * 1.4);
-                e.hurtMarked = true;
-                e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 70, 1, false, true));
+                strike(owner, e, dir, wave.hit());
             }
         }
     }
@@ -224,9 +317,11 @@ public class WaveEffectManager {
     private static final class PressureEffect extends Effect {
         private static final int LIFE = 16;
         private static final int SLABS = 16;
+        private final float maxRadius;
 
-        PressureEffect(ServerLevel level, Vec3 center) {
+        PressureEffect(ServerLevel level, Vec3 center, float maxRadius) {
             super(level);
+            this.maxRadius = maxRadius;
             for (int i = 0; i < SLABS; i++) {
                 addPart(center, (i % 2 == 0 ? Blocks.PRISMARINE : Blocks.BLUE_ICE).defaultBlockState());
             }
@@ -240,7 +335,7 @@ public class WaveEffectManager {
                 return false;
             }
             float p = age / (float) LIFE;
-            float radius = 0.8F + 4.7F * (1.0F - (1.0F - p) * (1.0F - p));
+            float radius = 0.8F + (maxRadius - 0.8F) * (1.0F - (1.0F - p) * (1.0F - p));
             float fade = age > 11 ? (LIFE + 1 - age) / 6.0F : 1.0F;
             float rise = (float) Math.sin(Math.PI * p) * 0.5F;
             float length = (float) (Math.PI * 2.0) * radius / SLABS * 0.85F;
@@ -269,6 +364,9 @@ public class WaveEffectManager {
                 height = 5.5F;
                 width = 0.7F * (LIFE - age) / 5.0F;
             }
+            float size = maxRadius / 5.5F;
+            width *= size;
+            height *= size;
             pose(SLABS, new Vector3f(0.0F, height * 0.5F, 0.0F), new Quaternionf().rotationY(age * 0.35F),
                     new Vector3f(width, height, width), 2);
             pose(SLABS + 1, new Vector3f(0.0F, height * 0.45F, 0.0F), new Quaternionf().rotationY(age * -0.5F),

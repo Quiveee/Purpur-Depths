@@ -3,6 +3,7 @@ package com.qitb.qitbcommand;
 import com.qitb.qitbcommand.network.CombatFxPayload;
 import java.util.List;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -23,6 +24,7 @@ import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.Tiers;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -85,25 +87,80 @@ public class TidebreakerItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (!level.isClientSide && player instanceof ServerPlayer sp) {
-            ServerLevel sl = sp.serverLevel();
-            if (sp.isShiftKeyDown()) {
-                undertowMark(sl, sp, stack);
-            } else if (sp.isInWaterOrRain()
-                    || sl.getBiome(sp.blockPosition()).is(BiomeTags.IS_OCEAN)
-                    || sl.getBiome(sp.blockPosition()).is(BiomeTags.IS_DEEP_OCEAN)) {
-                tidalSurge(sl, sp, stack);
-            } else {
-                pressureGeyser(sl, sp, stack);
+        if (player.isShiftKeyDown()) {
+            if (!level.isClientSide && player instanceof ServerPlayer sp) {
+                undertowMark(sp.serverLevel(), sp, stack, hand);
             }
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
         }
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        player.startUsingItem(hand);
+        level.playSound(player, player.blockPosition(), SoundEvents.BUBBLE_COLUMN_WHIRLPOOL_INSIDE,
+                SoundSource.PLAYERS, 1.0F, 1.2F);
+        return InteractionResultHolder.consume(stack);
     }
 
-    private void undertowMark(ServerLevel sl, ServerPlayer sp, ItemStack stack) {
+    @Override
+    public int getUseDuration(ItemStack stack, LivingEntity user) {
+        return 72000;
+    }
+
+    /** Gives other players a raised-weapon pose; first person is posed by TidebreakerClientExtensions. */
+    @Override
+    public UseAnim getUseAnimation(ItemStack stack) {
+        return UseAnim.SPEAR;
+    }
+
+    @Override
+    public void onUseTick(Level level, LivingEntity user, ItemStack stack, int remaining) {
+        if (!(level instanceof ServerLevel sl)) {
+            return;
+        }
+        int charged = getUseDuration(stack, user) - remaining;
+        ParticleOptions drop = user.isUnderWater() ? ParticleTypes.BUBBLE : ParticleTypes.SPLASH;
+        double waist = user.getY() + user.getBbHeight() * 0.35;
+        if (charged == TidebreakerCombat.FULL_CHARGE_TICKS) {
+            sl.playSound(null, user.blockPosition(), SoundEvents.CONDUIT_ACTIVATE, SoundSource.PLAYERS, 0.9F, 1.6F);
+            sl.sendParticles(ParticleTypes.GLOW, user.getX(), waist, user.getZ(), 16, 0.5, 0.3, 0.5, 0.05);
+        } else if (charged % 3 == 0) {
+            // Water spiralling in, tighter as pressure builds
+            float progress = TidebreakerCombat.chargeProgress(charged);
+            double radius = 1.4 - 0.7 * progress;
+            for (int i = 0; i < 3; i++) {
+                double a = charged * 0.35 + i * Math.PI * 2.0 / 3.0;
+                sl.sendParticles(drop, user.getX() + Math.cos(a) * radius, waist,
+                        user.getZ() + Math.sin(a) * radius, 2, 0.05, 0.1, 0.05, 0.02);
+            }
+        }
+    }
+
+    @Override
+    public void releaseUsing(ItemStack stack, Level level, LivingEntity user, int timeLeft) {
+        if (!(user instanceof ServerPlayer sp)) {
+            return;
+        }
+        ServerLevel sl = sp.serverLevel();
+        int charged = getUseDuration(stack, user) - timeLeft;
+        boolean full = charged >= TidebreakerCombat.FULL_CHARGE_TICKS - TidebreakerCombat.RELEASE_GRACE_TICKS;
+        TidebreakerCombat.Surge surge = full ? TidebreakerCombat.FULL : TidebreakerCombat.QUICK;
+
+        sp.clearFire();
+        if (sp.isUnderWater()) {
+            hydroJet(sl, sp, surge, full);
+        } else if (sp.isInWaterOrRain()
+                || sl.getBiome(sp.blockPosition()).is(BiomeTags.IS_OCEAN)
+                || sl.getBiome(sp.blockPosition()).is(BiomeTags.IS_DEEP_OCEAN)) {
+            tidalSurge(sl, sp, surge, full);
+        } else {
+            pressureBurst(sl, sp, surge, full);
+        }
+        startCooldown(sp, surge.cooldownTicks());
+        stack.hurtAndBreak(surge.durability(), sp, LivingEntity.getSlotForHand(sp.getUsedItemHand()));
+    }
+
+    private void undertowMark(ServerLevel sl, ServerPlayer sp, ItemStack stack, InteractionHand hand) {
         AABB box = sp.getBoundingBox().inflate(8.0);
         for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, box,
-                ex -> ex != sp && ex.isAlive() && !ex.isSpectator() && ex.distanceToSqr(sp) <= 64.0)) {
+                ex -> WaveEffectManager.canAffect(sp, ex) && ex.distanceToSqr(sp) <= 64.0)) {
             Vec3 to = sp.position().subtract(e.position());
             Vec3 flat = new Vec3(to.x, 0.0, to.z);
             if (flat.lengthSqr() > 2.25) {
@@ -119,56 +176,53 @@ public class TidebreakerItem extends Item {
         PacketDistributor.sendToPlayersNear(sl, null, sp.getX(), sp.getY() + 0.2, sp.getZ(), 32.0,
                 new CombatFxPayload(1, sp.getX(), sp.getY() + 0.2, sp.getZ(), sp.getYRot(), 4172287, 8.0F, 0.0F, 30));
         sp.displayClientMessage(Component.literal("§9§l[UNDERTOW MARK] §fThe tide drags them in!"), true);
-        startCooldown(sp, 140);
-        stack.hurtAndBreak(2, sp, EquipmentSlot.MAINHAND);
+        startCooldown(sp, TidebreakerCombat.MARK_COOLDOWN_TICKS);
+        stack.hurtAndBreak(2, sp, LivingEntity.getSlotForHand(hand));
     }
 
-    private void tidalSurge(ServerLevel sl, ServerPlayer sp, ItemStack stack) {
-        Vec3 look = sp.getLookAngle();
-        Vec3 dir = new Vec3(look.x, 0.0, look.z);
-        if (dir.lengthSqr() < 0.001) {
-            dir = new Vec3(0.0, 0.0, 1.0);
-        }
-        dir = dir.normalize();
-
-        WaveEffectManager.spawnWave(sl, sp, sp.position().add(dir.scale(1.5)), dir);
-        PacketDistributor.sendToPlayersNear(sl, null, sp.getX(), sp.getY() + 1.0, sp.getZ(), 32.0,
-                new CombatFxPayload(1, sp.getX(), sp.getY() + 1.0, sp.getZ(), sp.getYRot(), 4172287, 4.0F, 0.0F, 10));
-        PacketDistributor.sendToPlayersNear(sl, null, sp.getX(), sp.getY() + 1.0, sp.getZ(), 40.0,
-                new CombatFxPayload(2, sp.getX(), sp.getY() + 1.0, sp.getZ(), 0.0F, 0, 0.0F, 0.8F, 8));
-        sl.playSound(null, sp.blockPosition(), SoundEvents.TRIDENT_RIPTIDE_3.value(), SoundSource.PLAYERS, 1.1F, 0.85F);
+    private void tidalSurge(ServerLevel sl, ServerPlayer sp, TidebreakerCombat.Surge surge, boolean full) {
+        Vec3 dir = Vec3.directionFromRotation(0.0F, sp.getYRot());
+        WaveEffectManager.spawnWave(sl, sp, sp.position().add(dir.scale(1.5)), dir, surge.wave());
+        burstFx(sl, sp, full ? 5.0F : 3.0F, full ? 0.8F : 0.3F);
+        sl.playSound(null, sp.blockPosition(),
+                (full ? SoundEvents.TRIDENT_RIPTIDE_3 : SoundEvents.TRIDENT_RIPTIDE_1).value(),
+                SoundSource.PLAYERS, 1.1F, full ? 0.75F : 1.1F);
         sl.playSound(null, sp.blockPosition(), SoundEvents.PLAYER_SPLASH_HIGH_SPEED, SoundSource.PLAYERS, 1.0F, 0.9F);
-        sp.displayClientMessage(Component.literal("§b§l[TIDAL SURGE] §fWave unleashed!"), true);
-        startCooldown(sp, 120);
-        stack.hurtAndBreak(3, sp, EquipmentSlot.MAINHAND);
+        sp.displayClientMessage(Component.literal(full
+                ? "§b§l[TIDAL SURGE] §fThe full tide breaks!"
+                : "§b[Tidal Surge] §fQuick wave."), true);
     }
 
-    private void pressureGeyser(ServerLevel sl, ServerPlayer sp, ItemStack stack) {
-        if (sp.isOnFire()) {
-            sp.clearFire();
-        }
-
-        sl.playSound(null, sp.blockPosition(), SoundEvents.PLAYER_SPLASH_HIGH_SPEED, SoundSource.PLAYERS, 1.0F, 1.1F);
+    private void pressureBurst(ServerLevel sl, ServerPlayer sp, TidebreakerCombat.Surge surge, boolean full) {
+        WaveEffectManager.pressureBurst(sp, surge.burst());
+        burstFx(sl, sp, surge.burst().radius(), full ? 0.9F : 0.35F);
+        sl.playSound(null, sp.blockPosition(), SoundEvents.PLAYER_SPLASH_HIGH_SPEED, SoundSource.PLAYERS,
+                1.0F, full ? 0.8F : 1.2F);
         sl.playSound(null, sp.blockPosition(), SoundEvents.CONDUIT_ACTIVATE, SoundSource.PLAYERS, 0.8F, 1.3F);
-        PacketDistributor.sendToPlayersNear(sl, null, sp.getX(), sp.getY() + 1.0, sp.getZ(), 32.0,
-                new CombatFxPayload(1, sp.getX(), sp.getY() + 1.0, sp.getZ(), sp.getYRot(), 4172287, 5.0F, 0.0F, 10));
-        PacketDistributor.sendToPlayersNear(sl, null, sp.getX(), sp.getY() + 1.0, sp.getZ(), 40.0,
-                new CombatFxPayload(2, sp.getX(), sp.getY() + 1.0, sp.getZ(), 0.0F, 0, 0.0F, 0.9F, 10));
+        sp.displayClientMessage(Component.literal(full
+                ? "§3§l[PRESSURE GEYSER] §fBrine ring released!"
+                : "§3[Pressure Geyser] §fQuick burst."), true);
+    }
 
-        WaveEffectManager.spawnPressureRing(sl, sp.position());
+    private void hydroJet(ServerLevel sl, ServerPlayer sp, TidebreakerCombat.Surge surge, boolean full) {
+        burstFx(sl, sp, (float) surge.jet().radius(), full ? 0.5F : 0.2F);
+        WaveEffectManager.hydroJet(sp, surge.jet());
+        sl.playSound(null, sp.blockPosition(),
+                (full ? SoundEvents.TRIDENT_RIPTIDE_2 : SoundEvents.TRIDENT_RIPTIDE_1).value(),
+                SoundSource.PLAYERS, 1.0F, 1.3F);
+        sl.playSound(null, sp.blockPosition(), SoundEvents.BUBBLE_COLUMN_UPWARDS_INSIDE, SoundSource.PLAYERS, 1.0F, 1.0F);
+        sp.displayClientMessage(Component.literal(full
+                ? "§9§l[HYDRO-JET] §fFull pressure!"
+                : "§9[Hydro-Jet] §fShort burst."), true);
+    }
 
-        AABB box = sp.getBoundingBox().inflate(6.0, 2.5, 6.0);
-        for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, box, ex -> ex != sp && ex.isAlive())) {
-            e.hurt(sl.damageSources().playerAttack(sp), 7.0F);
-            Vec3 push = e.position().subtract(sp.position()).normalize();
-            e.push(push.x * 1.1, 0.45, push.z * 1.1);
-            e.hurtMarked = true;
-            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1, false, true));
-        }
-
-        sp.displayClientMessage(Component.literal("§3§l[PRESSURE GEYSER] §fBrine ring released!"), true);
-        startCooldown(sp, 100);
-        stack.hurtAndBreak(2, sp, EquipmentSlot.MAINHAND);
+    /** Shockwave ring and camera shake for everyone nearby. */
+    private static void burstFx(ServerLevel sl, ServerPlayer sp, float ring, float shake) {
+        double y = sp.getY() + 1.0;
+        PacketDistributor.sendToPlayersNear(sl, null, sp.getX(), y, sp.getZ(), 32.0,
+                new CombatFxPayload(1, sp.getX(), y, sp.getZ(), sp.getYRot(), 4172287, ring, 0.0F, 10));
+        PacketDistributor.sendToPlayersNear(sl, null, sp.getX(), y, sp.getZ(), 40.0,
+                new CombatFxPayload(2, sp.getX(), y, sp.getZ(), 0.0F, 0, 0.0F, shake, 8));
     }
 
     /** ItemCooldowns does not expose remaining ticks, so the end time is tracked here. */
@@ -192,8 +246,10 @@ public class TidebreakerItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.literal("Swing: Brine slash & Slowness").withStyle(ChatFormatting.AQUA));
-        tooltip.add(Component.literal("Right-Click (Ocean/Rain): Huge Tidal Wave").withStyle(ChatFormatting.BLUE));
-        tooltip.add(Component.literal("Right-Click (Land): 360° Pressure Geyser").withStyle(ChatFormatting.DARK_AQUA));
+        tooltip.add(Component.literal("Hold Right-Click: charge (full = bigger, harder hit)").withStyle(ChatFormatting.BLUE));
+        tooltip.add(Component.literal("Release in Water/Rain/Ocean: Tidal Wave").withStyle(ChatFormatting.BLUE));
+        tooltip.add(Component.literal("Release Submerged: Hydro-Jet boost & deflect").withStyle(ChatFormatting.BLUE));
+        tooltip.add(Component.literal("Release on Land: 360° Pressure Geyser").withStyle(ChatFormatting.DARK_AQUA));
         tooltip.add(Component.literal("Sneak + Right-Click: Undertow Mark (pull & mark)").withStyle(ChatFormatting.DARK_BLUE));
         tooltip.add(Component.literal("Hit a marked foe: +5 damage, repair 2, -1s cooldown").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.literal("Found rarely in Salvage Crates & Sunken Relays")

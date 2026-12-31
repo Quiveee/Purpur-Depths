@@ -4,13 +4,20 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.qitb.qitbcommand.ModItems;
 import com.qitb.qitbcommand.QitBCommandMod;
+import com.qitb.qitbcommand.TidebreakerCombat;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ComputeFovModifierEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 
@@ -26,6 +33,11 @@ public final class TidebreakerClientExtensions {
             @Override
             public boolean applyForgeHandTransform(PoseStack pose, LocalPlayer player, HumanoidArm arm,
                     ItemStack item, float partialTick, float equipProcess, float swingProcess) {
+                float charge = charge(player, partialTick);
+                if (charge >= 0.0F && arm == usingArm(player)) {
+                    chargePose(pose, player, arm, partialTick, equipProcess, charge);
+                    return true;
+                }
                 if (swingProcess <= 0.0F || player.isAutoSpinAttack()) {
                     return false; // idle: keep vanilla placement
                 }
@@ -50,5 +62,68 @@ public final class TidebreakerClientExtensions {
                 return true;
             }
         }, ModItems.TIDEBREAKER.get());
+    }
+
+    /** Charge bar below the crosshair; it pulses white once full. */
+    @SubscribeEvent
+    public static void onRenderGui(RenderGuiEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.options.hideGui) {
+            return;
+        }
+        float charge = charge(mc.player, event.getPartialTick().getGameTimeDeltaPartialTick(false));
+        if (charge < 0.0F) {
+            return;
+        }
+        GuiGraphics gui = event.getGuiGraphics();
+        int width = 40;
+        int left = gui.guiWidth() / 2 - width / 2;
+        int top = gui.guiHeight() / 2 + 32; // below the Void-Trench Sabre meter
+        boolean full = charge >= 1.0F;
+        int color = !full ? 0xFF3FA9FF : (mc.player.tickCount / 3) % 2 == 0 ? 0xFFFFFFFF : 0xFF7FF4FF;
+
+        gui.fill(left - 1, top - 1, left + width + 1, top + 4, full ? 0xC0124E78 : 0x90000000);
+        gui.fill(left, top, left + (int) (width * charge), top + 3, color);
+    }
+
+    /** Narrows the view as pressure builds, respecting the FOV Effects accessibility slider. */
+    @SubscribeEvent
+    public static void onFovModifier(ComputeFovModifierEvent event) {
+        float charge = charge(event.getPlayer(), 0.0F);
+        if (charge < 0.0F) {
+            return;
+        }
+        float strength = Minecraft.getInstance().options.fovEffectScale().get().floatValue();
+        event.setNewFovModifier(event.getNewFovModifier() * (1.0F - 0.12F * charge * strength));
+    }
+
+    /** 0..1 while this player is charging a Tidebreaker, otherwise -1. */
+    private static float charge(Player player, float partialTick) {
+        if (!player.isUsingItem() || !player.getUseItem().is(ModItems.TIDEBREAKER.get())) {
+            return -1.0F;
+        }
+        return TidebreakerCombat.chargeProgress(player.getTicksUsingItem() + partialTick);
+    }
+
+    private static HumanoidArm usingArm(Player player) {
+        return player.getUsedItemHand() == InteractionHand.MAIN_HAND
+                ? player.getMainArm() : player.getMainArm().getOpposite();
+    }
+
+    /** Blade drawn back and up, trembling once fully pressurized. */
+    private static void chargePose(PoseStack pose, LocalPlayer player, HumanoidArm arm, float partialTick,
+            float equipProcess, float charge) {
+        int side = arm == HumanoidArm.RIGHT ? 1 : -1;
+        float ease = 1.0F - (1.0F - charge) * (1.0F - charge);
+        float tremble = charge >= 1.0F ? Mth.sin((player.tickCount + partialTick) * 2.2F) * 0.012F : 0.0F;
+
+        pose.translate(side * (0.56F - 0.08F * ease) + tremble,
+                -0.52F - equipProcess * 0.6F + 0.12F * ease,
+                -0.72F + 0.2F * ease);
+        pose.translate(0.0F, -0.2F, 0.0F);
+        pose.mulPose(Axis.XP.rotationDegrees(38.0F * ease));
+        pose.mulPose(Axis.ZP.rotationDegrees(side * -18.0F * ease));
+        pose.mulPose(Axis.YP.rotationDegrees(side * 12.0F * ease));
+        pose.translate(0.0F, 0.2F, 0.0F);
     }
 }
