@@ -154,10 +154,19 @@ public class CityBorderRenderer {
             double camY = mc.gameRenderer.getMainCamera().getPosition().y;
             double camZ = mc.gameRenderer.getMainCamera().getPosition().z;
 
-            int segments = 32;
-            float height = 128f;
-            float minY = -64f;
-            float maxY = minY + height;
+            float r = BORDER_RADIUS;
+            float minY = -16f;
+            float maxY = 48f;
+            float height = maxY - minY;
+            float uMax = (r * 2f) / 32.0f;
+            float vMax = height / 32.0f;
+
+            float[][] edges = {
+                {-r, -r, r, -r},
+                {r, -r, r, r},
+                {r, r, -r, r},
+                {-r, r, -r, -r}
+            };
 
             for (WorldGlowPayload.BorderInfo b : cities) {
                 BlockPos flagPos = b.pos();
@@ -165,51 +174,44 @@ public class CityBorderRenderer {
                 double worldZ = flagPos.getZ() + 0.5;
 
                 poseStack.pushPose();
-                poseStack.translate(worldX - camX, -camY, worldZ - camZ);
+                poseStack.translate(worldX - camX, flagPos.getY() - camY, worldZ - camZ);
 
-                for (int i = 0; i < segments; i++) {
-                    double angle1 = (i / (double) segments) * Math.PI * 2.0;
-                    double angle2 = ((i + 1) / (double) segments) * Math.PI * 2.0;
+                for (float[] edge : edges) {
+                    float x1 = edge[0];
+                    float z1 = edge[1];
+                    float x2 = edge[2];
+                    float z2 = edge[3];
 
-                    float x1 = (float) (Math.cos(angle1) * BORDER_RADIUS);
-                    float z1 = (float) (Math.sin(angle1) * BORDER_RADIUS);
-                    float x2 = (float) (Math.cos(angle2) * BORDER_RADIUS);
-                    float z2 = (float) (Math.sin(angle2) * BORDER_RADIUS);
-
-                    float u1 = (float) i / segments * 4.0f;
-                    float u2 = (float) (i + 1) / segments * 4.0f;
-
-                    // Animate texture using UV scrolling with vScroll = ((level.getGameTime() + partialTick) * speed) % 1.0f
                     float v1 = 0.0f + vScroll;
-                    float v2 = 4.0f + vScroll;
+                    float v2 = vMax + vScroll;
 
                     int light = 0xF000F0;
                     int overlay = 0;
 
                     buffer.addVertex(poseStack.last().pose(), x1, minY, z1)
                           .setColor(255, 255, 255, 200)
-                          .setUv(u1, v1)
+                          .setUv(0.0f, v1)
                           .setOverlay(overlay)
                           .setLight(light)
                           .setNormal(poseStack.last(), 0, 1, 0);
 
                     buffer.addVertex(poseStack.last().pose(), x2, minY, z2)
                           .setColor(255, 255, 255, 200)
-                          .setUv(u2, v1)
+                          .setUv(uMax, v1)
                           .setOverlay(overlay)
                           .setLight(light)
                           .setNormal(poseStack.last(), 0, 1, 0);
 
                     buffer.addVertex(poseStack.last().pose(), x2, maxY, z2)
                           .setColor(255, 255, 255, 200)
-                          .setUv(u2, v2)
+                          .setUv(uMax, v2)
                           .setOverlay(overlay)
                           .setLight(light)
                           .setNormal(poseStack.last(), 0, 1, 0);
 
                     buffer.addVertex(poseStack.last().pose(), x1, maxY, z1)
                           .setColor(255, 255, 255, 200)
-                          .setUv(u1, v2)
+                          .setUv(0.0f, v2)
                           .setOverlay(overlay)
                           .setLight(light)
                           .setNormal(poseStack.last(), 0, 1, 0);

@@ -33,7 +33,7 @@ public class CommandDeskScreen extends Screen {
     public CommandDeskScreen(SyncCommandPayload initial) {
         super(Component.literal("QitB: Continental Command"));
         this.data = initial;
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.35f, 0.35f));
+        Minecraft.getInstance().    getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.35f, 0.35f));
     }
 
     public void updateData(SyncCommandPayload next) {

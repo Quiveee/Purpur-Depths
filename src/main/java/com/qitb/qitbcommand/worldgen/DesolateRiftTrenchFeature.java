@@ -36,7 +36,7 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
     // Guaranteed vanilla rim (in blocks) strictly inside desolate_rifts borders.
     // Because adjacent vanilla chunks never run this feature, pinning blend = 0
     // within RIM_MARGIN blocks makes vertical chunk-border cliffs impossible.
-    private static final float RIM_MARGIN = 5.0f;
+    private static final float RIM_MARGIN = 2.0f;
     private static final float FULL_DEPTH_DIST = 30.0f;
 
     // 12 radial unit directions for smooth organic distance-to-border sampling
@@ -45,7 +45,7 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
             {0.866f, 0.5f}, {0.5f, 0.866f}, {-0.5f, 0.866f}, {-0.866f, 0.5f},
             {-0.866f, -0.5f}, {-0.5f, -0.866f}, {0.5f, -0.866f}, {0.866f, -0.5f}
     };
-    private static final int[] SAMPLE_RADII = {5, 9, 13, 17, 21, 26, 31};
+    private static final int[] SAMPLE_RADII = {2, 5, 9, 13, 17, 21, 26, 31};
 
     // Padded 18x18 grid spans baseX-1..baseX+16; radial samples reach 31 blocks + rounding.
     private static final int BIOME_CACHE_BLOCK_MARGIN_MIN = 33;
@@ -216,7 +216,7 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                     }
                 }
 
-                shapedArr[idx] = Mth.clamp(Math.round(lerped), -62, MAX_FLOOR);
+                shapedArr[idx] = Mth.clamp(Math.round(lerped), -62, Math.max(MAX_FLOOR, vanillaFloor));
             }
         }
 
@@ -282,6 +282,16 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                         level.setBlock(pos.set(wx, y, wz), waterState, BLOCK_FLAGS);
                     }
                 }
+                if (vanillaFloor > SEA_LEVEL && shaped < vanillaFloor) {
+                    int airStart = Math.max(SEA_LEVEL + 1, shaped + 1);
+                    BlockState airState = Blocks.AIR.defaultBlockState();
+                    for (int y = airStart; y <= vanillaFloor; y++) {
+                        BlockState cur = getChunkState(sections, minSectionY, lx, y, lz);
+                        if (cur.is(Blocks.BEDROCK) || cur.isAir()) continue;
+                        if (!isVanillaTerrain(cur) && !isVanillaPlantOrIce(cur)) continue;
+                        level.setBlock(pos.set(wx, y, wz), airState, BLOCK_FLAGS);
+                    }
+                }
             }
         }
 
@@ -292,7 +302,7 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
                 int wz = baseZ + lz;
                 int idx = lz * 16 + lx;
                 float blend = blendArr[idx];
-                if (blend <= 0.015f) continue;
+                if (blend <= 0.004f) continue;
                 if (shaftArr[idx]) {
                     // Ensure no stray air pockets remain inside deep shafts
                     for (int y = -63; y <= SEA_LEVEL; y++) {
@@ -305,7 +315,7 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
 
                 int shaped = shapedArr[idx];
                 float edgeNoise = (fbm(wx * 0.09f, wz * 0.09f, 2, 7007) + 1.0f) * 0.5f;
-                float replaceChance = smoothstep(Mth.clamp((blend - 0.05f) / 0.55f, 0.0f, 1.0f));
+                float replaceChance = smoothstep(Mth.clamp((blend - 0.004f) / 0.25f, 0.0f, 1.0f));
                 if (replaceChance <= 0.0f) continue;
 
                 for (int y = shaped; y >= -63; y--) {
@@ -596,11 +606,12 @@ public class DesolateRiftTrenchFeature extends Feature<NoneFeatureConfiguration>
 
     private static int findVanillaFloor(LevelChunkSection[] sections, int minSectionY,
                                         int localX, int localZ) {
-        for (int y = SEA_LEVEL - 1; y >= -63; y--) {
+        for (int y = SEA_LEVEL + 32; y >= -63; y--) {
             BlockState state = getChunkState(sections, minSectionY, localX, y, localZ);
             if (state.is(Blocks.WATER)) continue;
             if (state.isAir()) continue;
             if (state.is(Blocks.BEDROCK)) continue;
+            if (isVanillaPlantOrIce(state)) continue;
             return y;
         }
         return -63;

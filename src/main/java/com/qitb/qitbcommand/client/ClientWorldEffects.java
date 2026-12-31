@@ -3,13 +3,21 @@ package com.qitb.qitbcommand.client;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
+import com.qitb.qitbcommand.QitBCommandMod;
 import com.qitb.qitbcommand.network.WorldGlowPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
@@ -17,15 +25,58 @@ import org.lwjgl.opengl.GL11;
 import java.util.ArrayList;
 import java.util.List;
 
+@EventBusSubscriber(modid = QitBCommandMod.MODID, value = Dist.CLIENT)
 public class ClientWorldEffects {
     private static boolean showBorders = true;
     private static List<WorldGlowPayload.BorderInfo> cities = new ArrayList<>();
     private static List<BlockPos> relays = new ArrayList<>();
 
+    private static boolean wasInDesolateRifts = false;
+    private static SoundInstance activeCustomSound = null;
+
     public static void update(WorldGlowPayload payload) {
         showBorders = payload.showBorders();
         cities = payload.cities();
         relays = payload.relays();
+    }
+
+    public static void setActiveCustomSound(SoundInstance sound) {
+        activeCustomSound = sound;
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) {
+            if (wasInDesolateRifts) {
+                mc.getMusicManager().stopPlaying();
+                mc.getSoundManager().stop(null, SoundSource.MUSIC);
+                mc.getSoundManager().stop(null, SoundSource.AMBIENT);
+                if (activeCustomSound != null) {
+                    mc.getSoundManager().stop(activeCustomSound);
+                    activeCustomSound = null;
+                }
+            }
+            wasInDesolateRifts = false;
+            return;
+        }
+
+        Holder<Biome> biomeHolder = mc.level.getBiome(mc.player.blockPosition());
+        boolean inDesolateRifts = biomeHolder.unwrapKey()
+                .map(key -> key.location().equals(ResourceLocation.fromNamespaceAndPath("qitbcommand", "desolate_rifts")))
+                .orElse(false);
+
+        if (wasInDesolateRifts && !inDesolateRifts) {
+            mc.getMusicManager().stopPlaying();
+            mc.getSoundManager().stop(null, SoundSource.MUSIC);
+            mc.getSoundManager().stop(null, SoundSource.AMBIENT);
+            if (activeCustomSound != null) {
+                mc.getSoundManager().stop(activeCustomSound);
+                activeCustomSound = null;
+            }
+        }
+
+        wasInDesolateRifts = inDesolateRifts;
     }
 
     @SubscribeEvent
