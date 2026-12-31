@@ -35,7 +35,7 @@ import java.util.function.Supplier;
  * would already have returned one of the nine vanilla ocean biomes AND the deterministic mask
  * passes does the biome lookup get swapped to desolate_rifts.
  *
- * Mask calibration: value noise sampled on a 6144-block lattice with threshold ~0.94 covers
+ * Mask calibration: value noise sampled on a 6144-block lattice with threshold ~0.55 covers
  * roughly 0.16-0.2% of all world columns; combined with the ~40-45% ocean share of the
  * Overworld this yields ~0.07% total desolate_rifts coverage while every masked patch is a
  * large contiguous expanse (hundreds to thousands of blocks across).
@@ -45,7 +45,7 @@ public class DesolateRiftsBiomeInjector {
     private static final Logger LOGGER = LoggerFactory.getLogger("qitbcommand");
 
     private static final float MASK_SCALE = 1.0f / 4096.0f;
-    private static final float MASK_THRESHOLD = 0.82f;
+    private static final float MASK_THRESHOLD = 0.55f;
     private static final int MASK_SALT = 0x51A7D3;
 
     /**
