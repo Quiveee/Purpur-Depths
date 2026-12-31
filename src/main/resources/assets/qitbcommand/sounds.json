@@ -67,5 +67,23 @@
     "sounds": [
       { "name": "minecraft:entity.ravager.roar", "type": "event", "pitch": 0.65 }
     ]
+  },
+  "event.rift_quake": {
+    "subtitle": "subtitles.qitbcommand.event.rift_quake",
+    "sounds": [
+      "qitbcommand:rift_quake"
+    ]
+  },
+  "event.rift_swarm": {
+    "subtitle": "subtitles.qitbcommand.event.rift_swarm",
+    "sounds": [
+      "qitbcommand:rift_swarm"
+    ]
+  },
+  "event.rift_void_pulse": {
+    "subtitle": "subtitles.qitbcommand.event.rift_void_pulse",
+    "sounds": [
+      "qitbcommand:rift_void_pulse"
+    ]
   }
 }

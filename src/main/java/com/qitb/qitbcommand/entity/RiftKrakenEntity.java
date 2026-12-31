@@ -4,6 +4,7 @@ import com.qitb.qitbcommand.ModEntities;
 import com.qitb.qitbcommand.ModItems;
 import com.qitb.qitbcommand.ModSounds;
 import com.qitb.qitbcommand.RiftAltarBlock;
+import com.qitb.qitbcommand.TrenchPylonEvents;
 import com.qitb.qitbcommand.network.CombatFxPayload;
 import net.neoforged.neoforge.network.PacketDistributor;
 import com.qitb.qitbcommand.worldgen.RiftKrakenArenaSavedData;
@@ -64,6 +65,8 @@ import java.util.UUID;
  *      7. Ink Shroud (60% damage reduction + Darkness aura)
  *  - Trench Pylon Counter: active Trench Pylons within 22 blocks pierce Ink Shroud,
  *    interrupt Void Maelstrom, expose glowing weak points (+50% damage), and stagger!
+ *  - Completed 4-pedestal Pylon Ring: weakens Ink Shroud / Darkness pressure, grants
+ *    +15% damage against the Kraken, and periodically buffs players inside the arena.
  */
 public class RiftKrakenEntity extends Monster {
 
@@ -125,6 +128,7 @@ public class RiftKrakenEntity extends Monster {
     private int attackCooldown = 50;
     private int shroudTimer = 0;
     private int shroudCooldown = 140;
+    private boolean arenaPylonRingActive = false;
     private int staggerTicks = 0;
     private int phaseTransitionDone = 0;
     private boolean phaseThreeTriggered = false;
@@ -420,6 +424,7 @@ public class RiftKrakenEntity extends Monster {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
+        boolean ringActive = false;
         if (this.level() instanceof ServerLevel sl) {
             if (this.introTicks > 0 && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
                 return false;
@@ -431,12 +436,16 @@ public class RiftKrakenEntity extends Monster {
                 this.playShieldCue(sl, source);
                 return false;
             }
+            ringActive = this.updateArenaPylonRing(sl);
         }
         float finalAmount = amount;
         if (this.isExposed()) {
             finalAmount *= 1.5F;
         } else if (this.isShrouded()) {
-            finalAmount *= 0.4F;
+            finalAmount *= ringActive ? 0.5F : 0.4F;
+        }
+        if (ringActive) {
+            finalAmount *= 1.15F;
         }
         return super.hurt(source, finalAmount);
     }
@@ -683,6 +692,7 @@ public class RiftKrakenEntity extends Monster {
 
         // 5. Check Trench Pylon counter every 15 ticks
         if (this.tickCount % 15 == 0) {
+            this.updateArenaPylonRing(sl);
             boolean countered = TrenchPylonSavedData.hasActivePylonWithin(sl, this.blockPosition(), ARENA_RADIUS + 4.0D);
             if (countered) {
                 boolean interrupted = false;
@@ -710,6 +720,10 @@ public class RiftKrakenEntity extends Monster {
             } else {
                 this.entityData.set(EXPOSED, false);
             }
+        }
+
+        if (this.arenaPylonRingActive && this.tickCount % 80 == 0) {
+            this.grantArenaRingBuffs(sl);
         }
 
         if (this.getAttackAnim() > 0) {
@@ -741,18 +755,20 @@ public class RiftKrakenEntity extends Monster {
             }
             if (this.shroudTimer == 0) {
                 this.entityData.set(SHROUDED, false);
-                this.shroudCooldown = enraged ? 220 : 300;
+                this.shroudCooldown = (enraged ? 220 : 300)
+                        + (this.arenaPylonRingActive ? 60 : 0);
             }
         } else if (!this.isExposed() && this.shroudCooldown == 0 && hpPct < 0.85F
                 && this.maelstromTicks == 0 && this.slamTicks == 0) {
             this.entityData.set(SHROUDED, true);
-            this.shroudTimer = 140;
+            this.shroudTimer = this.arenaPylonRingActive ? 95 : 140;
             sl.playSound(null, this.blockPosition(), SoundEvents.SQUID_SQUIRT,
                     SoundSource.HOSTILE, 1.4F, 0.52F);
             AABB inkBox = this.getBoundingBox().inflate(18.0D);
+            int darknessTicks = this.arenaPylonRingActive ? 55 : 95;
             for (Player p : sl.getEntitiesOfClass(Player.class, inkBox)) {
                 if (!p.isCreative() && !p.isSpectator()) {
-                    p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 95, 0));
+                    p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, darknessTicks, 0));
                 }
             }
         }
@@ -779,6 +795,55 @@ public class RiftKrakenEntity extends Monster {
         }
 
         this.chooseAndStartAttack(sl, target, enraged);
+    }
+
+    private boolean updateArenaPylonRing(ServerLevel sl) {
+        BlockPos center = this.resolveArenaCenter(sl);
+        this.arenaPylonRingActive = center != null
+                && TrenchPylonEvents.isArenaRingComplete(sl, center);
+        return this.arenaPylonRingActive;
+    }
+
+    private BlockPos resolveArenaCenter(ServerLevel sl) {
+        if (this.anchorPos == null) {
+            return null;
+        }
+        BlockPos best = null;
+        double bestDistSq = 64.0D;
+        for (BlockPos arenaCenter : RiftKrakenArenaSavedData.get(sl).getAll()) {
+            double dx = arenaCenter.getX() - this.anchorPos.getX();
+            double dz = arenaCenter.getZ() - this.anchorPos.getZ();
+            double distSq = dx * dx + dz * dz;
+            if (distSq <= bestDistSq) {
+                bestDistSq = distSq;
+                best = arenaCenter;
+            }
+        }
+        if (best != null) {
+            return best;
+        }
+        return new BlockPos(this.anchorPos.getX(), this.anchorPos.getY() - 1, this.anchorPos.getZ());
+    }
+
+    private void grantArenaRingBuffs(ServerLevel sl) {
+        BlockPos center = this.resolveArenaCenter(sl);
+        if (center == null) {
+            return;
+        }
+        double cx = center.getX() + 0.5D;
+        double cz = center.getZ() + 0.5D;
+        double radius = ARENA_RADIUS + 2.0D;
+        AABB ringBox = new AABB(
+                cx - radius, center.getY() - 12.0D, cz - radius,
+                cx + radius, center.getY() + 20.0D, cz + radius);
+        for (Player player : sl.getEntitiesOfClass(Player.class, ringBox)) {
+            if (player.isCreative() || player.isSpectator()) {
+                continue;
+            }
+            player.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 140, 0, true, false, true));
+            player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 200, 0, true, false, true));
+            player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 90, 0, true, false, true));
+        }
     }
 
     private void tickAnchor(ServerLevel sl) {
@@ -1026,7 +1091,8 @@ public class RiftKrakenEntity extends Monster {
             float falloff = Mth.clamp((float) ((dist - 14.0D) / (FINAL_IMPLOSION_RADIUS - 14.0D)), 0.0F, 1.0F);
             float damage = Mth.lerp(falloff, FINAL_IMPLOSION_MAX_DAMAGE, FINAL_IMPLOSION_MIN_DAMAGE);
             p.hurt(this.damageSources().indirectMagic(this, this), damage);
-            p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 100, 0));
+            p.addEffect(new MobEffectInstance(MobEffects.DARKNESS,
+                    this.arenaPylonRingActive ? 60 : 100, 0));
             p.addEffect(new MobEffectInstance(MobEffects.WITHER, 100, 1));
             Vec3 away = p.position().subtract(cx, cy, cz);
             Vec3 kb = away.lengthSqr() > 1.0E-4D ? away.normalize().scale(1.65D) : new Vec3(0.0D, 0.0D, 1.65D);

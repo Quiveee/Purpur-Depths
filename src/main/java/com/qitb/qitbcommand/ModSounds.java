@@ -24,6 +24,10 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> KRAKEN_MAELSTROM = register("kraken.maelstrom");
     public static final DeferredHolder<SoundEvent, SoundEvent> KRAKEN_ENRAGE = register("kraken.enrage");
 
+    public static final DeferredHolder<SoundEvent, SoundEvent> RIFT_QUAKE = register("event.rift_quake");
+    public static final DeferredHolder<SoundEvent, SoundEvent> RIFT_SWARM = register("event.rift_swarm");
+    public static final DeferredHolder<SoundEvent, SoundEvent> RIFT_VOID_PULSE = register("event.rift_void_pulse");
+
     private static DeferredHolder<SoundEvent, SoundEvent> register(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(
                 ResourceLocation.fromNamespaceAndPath(QitBCommandMod.MODID, name)));

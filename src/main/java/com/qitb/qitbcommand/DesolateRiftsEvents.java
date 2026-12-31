@@ -321,26 +321,15 @@ public final class DesolateRiftsEvents {
     private static void playEarthquakeRumble(ServerLevel level, BlockPos center,
                                              int cycleTick, RandomSource random) {
         if (cycleTick == 0) {
-            // Deep rolling thunder bed, low anchor hum and sub-bass heartbeat.
-            level.playSound(null, center, SoundEvents.LIGHTNING_BOLT_THUNDER,
-                    SoundSource.AMBIENT, 1.15F, 0.5F);
+            level.playSound(null, center, ModSounds.RIFT_QUAKE.value(),
+                    SoundSource.AMBIENT, 2.5F, 1.0F);
             level.playSound(null, center, SoundEvents.RESPAWN_ANCHOR_AMBIENT,
-                    SoundSource.AMBIENT, 0.85F, 0.5F);
-            level.playSound(null, center, SoundEvents.WARDEN_HEARTBEAT,
-                    SoundSource.AMBIENT, 0.8F, 0.5F);
+                    SoundSource.AMBIENT, 0.4F, 0.5F);
             return;
         }
         if (cycleTick % 20 == 0) {
             level.playSound(null, center, SoundEvents.RESPAWN_ANCHOR_AMBIENT,
-                    SoundSource.AMBIENT, 0.65F + random.nextFloat() * 0.15F, 0.5F);
-            level.playSound(null, center, SoundEvents.WARDEN_STEP,
-                    SoundSource.AMBIENT, 0.55F, 0.5F + random.nextFloat() * 0.08F);
-            level.playSound(null, center, SoundEvents.WARDEN_HEARTBEAT,
-                    SoundSource.AMBIENT, 0.5F, 0.55F);
-        } else if (cycleTick % 10 == 0) {
-            level.playSound(null, center, SoundEvents.WARDEN_STEP,
-                    SoundSource.AMBIENT, 0.35F + random.nextFloat() * 0.1F,
-                    0.5F + random.nextFloat() * 0.06F);
+                    SoundSource.AMBIENT, 0.25F + random.nextFloat() * 0.1F, 0.5F);
         }
     }
 
@@ -438,10 +427,8 @@ public final class DesolateRiftsEvents {
 
     private static void triggerSwarmSurge(ServerLevel level, Player player) {
         BlockPos center = player.blockPosition();
-        level.playSound(null, center, SoundEvents.GUARDIAN_AMBIENT,
-                SoundSource.HOSTILE, 0.55F, 0.65F);
-        level.playSound(null, center, SoundEvents.SQUID_SQUIRT,
-                SoundSource.AMBIENT, 0.45F, 0.6F);
+        level.playSound(null, center, ModSounds.RIFT_SWARM.value(),
+                SoundSource.HOSTILE, 1.5F, 1.0F);
 
         for (int i = 0; i < 24; i++) {
             double angle = (Math.PI * 2.0D / 24.0D) * i;
@@ -585,15 +572,9 @@ public final class DesolateRiftsEvents {
     }
 
     private static void playVoidRingSound(ServerLevel level, Vec3 center, RandomSource random) {
-        float pitch = 0.34F + random.nextFloat() * 0.10F;
-        level.playSound(null, center.x, center.y, center.z, SoundEvents.RESPAWN_ANCHOR_CHARGE,
-                SoundSource.AMBIENT, 4.4F, pitch);
-        level.playSound(null, center.x, center.y, center.z, SoundEvents.AMETHYST_BLOCK_RESONATE,
-                SoundSource.AMBIENT, 3.8F, pitch + 0.05F);
-        if (random.nextInt(3) == 0) {
-            level.playSound(null, center.x, center.y, center.z, SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(),
-                    SoundSource.AMBIENT, 3.0F, pitch);
-        }
+        float pitch = 0.95F + random.nextFloat() * 0.1F;
+        level.playSound(null, center.x, center.y, center.z, ModSounds.RIFT_VOID_PULSE.value(),
+                SoundSource.AMBIENT, 3.5F, pitch);
     }
 
     private static void emitVoidRing(ServerLevel level, VoidRing ring, int localTicks) {

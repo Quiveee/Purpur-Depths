@@ -51,6 +51,8 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
     private static final double INNER_RADIUS = RiftKrakenArenaSavedData.ARENA_INNER_RADIUS;
     private static final double RIM_OUTER_RADIUS = RiftKrakenArenaSavedData.ARENA_RADIUS;
     private static final double RIM_LEDGE_WIDTH = 3.0D;
+    // The 4 Trench Pylon pedestals sit at (±7, ±7), on a circle of radius sqrt(98).
+    private static final double PYLON_RING_RADIUS = Math.sqrt(98.0D);
 
     private static final int PILLAR_CAPITAL_HEIGHT = 6;
     private static final int PILLAR_SHAFT_RADIUS = 4;
@@ -197,6 +199,19 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
                         floorBlock = bulb;
                         floorIsBulb = true;
                     }
+                    // Subtle floor-ring inlay tracing the circle through the 4 pedestal sockets,
+                    // with small bulb nodes at the cardinal midpoints so the blueprint reads at a glance.
+                    if (Math.abs(dist - PYLON_RING_RADIUS) <= 0.62D) {
+                        boolean cardinalNode = (Math.abs(dx) >= 9 && Math.abs(dz) <= 1)
+                                || (Math.abs(dz) >= 9 && Math.abs(dx) <= 1);
+                        if (cardinalNode) {
+                            floorBlock = bulb;
+                            floorIsBulb = true;
+                        } else {
+                            floorBlock = slate;
+                            floorIsBulb = false;
+                        }
+                    }
                     level.setBlock(pos.set(wx, arenaY, wz), floorBlock, 2);
 
                     if (rimLedge) {
@@ -256,7 +271,7 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
         // Structural support pillar directly beneath the center of the arena bowl
         placeSupportPillar(level, pos, minX, minZ, cx, cz, arenaY, phase, seed, stone, slate, bulb);
 
-        // 4 raised dormant Trench Pylon pedestals on diagonal axes
+        // 4 raised dormant Trench Pylon pedestals (fixed ring sockets) on diagonal axes
         int[][] pylonOffsets = {{7, 7}, {7, -7}, {-7, 7}, {-7, -7}};
         for (int[] off : pylonOffsets) {
             int px = cx + off[0];
