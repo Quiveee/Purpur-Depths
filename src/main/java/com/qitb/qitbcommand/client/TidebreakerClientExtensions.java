@@ -44,13 +44,16 @@ public final class TidebreakerClientExtensions {
                 int side = arm == HumanoidArm.RIGHT ? 1 : -1;
                 float t = Mth.clamp(swingProcess, 0.0F, 1.0F);
                 float envelope = Mth.sin(t * Mth.PI);        // 0 at both ends, so no popping
-                float sweep = t * t * (3.0F - 2.0F * t);     // eased 0..1 across the arc
+                float sweep = smoothstep(t);                 // eased 0..1 across the arc
                 float across = Mth.cos(sweep * Mth.PI);      // +1 (high, outside) to -1 (low, inside)
+                float time = player.tickCount + partialTick;
+                float bob = Mth.sin(time * 0.2F) * 0.007F * envelope;
+                float sway = Mth.cos(time * 0.25F) * 0.005F * envelope;
 
                 // Vanilla resting position, with the cooldown dip softened mid-swing
                 pose.translate(side * 0.56F, -0.52F - equipProcess * 0.6F * (1.0F - 0.7F * envelope), -0.72F);
-                pose.translate(side * envelope * (0.55F * across - 0.2F),
-                        envelope * (0.45F * across - 0.05F),
+                pose.translate(side * envelope * (0.55F * across - 0.2F) + sway,
+                        envelope * (0.45F * across - 0.05F) + bob,
                         -0.15F * envelope);
 
                 // Rotate around the grip
@@ -114,16 +117,27 @@ public final class TidebreakerClientExtensions {
     private static void chargePose(PoseStack pose, LocalPlayer player, HumanoidArm arm, float partialTick,
             float equipProcess, float charge) {
         int side = arm == HumanoidArm.RIGHT ? 1 : -1;
-        float ease = 1.0F - (1.0F - charge) * (1.0F - charge);
-        float tremble = charge >= 1.0F ? Mth.sin((player.tickCount + partialTick) * 2.2F) * 0.012F : 0.0F;
+        float eased = smoothstep(charge);
+        float time = player.tickCount + partialTick;
+        float breathe = Mth.sin(time * 0.14F) * 0.006F;
+        float sway = Mth.cos(time * 0.18F) * 0.005F;
+        float pressure = charge * charge;
+        float tremble = charge >= 1.0F
+                ? Mth.sin(time * 2.2F) * 0.012F + Mth.sin(time * 3.7F) * 0.004F
+                : Mth.sin(time * 0.9F) * 0.003F * pressure;
 
-        pose.translate(side * (0.56F - 0.08F * ease) + tremble,
-                -0.52F - equipProcess * 0.6F + 0.12F * ease,
-                -0.72F + 0.2F * ease);
+        pose.translate(side * (0.56F - 0.08F * eased) + tremble + sway,
+                -0.52F - equipProcess * 0.6F + 0.12F * eased + breathe,
+                -0.72F + 0.2F * eased - 0.03F * eased * eased);
         pose.translate(0.0F, -0.2F, 0.0F);
-        pose.mulPose(Axis.XP.rotationDegrees(38.0F * ease));
-        pose.mulPose(Axis.ZP.rotationDegrees(side * -18.0F * ease));
-        pose.mulPose(Axis.YP.rotationDegrees(side * 12.0F * ease));
+        pose.mulPose(Axis.XP.rotationDegrees(38.0F * eased + Mth.sin(time * 0.2F) * 0.6F * eased));
+        pose.mulPose(Axis.ZP.rotationDegrees(side * (-18.0F * eased + Mth.cos(time * 0.17F) * 0.5F * eased)));
+        pose.mulPose(Axis.YP.rotationDegrees(side * 12.0F * eased));
         pose.translate(0.0F, 0.2F, 0.0F);
+    }
+
+    private static float smoothstep(float t) {
+        float c = Mth.clamp(t, 0.0F, 1.0F);
+        return c * c * (3.0F - 2.0F * c);
     }
 }

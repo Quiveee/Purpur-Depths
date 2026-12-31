@@ -43,6 +43,8 @@ public class CombatFxClient {
 
     private static final int MAX_EFFECTS = 160;
     private static final int MAX_WORLD_VFX = 96;
+    private static final int FX_PRESSURE_GEYSER = 12; // keep in step with TidebreakerCombat
+    private static final int FX_TIDAL_SURGE = 13;     // keep in step with TidebreakerCombat
 
     private static final List<Fx> EFFECTS = new ArrayList<>();
     private static final List<WorldVfx> WORLD_VFX = new ArrayList<>();
@@ -102,6 +104,47 @@ public class CombatFxClient {
                 coreColor, edgeColor, alpha, durationTicks));
     }
 
+    /** Pressure Geyser: cyan/teal dual shockwave ring plus a rising hydro-rift plume. */
+    public static void spawnPressureGeyserFx(double x, double y, double z, float radius, int durationTicks) {
+        float size = Math.max(1.0F, radius);
+        int duration = Math.max(6, durationTicks);
+        // Primary expanding ring with a delayed second pulse
+        spawnShockwaveRing(x, y + 0.05, z, size * 0.12F, size * 1.45F, size * 0.26F,
+                VOID_CYAN, ABYSS_TEAL, 0.95F, duration, true);
+        // Tight inner pressure ring
+        spawnShockwaveRing(x, y + 0.10, z, size * 0.06F, size * 0.9F, size * 0.16F,
+                CORE_FLASH, VOID_CYAN, 0.78F, Math.max(6, (int) (duration * 0.8F)), false);
+        // Vertical hydro-rift plume
+        spawnRiftPillar(x, y, z, size * 0.22F, size * 0.52F, size * 2.8F,
+                ABYSS_TEAL, VOID_CYAN, 0.9F, duration);
+        // Core flash halo
+        spawnGlowHalo(x, y + 0.3F, z, size * 0.35F, size * 1.35F,
+                CORE_FLASH, ABYSS_TEAL, 0.85F, Math.max(4, (int) (duration * 0.62F)));
+    }
+
+    /** Tidal Surge: wide layered surge rings along yaw, a hydro crest, and a bright flash halo. */
+    public static void spawnTidalSurgeFx(double x, double y, double z, float yaw,
+                                         float radius, int durationTicks) {
+        float size = Math.max(1.5F, radius);
+        int duration = Math.max(8, durationTicks);
+        double heading = Math.toRadians(yaw);
+        double fx = -Math.sin(heading);
+        double fz = Math.cos(heading);
+        // Layered rings marching ahead to read as a wide crescent-like surge
+        spawnShockwaveRing(x, y + 0.05, z, size * 0.18F, size * 1.65F, size * 0.30F,
+                VOID_CYAN, ABYSS_TEAL, 0.9F, duration, true);
+        spawnShockwaveRing(x + fx * 0.45, y + 0.12, z + fz * 0.45, size * 0.12F, size * 1.3F, size * 0.24F,
+                CORE_FLASH, VOID_CYAN, 0.72F, Math.max(6, (int) (duration * 0.82F)), false);
+        spawnShockwaveRing(x + fx * 0.9, y + 0.2, z + fz * 0.9, size * 0.08F, size * 0.95F, size * 0.18F,
+                VOID_CYAN, ABYSS_TEAL, 0.55F, Math.max(6, (int) (duration * 0.68F)), false);
+        // Vertical hydro crest
+        spawnRiftPillar(x + fx * 0.3, y, z + fz * 0.3, size * 0.3F, size * 0.68F, size * 2.3F,
+                ABYSS_TEAL, VOID_CYAN, 0.85F, duration);
+        // Flash halo at the surge crest
+        spawnGlowHalo(x + fx * 0.45, y + 0.55, z + fz * 0.45, size * 0.45F, size * 1.75F,
+                CORE_FLASH, VOID_CYAN, 0.9F, Math.max(4, (int) (duration * 0.58F)));
+    }
+
     private static void addWorldVfx(WorldVfx vfx) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
@@ -131,6 +174,15 @@ public class CombatFxClient {
         if (payload.fxType() == 6) { // first-person thrust pose for the local player
             thrustLength = Math.max(1, payload.durationTicks());
             thrustTicks = thrustLength;
+            return;
+        }
+        if (payload.fxType() == FX_PRESSURE_GEYSER) {
+            spawnPressureGeyserFx(payload.x(), payload.y(), payload.z(), payload.scale(), payload.durationTicks());
+            return;
+        }
+        if (payload.fxType() == FX_TIDAL_SURGE) {
+            spawnTidalSurgeFx(payload.x(), payload.y(), payload.z(), payload.yaw(),
+                    payload.scale(), payload.durationTicks());
             return;
         }
         while (EFFECTS.size() >= MAX_EFFECTS) {

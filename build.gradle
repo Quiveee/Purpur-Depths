@@ -124,7 +124,7 @@ configurations {
 dependencies {
     implementation "curse.maven:geckolib-388172:9843659" // GeckoLib 4.9.5
     implementation "curse.maven:ldlib-626676:9059591"    // LDLib2 2.2.42 (required by Photon 2)
-    implementation "curse.maven:photon-871522:7658229"   // Photon 2 2.1.4
+    implementation "curse.maven:photon-871522:7379876"   // Photon 2 2.1.4
 
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime

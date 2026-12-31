@@ -248,11 +248,7 @@ public class WaveEffectManager {
             this.right = new Vec3(-dir.z, 0.0, dir.x);
             this.wave = wave;
             this.halfWidth = (wave.columns() / 2) * SPACING;
-            for (int i = 0; i < wave.columns(); i++) {
-                addPart(start, Blocks.PRISMARINE.defaultBlockState());
-                addPart(start, Blocks.BLUE_ICE.defaultBlockState());
-                addPart(start, Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState());
-            }
+            // Wave visuals are client-side additive VFX (TidebreakerCombat.sendTidalSurgeFx).
         }
 
         /** How far the flanks trail the middle, giving the curved front. */
@@ -269,14 +265,10 @@ public class WaveEffectManager {
             }
             double travelled = age * wave.speed();
             float envelope = Math.min(1.0F, age / 4.0F) * Math.min(1.0F, (wave.lifeTicks() - age + 1) / 6.0F);
-            float yaw = (float) Math.atan2(dir.x, dir.z);
             for (int i = 0; i < wave.columns(); i++) {
                 double side = (i - wave.columns() / 2) * SPACING;
                 double front = travelled - curve(side);
                 float h = (float) (2.0 + (1.0 - Math.abs(side) / (halfWidth + 0.4)) * 1.8) * wave.height() * envelope;
-                layer(i * 3, yaw, side, front, h * 0.20F, 0.0F, 0.75F, h * 0.40F, 0.9F);
-                layer(i * 3 + 1, yaw, side, front + 0.15, h * 0.58F, 0.2F, 0.72F, h * 0.38F, 0.65F);
-                layer(i * 3 + 2, yaw, side, front + 0.55, h * 0.84F, 0.7F, 0.78F, h * 0.22F, 0.95F);
                 if ((age + i) % 3 == 0) {
                     Vec3 p = start.add(dir.scale(front + 0.6)).add(right.scale(side));
                     level.sendParticles(ParticleTypes.SPLASH, p.x, p.y + h, p.z, 4, 0.25, 0.1, 0.25, 0.1);
@@ -284,13 +276,6 @@ public class WaveEffectManager {
             }
             hitTargets(owner, travelled);
             return true;
-        }
-
-        private void layer(int index, float yaw, double side, double forward, float y, float lean,
-                           float width, float height, float depth) {
-            Vector3f center = new Vector3f(
-                    (float) (right.x * side + dir.x * forward), y, (float) (right.z * side + dir.z * forward));
-            pose(index, center, new Quaternionf().rotationY(yaw).rotateX(lean), new Vector3f(width, height, depth), 2);
         }
 
         private void hitTargets(ServerPlayer owner, double travelled) {
@@ -316,62 +301,15 @@ public class WaveEffectManager {
 
     private static final class PressureEffect extends Effect {
         private static final int LIFE = 16;
-        private static final int SLABS = 16;
-        private final float maxRadius;
 
         PressureEffect(ServerLevel level, Vec3 center, float maxRadius) {
             super(level);
-            this.maxRadius = maxRadius;
-            for (int i = 0; i < SLABS; i++) {
-                addPart(center, (i % 2 == 0 ? Blocks.PRISMARINE : Blocks.BLUE_ICE).defaultBlockState());
-            }
-            addPart(center, Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState());
-            addPart(center, Blocks.BLUE_ICE.defaultBlockState());
+            // Ring/column BlockDisplay visuals removed; TidebreakerCombat.sendPressureGeyserFx renders them client-side.
         }
 
         @Override
         boolean tick() {
-            if (age > LIFE) {
-                return false;
-            }
-            float p = age / (float) LIFE;
-            float radius = 0.8F + (maxRadius - 0.8F) * (1.0F - (1.0F - p) * (1.0F - p));
-            float fade = age > 11 ? (LIFE + 1 - age) / 6.0F : 1.0F;
-            float rise = (float) Math.sin(Math.PI * p) * 0.5F;
-            float length = (float) (Math.PI * 2.0) * radius / SLABS * 0.85F;
-            for (int i = 0; i < SLABS; i++) {
-                float a = (float) (Math.PI * 2.0) * i / SLABS;
-                float cos = (float) Math.cos(a);
-                float sin = (float) Math.sin(a);
-                Quaternionf rot = new Quaternionf().rotationY((float) Math.atan2(cos, sin)).rotateX(-0.6F);
-                pose(i, new Vector3f(cos * radius, 0.25F + rise, sin * radius), rot,
-                        new Vector3f(length, 0.25F * fade, 0.85F * fade), 2);
-            }
-
-            // Column: compress (ticks 1-4), erupt (5-11), thin out (12-16)
-            float width;
-            float height;
-            if (age <= 4) {
-                float k = age / 4.0F;
-                height = 2.0F - 1.65F * k;
-                width = 0.8F + 0.8F * k;
-            } else if (age <= 11) {
-                float k = (age - 4) / 7.0F;
-                float eased = 1.0F - (1.0F - k) * (1.0F - k);
-                height = 0.35F + 5.15F * eased;
-                width = 1.6F - 0.9F * k;
-            } else {
-                height = 5.5F;
-                width = 0.7F * (LIFE - age) / 5.0F;
-            }
-            float size = maxRadius / 5.5F;
-            width *= size;
-            height *= size;
-            pose(SLABS, new Vector3f(0.0F, height * 0.5F, 0.0F), new Quaternionf().rotationY(age * 0.35F),
-                    new Vector3f(width, height, width), 2);
-            pose(SLABS + 1, new Vector3f(0.0F, height * 0.45F, 0.0F), new Quaternionf().rotationY(age * -0.5F),
-                    new Vector3f(width * 0.5F, height * 0.9F, width * 0.5F), 2);
-            return true;
+            return age <= LIFE;
         }
     }
 

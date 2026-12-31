@@ -27,12 +27,16 @@ public final class VoidSabreClientExtensions {
             public boolean applyForgeHandTransform(PoseStack pose, LocalPlayer player, HumanoidArm arm,
                     ItemStack item, float partialTick, float equipProcess, float swingProcess) {
                 int side = arm == HumanoidArm.RIGHT ? 1 : -1;
+                float time = player.tickCount + partialTick;
 
                 // Trench Dash: the blade levels and drives forward
                 float dash = CombatFxClient.thrustProgress(partialTick);
                 if (dash >= 0.0F) {
-                    float hold = Mth.clamp(Mth.sin(dash * Mth.PI) * 1.8F, 0.0F, 1.0F);
-                    pose.translate(side * (0.56F - 0.3F * hold), -0.52F + 0.14F * hold, -0.72F - 0.3F * hold);
+                    float arc = Mth.sin(Mth.clamp(dash, 0.0F, 1.0F) * Mth.PI);
+                    float hold = smoothstep(Mth.clamp(arc * 1.8F, 0.0F, 1.0F));
+                    float bob = Mth.sin(time * 0.4F) * 0.006F * hold;
+                    pose.translate(side * (0.56F - 0.3F * hold), -0.52F + 0.14F * hold + bob,
+                            -0.72F - 0.3F * hold);
                     pose.translate(0.0F, -0.2F, 0.0F);
                     pose.mulPose(Axis.XP.rotationDegrees(-68.0F * hold));
                     pose.mulPose(Axis.ZP.rotationDegrees(side * 14.0F * hold));
@@ -45,9 +49,10 @@ public final class VoidSabreClientExtensions {
                 int step = cast >= 0.0F ? CombatFxClient.castStep() : 0;
                 if (step == 2) {
                     float hold = Mth.sin(cast * Mth.PI);
-                    float k = Mth.clamp((cast - 0.25F) / 0.5F, 0.0F, 1.0F);
-                    float slam = k * k * (3.0F - 2.0F * k);
-                    pose.translate(side * (0.56F - 0.36F * hold), -0.52F + hold * Mth.lerp(slam, 0.5F, -0.2F),
+                    float slam = smoothstep((cast - 0.25F) / 0.5F);
+                    float settle = Mth.sin(cast * Mth.PI * 2.0F) * 0.01F * hold;
+                    pose.translate(side * (0.56F - 0.36F * hold),
+                            -0.52F + hold * Mth.lerp(slam, 0.5F, -0.2F) + settle,
                             -0.72F - 0.25F * hold * slam);
                     pose.translate(0.0F, -0.2F, 0.0F);
                     pose.mulPose(Axis.XP.rotationDegrees(hold * Mth.lerp(slam, 35.0F, -95.0F)));
@@ -62,15 +67,17 @@ public final class VoidSabreClientExtensions {
                 float t = Mth.clamp(step == 1 ? cast : swingProcess, 0.0F, 1.0F);
                 float envelope = Mth.sin(t * Mth.PI);
                 float k = Mth.clamp(t / 0.65F, 0.0F, 1.0F);
-                float cut = k * k * (3.0F - 2.0F * k);
+                float cut = smoothstep(k);
                 if (step == 1) {
                     cut = 1.0F - cut; // same path, run backwards
                 }
                 float across = Mth.cos(cut * Mth.PI);
+                float bob = Mth.sin(time * 0.22F) * 0.007F * envelope;
+                float sway = Mth.cos(time * 0.26F) * 0.005F * envelope;
 
                 pose.translate(side * 0.56F, -0.52F - equipProcess * 0.6F * (1.0F - 0.7F * envelope), -0.72F);
-                pose.translate(side * envelope * (0.5F * across - 0.3F),
-                        envelope * (0.38F * across - 0.08F),
+                pose.translate(side * envelope * (0.5F * across - 0.3F) + sway,
+                        envelope * (0.38F * across - 0.08F) + bob,
                         -envelope * 0.28F * Mth.sin(cut * Mth.PI));
 
                 pose.translate(0.0F, -0.2F, 0.0F);
@@ -81,5 +88,10 @@ public final class VoidSabreClientExtensions {
                 return true;
             }
         }, ModItems.VOID_TRENCH_SABRE.get());
+    }
+
+    private static float smoothstep(float t) {
+        float c = Mth.clamp(t, 0.0F, 1.0F);
+        return c * c * (3.0F - 2.0F * c);
     }
 }

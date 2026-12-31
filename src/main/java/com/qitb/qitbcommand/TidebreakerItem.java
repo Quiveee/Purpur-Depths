@@ -182,7 +182,11 @@ public class TidebreakerItem extends Item {
 
     private void tidalSurge(ServerLevel sl, ServerPlayer sp, TidebreakerCombat.Surge surge, boolean full) {
         Vec3 dir = Vec3.directionFromRotation(0.0F, sp.getYRot());
-        WaveEffectManager.spawnWave(sl, sp, sp.position().add(dir.scale(1.5)), dir, surge.wave());
+        Vec3 origin = sp.position().add(dir.scale(1.5));
+        // WaveEffectManager keeps hit timing/knockback; add the smooth additive surge VFX
+        WaveEffectManager.spawnWave(sl, sp, origin, dir, surge.wave());
+        TidebreakerCombat.sendTidalSurgeFx(sl, origin, sp.getYRot(),
+                full ? 5.0F : 3.0F, surge.wave().lifeTicks());
         burstFx(sl, sp, full ? 5.0F : 3.0F, full ? 0.8F : 0.3F);
         sl.playSound(null, sp.blockPosition(),
                 (full ? SoundEvents.TRIDENT_RIPTIDE_3 : SoundEvents.TRIDENT_RIPTIDE_1).value(),
@@ -194,7 +198,10 @@ public class TidebreakerItem extends Item {
     }
 
     private void pressureBurst(ServerLevel sl, ServerPlayer sp, TidebreakerCombat.Surge surge, boolean full) {
+        // WaveEffectManager keeps burst damage/knockback; add the smooth additive geyser VFX
         WaveEffectManager.pressureBurst(sp, surge.burst());
+        TidebreakerCombat.sendPressureGeyserFx(sl, sp.position(), surge.burst().radius(),
+                full ? 24 : 16);
         burstFx(sl, sp, surge.burst().radius(), full ? 0.9F : 0.35F);
         sl.playSound(null, sp.blockPosition(), SoundEvents.PLAYER_SPLASH_HIGH_SPEED, SoundSource.PLAYERS,
                 1.0F, full ? 0.8F : 1.2F);

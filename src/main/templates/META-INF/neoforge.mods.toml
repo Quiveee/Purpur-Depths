@@ -94,7 +94,7 @@ Example mod description.
     side="BOTH"
 
 [[dependencies.${mod_id}]]
-    modId="ldlib"
+    modId="ldlib2"
     type="required"
     versionRange="[2.0,)"
     ordering="NONE"

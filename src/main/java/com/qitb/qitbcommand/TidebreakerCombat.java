@@ -1,11 +1,22 @@
 package com.qitb.qitbcommand;
 
-/** Tidebreaker charge and surge tuning. Plain numbers only, so it is easy to tune. 20 ticks = 1 second. */
+import com.qitb.qitbcommand.network.CombatFxPayload;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/** Tidebreaker charge/surge tuning and server-safe FX dispatch. 20 ticks = 1 second. */
 public final class TidebreakerCombat {
     public static final int FULL_CHARGE_TICKS = 24;
     /** The server accepts a release this much short of full, so lag does not rob a full bar. */
     static final int RELEASE_GRACE_TICKS = 2;
     static final int MARK_COOLDOWN_TICKS = 140;
+
+    /** Client-side fxType ids handled by CombatFxClient. Keep in step with those cases. */
+    public static final int FX_PRESSURE_GEYSER = 12;
+    public static final int FX_TIDAL_SURGE = 13;
+    public static final int FX_CYAN = 0x22E8FF;
+    public static final int FX_TEAL = 0x0FA8B8;
 
     /** knockback and lift are blocks per tick; slowLevel 0 is Slowness I. */
     record Hit(float damage, double knockback, double lift, int slowTicks, int slowLevel) {
@@ -39,6 +50,40 @@ public final class TidebreakerCombat {
     /** 0..1 of the way to a full charge. */
     public static float chargeProgress(float chargedTicks) {
         return Math.max(0.0F, Math.min(1.0F, chargedTicks / FULL_CHARGE_TICKS));
+    }
+
+    /**
+     * Sends the Pressure Geyser VFX (expanding cyan/teal dual shockwave ring + upward hydro-rift plume)
+     * to nearby clients. Server-safe: only a CombatFxPayload packet is sent, no client classes referenced.
+     */
+    public static void sendPressureGeyserFx(ServerLevel level, Vec3 at, float radius, int durationTicks) {
+        if (level == null || at == null) {
+            return;
+        }
+        PacketDistributor.sendToPlayersNear(level, null, at.x, at.y, at.z, 48.0,
+                new CombatFxPayload(FX_PRESSURE_GEYSER, at.x, at.y, at.z,
+                        0.0F, FX_CYAN, Math.max(1.0F, radius), 0.0F, Math.max(6, durationTicks)));
+    }
+
+    public static void sendPressureGeyserFx(ServerLevel level, Vec3 at, float radius) {
+        sendPressureGeyserFx(level, at, radius, 18);
+    }
+
+    /**
+     * Sends the Tidal Surge VFX (wide layered surge rings + hydro crest + flash halo) along the given yaw.
+     * Server-safe: only a CombatFxPayload packet is sent, no client classes referenced.
+     */
+    public static void sendTidalSurgeFx(ServerLevel level, Vec3 at, float yaw, float radius, int durationTicks) {
+        if (level == null || at == null) {
+            return;
+        }
+        PacketDistributor.sendToPlayersNear(level, null, at.x, at.y, at.z, 48.0,
+                new CombatFxPayload(FX_TIDAL_SURGE, at.x, at.y, at.z,
+                        yaw, FX_CYAN, Math.max(1.5F, radius), 0.0F, Math.max(8, durationTicks)));
+    }
+
+    public static void sendTidalSurgeFx(ServerLevel level, Vec3 at, float yaw, float radius) {
+        sendTidalSurgeFx(level, at, yaw, radius, 24);
     }
 
     private TidebreakerCombat() {
