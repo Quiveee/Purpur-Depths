@@ -40,6 +40,9 @@ public class CombatFxClient {
     public static final int RIFT_MAGENTA = 0xD84CFF;
     public static final int ABYSS_TEAL = 0x0FA8B8;
     public static final int CORE_FLASH = 0xC8FAFF;
+    private static final int DEEP_OCEAN = 0x063E55;
+    private static final int OCEAN_BLUE = 0x0B6E94;
+    private static final int SEAFOAM_CYAN = 0x9AF7E8;
 
     private static final int MAX_EFFECTS = 160;
     private static final int MAX_WORLD_VFX = 96;
@@ -119,30 +122,18 @@ public class CombatFxClient {
                 ABYSS_TEAL, VOID_CYAN, 0.9F, duration);
         // Core flash halo
         spawnGlowHalo(x, y + 0.3F, z, size * 0.35F, size * 1.35F,
-                CORE_FLASH, ABYSS_TEAL, 0.85F, Math.max(4, (int) (duration * 0.62F)));
+                CORE_FLASH, ABYSS_TEAL, 0.62F, Math.max(4, (int) (duration * 0.62F)));
     }
 
-    /** Tidal Surge: wide layered surge rings along yaw, a hydro crest, and a bright flash halo. */
+    /** Tidal Surge: a wide curved wave wall that rolls forward along yaw with a low foam wake. */
     public static void spawnTidalSurgeFx(double x, double y, double z, float yaw,
                                          float radius, int durationTicks) {
-        float size = Math.max(1.5F, radius);
+        float size = Math.max(2.0F, radius);
         int duration = Math.max(8, durationTicks);
         double heading = Math.toRadians(yaw);
-        double fx = -Math.sin(heading);
-        double fz = Math.cos(heading);
-        // Layered rings marching ahead to read as a wide crescent-like surge
-        spawnShockwaveRing(x, y + 0.05, z, size * 0.18F, size * 1.65F, size * 0.30F,
-                VOID_CYAN, ABYSS_TEAL, 0.9F, duration, true);
-        spawnShockwaveRing(x + fx * 0.45, y + 0.12, z + fz * 0.45, size * 0.12F, size * 1.3F, size * 0.24F,
-                CORE_FLASH, VOID_CYAN, 0.72F, Math.max(6, (int) (duration * 0.82F)), false);
-        spawnShockwaveRing(x + fx * 0.9, y + 0.2, z + fz * 0.9, size * 0.08F, size * 0.95F, size * 0.18F,
-                VOID_CYAN, ABYSS_TEAL, 0.55F, Math.max(6, (int) (duration * 0.68F)), false);
-        // Vertical hydro crest
-        spawnRiftPillar(x + fx * 0.3, y, z + fz * 0.3, size * 0.3F, size * 0.68F, size * 2.3F,
-                ABYSS_TEAL, VOID_CYAN, 0.85F, duration);
-        // Flash halo at the surge crest
-        spawnGlowHalo(x + fx * 0.45, y + 0.55, z + fz * 0.45, size * 0.45F, size * 1.75F,
-                CORE_FLASH, VOID_CYAN, 0.9F, Math.max(4, (int) (duration * 0.58F)));
+        double startX = x - Math.sin(heading) * 1.5;
+        double startZ = z + Math.cos(heading) * 1.5;
+        addWorldVfx(WorldVfx.tidalSurge(startX, y, startZ, yaw, size, 0.38F, duration));
     }
 
     private static void addWorldVfx(WorldVfx vfx) {
@@ -594,6 +585,7 @@ public class CombatFxClient {
                 case SHOCKWAVE -> renderWorldShockwave(vc, mat, vfx, t);
                 case PILLAR -> renderWorldPillar(vc, mat, vfx, t);
                 case HALO -> renderWorldHalo(vc, mat, vfx, t, right, up);
+                case TIDAL_SURGE -> renderWorldTidalSurge(vc, mat, vfx, t);
             }
         }
         bufferSource.endBatch(FxRenderTypes.ADDITIVE_COLOR);
@@ -696,6 +688,153 @@ public class CombatFxClient {
         // Inner hot core flash
         drawBillboardGlow(vc, mat, (float) vfx.x, (float) vfx.y, (float) vfx.z,
                 right, up, size * 0.42F, CORE_FLASH, vfx.colorA, Math.min(1.0F, alpha * 1.2F), 14);
+    }
+
+    private static void renderWorldTidalSurge(VertexConsumer vc, Matrix4f mat, WorldVfx vfx, float t) {
+        float inv = 1.0F - t;
+        float envelope = t < 0.10F ? t / 0.10F
+                : t > 0.76F ? Mth.clamp((1.0F - t) / 0.24F, 0.0F, 1.0F)
+                : 1.0F;
+        float alpha = Math.min(0.42F, vfx.alpha) * envelope;
+        if (alpha <= 0.004F) return;
+
+        float radius = Math.max(2.0F, vfx.sizeA);
+        double heading = Math.toRadians(vfx.yaw);
+        Vec3 forward = new Vec3(-Math.sin(heading), 0.0D, Math.cos(heading));
+        Vec3 side = new Vec3(Math.cos(heading), 0.0D, Math.sin(heading));
+        Vec3 base = new Vec3(vfx.x, vfx.y, vfx.z);
+
+        double travel = (1.0D - inv * inv) * Math.max(6.0D, radius * 2.6D);
+        float halfWidth = Math.max(4.0F, radius * 1.65F);
+        float wallHeight = Math.max(1.8F, radius * 0.52F);
+        float curl = Math.max(0.7F, radius * 0.26F);
+        int acrossSegments = 28;
+        Vec3 waveCenter = base.add(forward.scale(travel));
+
+        // Low horizontal foam wake left behind the advancing wall.
+        double wakeFront = Math.max(0.0D, travel - radius * 0.35D);
+        if (wakeFront > 0.05D) {
+            int wakeSteps = 6;
+            for (int layer = 0; layer < 2; layer++) {
+                float widthFactor = layer == 0 ? 0.86F : 0.34F;
+                float wakeAlpha = Math.min(0.16F, alpha * (layer == 0 ? 0.36F : 0.26F));
+                int backColor = layer == 0 ? OCEAN_BLUE : ABYSS_TEAL;
+                int frontColor = layer == 0 ? ABYSS_TEAL : SEAFOAM_CYAN;
+                for (int step = 0; step < wakeSteps; step++) {
+                    float k0 = (float) step / wakeSteps;
+                    float k1 = (float) (step + 1) / wakeSteps;
+                    double dist0 = wakeFront * k0;
+                    double dist1 = wakeFront * k1;
+                    for (int i = 0; i < acrossSegments; i++) {
+                        float s0 = -1.0F + 2.0F * i / acrossSegments;
+                        float s1 = -1.0F + 2.0F * (i + 1) / acrossSegments;
+                        float p0 = Math.max(0.0F, 1.0F - s0 * s0);
+                        float p1 = Math.max(0.0F, 1.0F - s1 * s1);
+                        float edge0 = (float) Math.pow(p0, 1.6D);
+                        float edge1 = (float) Math.pow(p1, 1.6D);
+                        if (edge0 <= 0.001F && edge1 <= 0.001F) continue;
+                        double curve0 = p0 * radius * 0.32D;
+                        double curve1 = p1 * radius * 0.32D;
+                        Vec3 a0 = base.add(side.scale(s0 * halfWidth * widthFactor))
+                                .add(forward.scale(dist0 + curve0));
+                        Vec3 a1 = base.add(side.scale(s1 * halfWidth * widthFactor))
+                                .add(forward.scale(dist0 + curve1));
+                        Vec3 b0 = base.add(side.scale(s0 * halfWidth * widthFactor))
+                                .add(forward.scale(dist1 + curve0));
+                        Vec3 b1 = base.add(side.scale(s1 * halfWidth * widthFactor))
+                                .add(forward.scale(dist1 + curve1));
+                        addColoredQuad(vc, mat,
+                                (float) a0.x, (float) a0.y + 0.025F, (float) a0.z,
+                                (float) b0.x, (float) b0.y + 0.025F, (float) b0.z,
+                                (float) b1.x, (float) b1.y + 0.025F, (float) b1.z,
+                                (float) a1.x, (float) a1.y + 0.025F, (float) a1.z,
+                                backColor, wakeAlpha * edge0 * k0,
+                                frontColor, wakeAlpha * edge0 * k1,
+                                frontColor, wakeAlpha * edge1 * k1,
+                                backColor, wakeAlpha * edge1 * k0);
+                    }
+                }
+            }
+        }
+
+        // Curved crescent wall, with a forward-bulging centre, tall middle and curling crest.
+        for (int i = 0; i < acrossSegments; i++) {
+            float s0 = -1.0F + 2.0F * i / acrossSegments;
+            float s1 = -1.0F + 2.0F * (i + 1) / acrossSegments;
+            float p0 = Math.max(0.0F, 1.0F - s0 * s0);
+            float p1 = Math.max(0.0F, 1.0F - s1 * s1);
+            float edge0 = (float) Math.pow(p0, 1.25D);
+            float edge1 = (float) Math.pow(p1, 1.25D);
+            if (edge0 <= 0.001F && edge1 <= 0.001F) continue;
+            float h0 = wallHeight * (0.24F + 0.76F * (float) Math.sqrt(p0));
+            float h1 = wallHeight * (0.24F + 0.76F * (float) Math.sqrt(p1));
+            double bulge0 = p0 * radius * 0.68D;
+            double bulge1 = p1 * radius * 0.68D;
+            double curl0 = p0 * curl;
+            double curl1 = p1 * curl;
+
+            Vec3 l0 = tidalWallPoint(waveCenter, forward, side, s0, halfWidth, h0, 0.0F, bulge0, curl0, 0.0F);
+            Vec3 r0 = tidalWallPoint(waveCenter, forward, side, s1, halfWidth, h1, 0.0F, bulge1, curl1, 0.0F);
+            Vec3 l1 = tidalWallPoint(waveCenter, forward, side, s0, halfWidth, h0, 0.36F, bulge0, curl0, 0.04F);
+            Vec3 r1 = tidalWallPoint(waveCenter, forward, side, s1, halfWidth, h1, 0.36F, bulge1, curl1, 0.04F);
+            Vec3 l2 = tidalWallPoint(waveCenter, forward, side, s0, halfWidth, h0, 0.68F, bulge0, curl0, 0.18F);
+            Vec3 r2 = tidalWallPoint(waveCenter, forward, side, s1, halfWidth, h1, 0.68F, bulge1, curl1, 0.18F);
+            Vec3 l3 = tidalWallPoint(waveCenter, forward, side, s0, halfWidth, h0, 0.92F, bulge0, curl0, 0.50F);
+            Vec3 r3 = tidalWallPoint(waveCenter, forward, side, s1, halfWidth, h1, 0.92F, bulge1, curl1, 0.50F);
+            Vec3 l4 = tidalWallPoint(waveCenter, forward, side, s0, halfWidth, h0, 1.00F, bulge0, curl0, 0.80F);
+            Vec3 r4 = tidalWallPoint(waveCenter, forward, side, s1, halfWidth, h1, 1.00F, bulge1, curl1, 0.80F);
+            Vec3 l5 = tidalWallPoint(waveCenter, forward, side, s0, halfWidth, h0, 0.94F, bulge0, curl0, 1.00F);
+            Vec3 r5 = tidalWallPoint(waveCenter, forward, side, s1, halfWidth, h1, 0.94F, bulge1, curl1, 1.00F);
+
+            float aDeep0 = Math.min(0.44F, alpha * 0.45F * edge0);
+            float aDeep1 = Math.min(0.44F, alpha * 0.45F * edge1);
+            float aLower0 = Math.min(0.44F, alpha * 0.65F * edge0);
+            float aLower1 = Math.min(0.44F, alpha * 0.65F * edge1);
+            float aMid0 = Math.min(0.44F, alpha * 0.82F * edge0);
+            float aMid1 = Math.min(0.44F, alpha * 0.82F * edge1);
+            float aUpper0 = Math.min(0.44F, alpha * 0.92F * edge0);
+            float aUpper1 = Math.min(0.44F, alpha * 0.92F * edge1);
+            float aCrest0 = Math.min(0.44F, alpha * edge0);
+            float aCrest1 = Math.min(0.44F, alpha * edge1);
+
+            tidalBand(vc, mat, l0, r0, l1, r1, DEEP_OCEAN, ABYSS_TEAL,
+                    aDeep0, aDeep1, aLower0, aLower1);
+            tidalBand(vc, mat, l1, r1, l2, r2, ABYSS_TEAL, OCEAN_BLUE,
+                    aLower0, aLower1, aMid0, aMid1);
+            tidalBand(vc, mat, l2, r2, l3, r3, OCEAN_BLUE, VOID_CYAN,
+                    aMid0, aMid1, aUpper0, aUpper1);
+            tidalBand(vc, mat, l3, r3, l4, r4, VOID_CYAN, SEAFOAM_CYAN,
+                    aUpper0, aUpper1, aCrest0, aCrest1);
+            tidalBand(vc, mat, l4, r4, l5, r5, SEAFOAM_CYAN, SEAFOAM_CYAN,
+                    aCrest0, aCrest1, Math.min(0.34F, aCrest0 * 0.85F), Math.min(0.34F, aCrest1 * 0.85F));
+        }
+    }
+
+    private static Vec3 tidalWallPoint(Vec3 origin, Vec3 forward, Vec3 side,
+                                       double s, float halfWidth, float height,
+                                       float heightFrac, double bulge, double curl, float curlFrac) {
+        double across = s * halfWidth;
+        double depth = bulge + curl * curlFrac;
+        return new Vec3(
+                origin.x + side.x * across + forward.x * depth,
+                origin.y + height * heightFrac,
+                origin.z + side.z * across + forward.z * depth);
+    }
+
+    private static void tidalBand(VertexConsumer vc, Matrix4f mat,
+                                  Vec3 l0, Vec3 r0, Vec3 l1, Vec3 r1,
+                                  int lowerColor, int upperColor,
+                                  float lowerAlpha0, float lowerAlpha1,
+                                  float upperAlpha0, float upperAlpha1) {
+        addColoredQuad(vc, mat,
+                (float) l0.x, (float) l0.y, (float) l0.z,
+                (float) r0.x, (float) r0.y, (float) r0.z,
+                (float) r1.x, (float) r1.y, (float) r1.z,
+                (float) l1.x, (float) l1.y, (float) l1.z,
+                lowerColor, lowerAlpha0,
+                lowerColor, lowerAlpha1,
+                upperColor, upperAlpha1,
+                upperColor, upperAlpha0);
     }
 
     /** Horizontal additive/gradient ring on the XZ plane centered at (cx, cy, cz). */
@@ -827,12 +966,14 @@ public class CombatFxClient {
     private enum WorldVfxKind {
         SHOCKWAVE,
         PILLAR,
-        HALO
+        HALO,
+        TIDAL_SURGE
     }
 
     private static final class WorldVfx {
         final WorldVfxKind kind;
         final double x, y, z;
+        final float yaw;
         final float sizeA, sizeB, sizeC;
         final int colorA, colorB;
         final float alpha;
@@ -840,13 +981,14 @@ public class CombatFxClient {
         final boolean dualPulse;
         int age;
 
-        private WorldVfx(WorldVfxKind kind, double x, double y, double z,
+        private WorldVfx(WorldVfxKind kind, double x, double y, double z, float yaw,
                          float sizeA, float sizeB, float sizeC,
                          int colorA, int colorB, float alpha, int duration, boolean dualPulse) {
             this.kind = kind;
             this.x = x;
             this.y = y;
             this.z = z;
+            this.yaw = yaw;
             this.sizeA = sizeA;
             this.sizeB = sizeB;
             this.sizeC = sizeC;
@@ -862,22 +1004,28 @@ public class CombatFxClient {
                                   float startRadius, float endRadius, float width,
                                   int outerColor, int innerColor,
                                   float alpha, int duration, boolean dualPulse) {
-            return new WorldVfx(WorldVfxKind.SHOCKWAVE, x, y, z,
+            return new WorldVfx(WorldVfxKind.SHOCKWAVE, x, y, z, 0.0F,
                     startRadius, endRadius, width, outerColor, innerColor, alpha, duration, dualPulse);
         }
 
         static WorldVfx pillar(double x, double y, double z,
                                float baseRadius, float topRadius, float height,
                                int baseColor, int tipColor, float alpha, int duration) {
-            return new WorldVfx(WorldVfxKind.PILLAR, x, y, z,
+            return new WorldVfx(WorldVfxKind.PILLAR, x, y, z, 0.0F,
                     baseRadius, topRadius, height, baseColor, tipColor, alpha, duration, false);
         }
 
         static WorldVfx halo(double x, double y, double z,
                              float startSize, float endSize,
                              int coreColor, int edgeColor, float alpha, int duration) {
-            return new WorldVfx(WorldVfxKind.HALO, x, y, z,
+            return new WorldVfx(WorldVfxKind.HALO, x, y, z, 0.0F,
                     startSize, endSize, 0.0F, coreColor, edgeColor, alpha, duration, false);
+        }
+
+        static WorldVfx tidalSurge(double x, double y, double z, float yaw,
+                                   float radius, float alpha, int duration) {
+            return new WorldVfx(WorldVfxKind.TIDAL_SURGE, x, y, z, yaw,
+                    radius, 0.0F, 0.0F, DEEP_OCEAN, SEAFOAM_CYAN, alpha, duration, false);
         }
     }
 

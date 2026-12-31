@@ -24,6 +24,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent.BossBarColor;
 import net.minecraft.world.BossEvent.BossBarOverlay;
@@ -41,6 +42,7 @@ import net.minecraft.world.entity.ai.control.SmoothSwimmingMoveControl;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomSwimmingGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation;
 import net.minecraft.world.entity.animal.WaterAnimal;
@@ -161,6 +163,7 @@ public class RiftSharkEntity extends Monster {
             }
         });
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
+        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
 
     @Override
@@ -170,7 +173,7 @@ public class RiftSharkEntity extends Monster {
 
     @Override
     public void travel(Vec3 travelVector) {
-        if (this.isEffectiveAi() && this.isInWater()) {
+        if (this.isEffectiveAi() && this.isInAquaticMedium()) {
             boolean locked = this.isMovementLocked();
             if (!locked) {
                 this.moveRelative(this.getSpeed(), travelVector);
@@ -178,9 +181,25 @@ public class RiftSharkEntity extends Monster {
             this.move(MoverType.SELF, this.getDeltaMovement());
             boolean lunging = this.special == Special.DASH && this.specialTicks > DASH_WINDUP;
             this.setDeltaMovement(this.getDeltaMovement().scale(locked && !lunging ? 0.6 : 0.9));
+            if (!this.isInWater()) {
+                Vec3 delta = this.getDeltaMovement();
+                if (delta.y < -0.06D) {
+                    this.setDeltaMovement(delta.x, -0.06D, delta.z);
+                }
+            }
         } else {
             super.travel(travelVector);
         }
+    }
+
+    /** Treat shallow water and the water surface as swimmable, even when only the feet are submerged. */
+    private boolean isInAquaticMedium() {
+        if (this.isInWater()) {
+            return true;
+        }
+        BlockPos feet = BlockPos.containing(this.getX(), this.getBoundingBox().minY + 0.05D, this.getZ());
+        return this.level().getFluidState(feet).is(FluidTags.WATER)
+                || this.level().getFluidState(this.blockPosition()).is(FluidTags.WATER);
     }
 
     // ------------------------------------------------------------ lifecycle
@@ -329,12 +348,28 @@ public class RiftSharkEntity extends Monster {
         } else if (this.dashCooldown <= 0 && dist >= 4.0 && dist <= 19.0) {
             this.begin(Special.DASH, target);
             this.dashCooldown = enraged ? 40 : 60;
+        } else if (this.isInAquaticMedium()
+                && (this.getNavigation().isDone() || !this.isInWater())) {
+            this.steerTowardTarget(target);
         }
+    }
+
+    private void steerTowardTarget(LivingEntity target) {
+        Vec3 to = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D).subtract(this.center());
+        if (to.lengthSqr() < 1.0E-4D) {
+            return;
+        }
+        double wantedY = this.getY() + Mth.clamp(to.y * 0.5D, -1.5D, 1.0D);
+        if (!this.isInWater()) {
+            wantedY = Math.max(wantedY, target.getY() + 0.1D);
+        }
+        this.getMoveControl().setWantedPosition(target.getX(), wantedY, target.getZ(), 1.25D);
+        this.getLookControl().setLookAt(target, 30.0F, 30.0F);
     }
 
     private void updateAggressiveTarget(ServerLevel level) {
         LivingEntity current = this.getTarget();
-        if (current != null && (!current.isAlive() || !this.isValidAggroTarget(level, current))) {
+        if (current != null && (!current.isAlive() || !this.isValidAggroTarget(current))) {
             this.setTarget(null);
             current = null;
             this.targetRescanCooldown = 0;
@@ -348,36 +383,40 @@ public class RiftSharkEntity extends Monster {
         this.targetRescanCooldown = 4;
         Player best = null;
         double bestDistSq = TARGET_ACQUIRE_RADIUS * TARGET_ACQUIRE_RADIUS;
+        Player bestInZone = null;
+        double bestZoneDistSq = bestDistSq;
         AABB search = new AABB(
                 this.getX() - TARGET_ACQUIRE_RADIUS, this.getY() - 32.0D, this.getZ() - TARGET_ACQUIRE_RADIUS,
                 this.getX() + TARGET_ACQUIRE_RADIUS, this.getY() + 32.0D, this.getZ() + TARGET_ACQUIRE_RADIUS);
         for (Player player : level.getEntitiesOfClass(Player.class, search,
                 p -> p.isAlive() && !p.isCreative() && !p.isSpectator())) {
-            if (!isInsideTargetZone(level, player.blockPosition())) {
-                continue;
-            }
             double distSq = this.distanceToSqr(player);
-            if (distSq <= bestDistSq) {
+            if (isInsideTargetZone(level, player.blockPosition())) {
+                if (distSq <= bestZoneDistSq) {
+                    bestZoneDistSq = distSq;
+                    bestInZone = player;
+                }
+            } else if (distSq <= bestDistSq) {
                 bestDistSq = distSq;
                 best = player;
             }
+        }
+        if (bestInZone != null) {
+            best = bestInZone;
         }
         if (best != null) {
             this.setTarget(best);
         }
     }
 
-    private boolean isValidAggroTarget(ServerLevel level, LivingEntity target) {
+    private boolean isValidAggroTarget(LivingEntity target) {
         if (target == null || !target.isAlive() || target == this) {
             return false;
         }
         if (target instanceof Player player && (player.isCreative() || player.isSpectator())) {
             return false;
         }
-        if (this.distanceToSqr(target) > TARGET_LEASH_RADIUS * TARGET_LEASH_RADIUS) {
-            return false;
-        }
-        return !(target instanceof Player) || isInsideTargetZone(level, target.blockPosition());
+        return this.distanceToSqr(target) <= TARGET_LEASH_RADIUS * TARGET_LEASH_RADIUS;
     }
 
     private static boolean isInsideTargetZone(ServerLevel level, BlockPos pos) {
@@ -414,10 +453,15 @@ public class RiftSharkEntity extends Monster {
     }
 
     private boolean isMovementLocked() {
+        if (this.special == Special.NONE) {
+            return false;
+        }
         return switch (this.special) {
-            case NONE -> false;
             case WAVE -> this.specialTicks <= WAVE_CHARGE + 6;
-            default -> true;
+            case DASH -> this.specialTicks <= DASH_WINDUP + DASH_LUNGE;
+            case MAELSTROM -> this.specialTicks <= MAELSTROM_WARN + MAELSTROM_SPIN;
+            case FISSURE -> this.specialTicks <= FISSURE_WARN + FISSURE_LINGER;
+            default -> false;
         };
     }
 
