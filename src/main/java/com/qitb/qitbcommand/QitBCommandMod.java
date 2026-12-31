@@ -102,6 +102,7 @@ public class QitBCommandMod {
         NeoForge.EVENT_BUS.register(ModEvents.class);
         NeoForge.EVENT_BUS.register(RiftMobIdentityEvents.class);
         NeoForge.EVENT_BUS.register(HadalRiftEvents.class);
+        NeoForge.EVENT_BUS.register(DesolateRiftsEvents.class);
         NeoForge.EVENT_BUS.register(ModAdminCommands.class);
         NeoForge.EVENT_BUS.register(OceanSalvageSpawner.class);
         NeoForge.EVENT_BUS.register(CityBorderRenderer.class);

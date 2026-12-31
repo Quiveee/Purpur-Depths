@@ -1,6 +1,8 @@
 package com.qitb.qitbcommand;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -104,6 +106,30 @@ public class ModAdminCommands {
                     CommandLogic.completeContract(sp, data, pd);
                     return 1;
                 }))
+                .then(Commands.literal("rift_event")
+                        .then(Commands.literal("earthquake")
+                                .executes(ctx -> triggerRiftEvent(ctx, DesolateRiftsEvents.ManualEvent.EARTHQUAKE)))
+                        .then(Commands.literal("swarm_surge")
+                                .executes(ctx -> triggerRiftEvent(ctx, DesolateRiftsEvents.ManualEvent.SWARM_SURGE)))
+                        .then(Commands.literal("void_pulse")
+                                .executes(ctx -> triggerRiftEvent(ctx, DesolateRiftsEvents.ManualEvent.VOID_PULSE))))
         );
+    }
+
+    private static int triggerRiftEvent(CommandContext<CommandSourceStack> ctx,
+                                        DesolateRiftsEvents.ManualEvent event) throws CommandSyntaxException {
+        ServerPlayer sp = ctx.getSource().getPlayerOrException();
+        if (!DesolateRiftsEvents.triggerManual(sp, event)) {
+            ctx.getSource().sendFailure(Component.literal("[QitB Admin] Cannot trigger a rift event for that player."));
+            return 0;
+        }
+        String label = switch (event) {
+            case EARTHQUAKE -> "Earthquake";
+            case SWARM_SURGE -> "Swarm Surge";
+            case VOID_PULSE -> "Void Pulse";
+        };
+        ctx.getSource().sendSuccess(() -> Component.literal("[QitB Admin] Triggered " + label + ".")
+                .withStyle(ChatFormatting.AQUA), false);
+        return 1;
     }
 }

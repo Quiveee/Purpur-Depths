@@ -1,6 +1,9 @@
 package com.qitb.qitbcommand;
 
+import com.qitb.qitbcommand.client.CombatFxClient;
 import com.qitb.qitbcommand.entity.RiftKrakenEntity;
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -49,6 +52,15 @@ public class RiftAltarBlock extends Block implements SimpleWaterloggedBlock {
             Block.box(2.5D, 4.0D, 2.5D, 13.5D, 11.0D, 13.5D),
             Block.box(1.5D, 11.0D, 1.5D, 14.5D, 14.0D, 14.5D)
     );
+
+    private static final long ACTIVE_PULSE_INTERVAL = 24L;
+    private static final long DORMANT_PULSE_INTERVAL = 80L;
+    private static final long WARNING_INTERVAL = 140L;
+    private static final double WARNING_RADIUS = 22.0D;
+
+    // Client-side visual pacing is per block position; these maps are never touched on a server.
+    private static final Map<BlockPos, Long> LAST_FX_TICK = new HashMap<>();
+    private static final Map<BlockPos, Long> LAST_WARNING_TICK = new HashMap<>();
 
     public RiftAltarBlock(Properties properties) {
         super(properties);
@@ -118,9 +130,14 @@ public class RiftAltarBlock extends Block implements SimpleWaterloggedBlock {
 
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        if (!level.isClientSide) {
+            return;
+        }
         double cx = pos.getX() + 0.5D;
         double cy = pos.getY() + 1.05D;
         double cz = pos.getZ() + 0.5D;
+        long gameTime = level.getGameTime();
+
         if (state.getValue(ACTIVE)) {
             if (random.nextInt(2) == 0) {
                 level.addParticle(ParticleTypes.REVERSE_PORTAL,
@@ -136,14 +153,87 @@ public class RiftAltarBlock extends Block implements SimpleWaterloggedBlock {
                         cz + (random.nextDouble() - 0.5D) * 0.5D,
                         0.0D, 0.05D, 0.0D);
             }
-        } else if (random.nextInt(5) == 0) {
-            level.addParticle(ParticleTypes.PORTAL,
-                    cx + (random.nextDouble() - 0.5D) * 0.6D,
-                    cy + 0.1D,
-                    cz + (random.nextDouble() - 0.5D) * 0.6D,
-                    (random.nextDouble() - 0.5D) * 0.1D,
-                    0.05D,
-                    (random.nextDouble() - 0.5D) * 0.1D);
+            if (random.nextInt(6) == 0) {
+                level.addParticle(ParticleTypes.GLOW,
+                        cx + (random.nextDouble() - 0.5D) * 0.8D,
+                        cy + random.nextDouble() * 0.5D,
+                        cz + (random.nextDouble() - 0.5D) * 0.8D,
+                        0.0D, 0.04D, 0.0D);
+            }
+
+            Long lastPulse = LAST_FX_TICK.get(pos);
+            if (lastPulse == null || gameTime - lastPulse >= ACTIVE_PULSE_INTERVAL) {
+                LAST_FX_TICK.put(pos, gameTime);
+                CombatFxClient.spawnShockwaveRing(cx, pos.getY() + 0.18D, cz,
+                        1.1F, 5.8F, 1.05F,
+                        CombatFxClient.RIFT_MAGENTA, CombatFxClient.VOID_CYAN,
+                        0.34F, 26, true);
+                long pulsePhase = gameTime / ACTIVE_PULSE_INTERVAL;
+                if (pulsePhase % 2L == 0L) {
+                    CombatFxClient.spawnGlowHalo(cx, cy, cz,
+                            1.0F, 3.8F,
+                            CombatFxClient.CORE_FLASH, CombatFxClient.RIFT_MAGENTA,
+                            0.30F, 22);
+                }
+                if (pulsePhase % 4L == 0L) {
+                    CombatFxClient.spawnRiftPillar(cx, pos.getY(), cz,
+                            0.45F, 0.18F, 4.2F,
+                            CombatFxClient.RIFT_MAGENTA, CombatFxClient.VOID_CYAN,
+                            0.24F, 28);
+                }
+            }
+
+            Long lastWarning = LAST_WARNING_TICK.get(pos);
+            if (lastWarning == null || gameTime - lastWarning >= WARNING_INTERVAL) {
+                LAST_WARNING_TICK.put(pos, gameTime);
+                Player nearby = level.getNearestPlayer(cx, cy, cz, WARNING_RADIUS, false);
+                if (nearby != null) {
+                    level.playLocalSound(cx, cy, cz,
+                            SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS,
+                            0.28F, 0.52F, false);
+                    nearby.displayClientMessage(
+                            Component.literal("§5✦ Rift Altar active — Rift Kraken anchored nearby"), true);
+                }
+            }
+        } else {
+            if (random.nextInt(3) == 0) {
+                level.addParticle(ParticleTypes.WHITE_ASH,
+                        cx + (random.nextDouble() - 0.5D) * 1.0D,
+                        pos.getY() + 0.12D + random.nextDouble() * 0.28D,
+                        cz + (random.nextDouble() - 0.5D) * 1.0D,
+                        (random.nextDouble() - 0.5D) * 0.02D,
+                        0.008D + random.nextDouble() * 0.012D,
+                        (random.nextDouble() - 0.5D) * 0.02D);
+            }
+            if (random.nextInt(5) == 0) {
+                level.addParticle(ParticleTypes.PORTAL,
+                        cx + (random.nextDouble() - 0.5D) * 0.6D,
+                        cy + 0.1D,
+                        cz + (random.nextDouble() - 0.5D) * 0.6D,
+                        (random.nextDouble() - 0.5D) * 0.1D,
+                        0.05D,
+                        (random.nextDouble() - 0.5D) * 0.1D);
+            }
+            if (random.nextInt(8) == 0) {
+                level.addParticle(ParticleTypes.WARPED_SPORE,
+                        cx + (random.nextDouble() - 0.5D) * 0.8D,
+                        pos.getY() + 0.2D + random.nextDouble() * 0.5D,
+                        cz + (random.nextDouble() - 0.5D) * 0.8D,
+                        0.0D, 0.012D, 0.0D);
+            }
+
+            Long lastPulse = LAST_FX_TICK.get(pos);
+            if (lastPulse == null || gameTime - lastPulse >= DORMANT_PULSE_INTERVAL) {
+                LAST_FX_TICK.put(pos, gameTime);
+                CombatFxClient.spawnGlowHalo(cx, pos.getY() + 0.35D, cz,
+                        0.8F, 3.0F,
+                        CombatFxClient.DEEP_PURPLE, CombatFxClient.ABYSS_TEAL,
+                        0.14F, 54);
+                CombatFxClient.spawnShockwaveRing(cx, pos.getY() + 0.12D, cz,
+                        0.55F, 2.6F, 0.85F,
+                        CombatFxClient.DEEP_PURPLE, CombatFxClient.ABYSS_TEAL,
+                        0.18F, 42, false);
+            }
         }
     }
 

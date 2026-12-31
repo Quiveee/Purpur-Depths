@@ -52,6 +52,7 @@ public class CombatFxClient {
     private static final int FX_PRESSURE_GEYSER = 12; // keep in step with TidebreakerCombat
     private static final int FX_TIDAL_SURGE = 13;     // keep in step with TidebreakerCombat
     private static final int FX_RIFT_BURST = 14;      // Rift Shark maelstrom / fissure burst
+    private static final int FX_TERRAIN_BOLT = 16;    // Desolate Rifts sky-to-terrain bolt
 
     private static final List<Fx> EFFECTS = new ArrayList<>();
     private static final List<WorldVfx> WORLD_VFX = new ArrayList<>();
@@ -171,6 +172,15 @@ public class CombatFxClient {
                 CORE_FLASH, DEEP_PURPLE, 0.54F, Math.max(4, (int) (duration * 0.50F)));
     }
 
+    /** Terrain bolt: a descending rift column that strikes from the sky all the way down to its ground anchor. */
+    public static void spawnTerrainBoltFx(double x, double y, double z, float thickness, float height,
+                                          int durationTicks, int color) {
+        float width = Math.max(0.35F, thickness);
+        float columnHeight = Math.max(8.0F, height);
+        addWorldVfx(WorldVfx.bolt(x, y, z, width, columnHeight, color, VOID_CYAN,
+                0.95F, Math.max(8, durationTicks)));
+    }
+
     private static void addWorldVfx(WorldVfx vfx) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
@@ -214,6 +224,11 @@ public class CombatFxClient {
         if (payload.fxType() == FX_RIFT_BURST) {
             spawnRiftBurstFx(payload.x(), payload.y(), payload.z(),
                     payload.scale(), payload.durationTicks());
+            return;
+        }
+        if (payload.fxType() == FX_TERRAIN_BOLT) {
+            spawnTerrainBoltFx(payload.x(), payload.y(), payload.z(),
+                    payload.scale(), payload.intensity(), payload.durationTicks(), payload.color());
             return;
         }
         while (EFFECTS.size() >= MAX_EFFECTS) {
@@ -626,6 +641,7 @@ public class CombatFxClient {
                 case PILLAR -> renderWorldPillar(vc, mat, vfx, t);
                 case HALO -> renderWorldHalo(vc, mat, vfx, t, right, up);
                 case TIDAL_SURGE -> renderWorldTidalSurge(vc, mat, vfx, t);
+                case BOLT -> renderWorldBolt(vc, mat, vfx, t, right, up);
             }
         }
         bufferSource.endBatch(FxRenderTypes.ADDITIVE_COLOR);
@@ -711,6 +727,37 @@ public class CombatFxClient {
                     x0, y1, z0,
                     CORE_FLASH, alpha * 0.55F, vfx.colorA, alpha * 0.16F,
                     vfx.colorB, 0.0F, vfx.colorA, 0.0F);
+        }
+    }
+
+    private static void renderWorldBolt(VertexConsumer vc, Matrix4f mat, WorldVfx vfx, float t,
+                                        Vector3f right, Vector3f up) {
+        float strike = Mth.clamp(t / 0.16F, 0.0F, 1.0F);
+        float fade = t < 0.08F ? t / 0.08F : 1.0F - (t - 0.08F) / 0.92F;
+        float alpha = vfx.alpha * Mth.clamp(fade, 0.0F, 1.0F);
+        if (alpha <= 0.004F) return;
+
+        float topY = (float) vfx.y + vfx.sizeB;
+        float bottomY = (float) vfx.y + vfx.sizeB * (1.0F - strike);
+        float visibleHeight = topY - bottomY;
+        if (visibleHeight > 0.05F) {
+            drawVerticalTaperedPillar(vc, mat, vfx.x, bottomY, vfx.z,
+                    vfx.sizeA, vfx.sizeA * 0.6F, visibleHeight,
+                    vfx.colorA, vfx.colorB, alpha * 0.55F, 0.0F, 12);
+            drawVerticalTaperedPillar(vc, mat, vfx.x, bottomY, vfx.z,
+                    vfx.sizeA * 0.34F, vfx.sizeA * 0.22F, visibleHeight,
+                    CORE_FLASH, vfx.colorA, alpha * 0.95F, 0.0F, 8);
+        }
+
+        if (strike >= 0.95F) {
+            float impactT = Mth.clamp((t - 0.16F) / 0.84F, 0.0F, 1.0F);
+            float radius = vfx.sizeA * (1.6F + impactT * 6.5F);
+            float width = vfx.sizeA * 0.85F;
+            drawHorizontalShockRing(vc, mat, vfx.x, vfx.y + 0.08D, vfx.z,
+                    Math.max(0.05F, radius - width), radius,
+                    vfx.colorB, vfx.colorA, alpha * 0.55F, 0.0F, 24);
+            drawBillboardGlow(vc, mat, (float) vfx.x, (float) vfx.y + 0.6F, (float) vfx.z,
+                    right, up, vfx.sizeA * 4.5F, CORE_FLASH, vfx.colorB, alpha * 0.62F, 14);
         }
     }
 
@@ -1108,7 +1155,8 @@ public class CombatFxClient {
         SHOCKWAVE,
         PILLAR,
         HALO,
-        TIDAL_SURGE
+        TIDAL_SURGE,
+        BOLT
     }
 
     private static final class WorldVfx {
@@ -1167,6 +1215,12 @@ public class CombatFxClient {
                                    float radius, float alpha, int duration, float travelSpeed) {
             return new WorldVfx(WorldVfxKind.TIDAL_SURGE, x, y, z, yaw,
                     radius, travelSpeed, 0.0F, DEEP_OCEAN, SEAFOAM_CYAN, alpha, duration, false);
+        }
+
+        static WorldVfx bolt(double x, double y, double z, float thickness, float height,
+                             int colorA, int colorB, float alpha, int duration) {
+            return new WorldVfx(WorldVfxKind.BOLT, x, y, z, 0.0F,
+                    thickness, height, 0.0F, colorA, colorB, alpha, duration, false);
         }
     }
 

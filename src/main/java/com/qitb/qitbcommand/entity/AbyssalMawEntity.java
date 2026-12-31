@@ -311,9 +311,9 @@ public class AbyssalMawEntity extends Monster {
         this.hasImpulse = true;
 
         level.playSound(null, this.blockPosition(), SoundEvents.RAVAGER_ROAR,
-                SoundSource.HOSTILE, 1.1F, 0.7F);
+                SoundSource.HOSTILE, 0.5F, 0.7F);
         level.playSound(null, this.blockPosition(), SoundEvents.SQUID_SQUIRT,
-                SoundSource.HOSTILE, 1.0F, 0.55F);
+                SoundSource.HOSTILE, 0.45F, 0.55F);
         level.sendParticles(ParticleTypes.SPLASH, this.getX(), this.getY() + 0.4D, this.getZ(),
                 36, 1.2D, 0.6D, 1.2D, 0.2D);
         level.sendParticles(ParticleTypes.BUBBLE, this.getX(), this.getY() + 0.5D, this.getZ(),
@@ -350,7 +350,7 @@ public class AbyssalMawEntity extends Monster {
         }
         if (this.level() instanceof ServerLevel level) {
             level.playSound(null, target.blockPosition(), SoundEvents.SQUID_SQUIRT,
-                    SoundSource.HOSTILE, 0.9F, 0.5F);
+                    SoundSource.HOSTILE, 0.35F, 0.5F);
             level.sendParticles(ParticleTypes.SQUID_INK, target.getX(), target.getEyeY(), target.getZ(),
                     12, 0.35D, 0.35D, 0.35D, 0.06D);
             level.sendParticles(ParticleTypes.BUBBLE, target.getX(), target.getEyeY(), target.getZ(),

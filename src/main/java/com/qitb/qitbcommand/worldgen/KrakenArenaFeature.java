@@ -326,6 +326,19 @@ public class KrakenArenaFeature extends Feature<NoneFeatureConfiguration> {
             data.markAltarPlaced(center);
         }
 
+        // Overgrown Rift Vault chamber embedded at the exact center of the four Trench
+        // Pylon pedestals, directly beneath the arena deck so the deck, altar and pylon
+        // pedestals stay intact while the vault forms one cohesive site with the arena.
+        int vaultCenterY = arenaY - 8;
+        Direction[] vaultDoorDirs = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+        Direction vaultDoorDir = vaultDoorDirs[Math.floorMod(
+                (int) (hash01(seed, cx, cz, 909) * 4.0F), vaultDoorDirs.length)];
+        OvergrownRiftVaultFeature.buildEmbeddedVault(level, cx, vaultCenterY, cz,
+                minX, minZ, vaultDoorDir);
+        if (inChunk(cx, cz, minX, minZ)) {
+            RiftVaultSavedData.get(serverLevel).recordVault(new BlockPos(cx, vaultCenterY, cz));
+        }
+
         // Record the center as soon as any of its chunks generates; recordArena dedupes.
         data.recordArena(center);
         return true;
