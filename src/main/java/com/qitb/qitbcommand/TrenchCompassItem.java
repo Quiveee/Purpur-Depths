@@ -82,7 +82,7 @@ public class TrenchCompassItem extends Item {
             }
 
             // 2. Fallback: nearest real Sunken Rift Ship (which holds Rift Relay Crates)
-            BlockPos shipPos = RiftShipSavedData.get(sl).findNearest(origin, 1600.0D);
+            BlockPos shipPos = RiftShipSavedData.get(sl).findNearest(origin, 3200.0D);
             if (shipPos != null) {
                 int dist = (int) Math.sqrt(origin.distSqr(shipPos));
                 String dir = cardinalDirection(origin, shipPos);
@@ -97,7 +97,7 @@ public class TrenchCompassItem extends Item {
             }
 
             // 3. Final fallback if player isn't in a Desolate Rifts biome yet
-            var found = sl.findClosestBiome3d(b -> b.is(DESOLATE_RIFTS), origin, 1600, 32, 64);
+            var found = sl.findClosestBiome3d(b -> b.is(DESOLATE_RIFTS), origin, 3200, 32, 64);
             if (found != null && !sl.getBiome(origin).is(DESOLATE_RIFTS)) {
                 BlockPos bp = found.getFirst();
                 int dist = (int) Math.sqrt(origin.distSqr(bp));

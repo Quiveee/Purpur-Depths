@@ -2,9 +2,11 @@ package com.qitb.qitbcommand.network;
 
 import com.qitb.qitbcommand.CommandLogic;
 import com.qitb.qitbcommand.client.ClientCommandHandler;
-import com.qitb.qitbcommand.client.ClientWorldEffects;
+import com.qitb.qitbcommand.client.ClientPayloadHandlers;
 import com.qitb.qitbcommand.client.CombatFxClient;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
@@ -15,7 +17,11 @@ public class ModNetwork {
         registrar.playToClient(
                 WorldGlowPayload.TYPE,
                 WorldGlowPayload.STREAM_CODEC,
-                (payload, context) -> context.enqueueWork(() -> ClientWorldEffects.update(payload))
+                (payload, context) -> context.enqueueWork(() -> {
+                    if (FMLEnvironment.dist == Dist.CLIENT) {
+                        ClientPayloadHandlers.handleWorldGlow(payload);
+                    }
+                })
         );
 
         registrar.playToClient(

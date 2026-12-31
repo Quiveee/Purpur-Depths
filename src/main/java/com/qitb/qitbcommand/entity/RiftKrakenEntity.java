@@ -166,6 +166,7 @@ public class RiftKrakenEntity extends Monster {
         this.xpReward = 350;
         this.setPersistenceRequired();
         this.setNoGravity(true);
+        this.setNoAi(true);
     }
 
     public static AttributeSupplier.Builder createAttributes() {

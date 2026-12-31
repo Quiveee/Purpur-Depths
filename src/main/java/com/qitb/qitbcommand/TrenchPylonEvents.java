@@ -23,7 +23,7 @@ import java.util.List;
  *  - Repels small hostiles (rift_piranha) within 12 blocks
  *  - Emits subtle bioluminescent beacon particles
  */
-@EventBusSubscriber(modid = QitBCommandMod.MODID)
+@EventBusSubscriber(modid = QitBCommandMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class TrenchPylonEvents {
 
     private static final double AIR_RADIUS = 14.0D;
