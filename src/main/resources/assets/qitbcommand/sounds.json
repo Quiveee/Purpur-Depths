@@ -43,5 +43,29 @@
     "sounds": [
       { "name": "minecraft:block.respawn_anchor.charge", "type": "event", "pitch": 1.4 }
     ]
+  },
+  "kraken.roar": {
+    "subtitle": "subtitles.qitbcommand.kraken.roar",
+    "sounds": [
+      { "name": "qitbcommand:item/void_sabre/void_execution", "pitch": 0.55 }
+    ]
+  },
+  "kraken.tentacle_slam": {
+    "subtitle": "subtitles.qitbcommand.kraken.tentacle_slam",
+    "sounds": [
+      { "name": "qitbcommand:item/void_sabre/trench_dash", "pitch": 0.55 }
+    ]
+  },
+  "kraken.maelstrom": {
+    "subtitle": "subtitles.qitbcommand.kraken.maelstrom",
+    "sounds": [
+      { "name": "qitbcommand:item/void_sabre/siphon_rift", "pitch": 0.55 }
+    ]
+  },
+  "kraken.enrage": {
+    "subtitle": "subtitles.qitbcommand.kraken.enrage",
+    "sounds": [
+      { "name": "minecraft:entity.ravager.roar", "type": "event", "pitch": 0.65 }
+    ]
   }
 }

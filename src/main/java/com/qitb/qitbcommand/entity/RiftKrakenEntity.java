@@ -599,7 +599,7 @@ public class RiftKrakenEntity extends Monster {
             if (this.introTicks == 0) {
                 sl.playSound(null, this.blockPosition(), SoundEvents.WARDEN_ROAR,
                         SoundSource.HOSTILE, 1.5F, 0.62F);
-                sl.playSound(null, this.blockPosition(), ModSounds.VOID_EXECUTION.get(),
+                sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_ROAR.get(),
                         SoundSource.HOSTILE, 1.15F, 0.72F);
                 sendCombatFx(sl, 1, ax, riseY, az, this.getYRot(), FX_PURPLE, 11.0F, 0.0F, 18);
                 sendCombatFx(sl, 2, ax, riseY, az, 0.0F, 0, 0.0F, 0.7F, 14);
@@ -622,7 +622,7 @@ public class RiftKrakenEntity extends Monster {
             this.setAttackState(ATTACK_NONE, 0);
             sl.playSound(null, this.blockPosition(), SoundEvents.BEACON_DEACTIVATE,
                     SoundSource.HOSTILE, 1.4F, 0.68F);
-            sl.playSound(null, this.blockPosition(), ModSounds.VOID_EXECUTION.get(),
+            sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_ROAR.get(),
                     SoundSource.HOSTILE, 1.15F, 0.9F);
             sendCombatFx(sl, 1, this.getX(), this.getY() + 1.5D, this.getZ(),
                     this.getYRot(), FX_CYAN, 10.5F, 0.0F, 16);
@@ -831,9 +831,9 @@ public class RiftKrakenEntity extends Monster {
                 65, 2.8D, 2.0D, 2.8D, 0.14D);
         sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 1.8D, this.getZ(),
                 45, 2.5D, 2.0D, 2.5D, 0.18D);
-        sl.playSound(null, this.blockPosition(), ModSounds.VOID_EXECUTION.get(),
+        sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_ENRAGE.get(),
                 SoundSource.HOSTILE, 1.2F, 0.7F);
-        sl.playSound(null, this.blockPosition(), ModSounds.TRENCH_DASH.get(),
+        sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_TENTACLE_SLAM.get(),
                 SoundSource.HOSTILE, 1.0F, 0.55F);
         spawnVoidRing(sl, this.getX(), this.getY() + 0.8D, this.getZ(), 5.0D, this.tickCount * 0.4D, true);
         spawnSlashArc(sl, this.getX(), this.getY() + 1.6D, this.getZ(), 5.4D,
@@ -891,7 +891,7 @@ public class RiftKrakenEntity extends Monster {
         double cz = this.anchorPos != null ? this.anchorPos.getZ() + 0.5D : this.getZ();
 
         sl.playSound(null, this.blockPosition(), SoundEvents.WARDEN_ROAR, SoundSource.HOSTILE, 1.8F, 0.5F);
-        sl.playSound(null, this.blockPosition(), ModSounds.SIPHON_RIFT.get(), SoundSource.HOSTILE, 1.5F, 0.55F);
+        sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_ENRAGE.get(), SoundSource.HOSTILE, 1.5F, 0.55F);
         sl.playSound(null, this.blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 1.4F, 0.55F);
         sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, cx, cy, cz, 2, 0.6D, 0.6D, 0.6D, 0.0D);
         spawnVoidRing(sl, cx, cy - 0.6D, cz, 7.0D, this.tickCount * 0.45D, true);
@@ -983,7 +983,7 @@ public class RiftKrakenEntity extends Monster {
             sl.playSound(null, this.blockPosition(), SoundEvents.CONDUIT_AMBIENT_SHORT,
                     SoundSource.HOSTILE, 1.1F + urgency * 0.4F, pitch);
             if (this.finalImplosionTicks <= 60) {
-                sl.playSound(null, this.blockPosition(), ModSounds.SIPHON_RIFT.get(),
+                sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_MAELSTROM.get(),
                         SoundSource.HOSTILE, 1.0F, 0.7F + urgency * 0.5F);
             }
         }
@@ -1002,7 +1002,7 @@ public class RiftKrakenEntity extends Monster {
         // Heavy arena-wide void implosion VFX & audio (no block destruction)
         sl.playSound(null, cx, cy, cz, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 2.0F, 0.48F);
         sl.playSound(null, cx, cy, cz, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.8F, 0.5F);
-        sl.playSound(null, cx, cy, cz, ModSounds.VOID_EXECUTION.get(), SoundSource.HOSTILE, 1.8F, 0.55F);
+        sl.playSound(null, cx, cy, cz, ModSounds.KRAKEN_MAELSTROM.get(), SoundSource.HOSTILE, 1.8F, 0.55F);
         sl.playSound(null, cx, cy, cz, SoundEvents.WARDEN_ROAR, SoundSource.HOSTILE, 1.6F, 0.6F);
 
         sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, cx, cy, cz, 5, 2.2D, 1.6D, 2.2D, 0.0D);
@@ -1165,7 +1165,7 @@ public class RiftKrakenEntity extends Monster {
             if (this.maelstromTicks == 0) {
                 sl.playSound(null, this.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM,
                         SoundSource.HOSTILE, 1.2F, 0.68F);
-                sl.playSound(null, this.blockPosition(), ModSounds.VOID_EXECUTION.get(),
+                sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_MAELSTROM.get(),
                         SoundSource.HOSTILE, 1.05F, 0.82F);
                 sl.playSound(null, this.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(),
                         SoundSource.HOSTILE, 0.9F, 0.7F);
@@ -1214,7 +1214,7 @@ public class RiftKrakenEntity extends Monster {
                         SoundSource.HOSTILE, 1.35F, 0.62F);
                 sl.playSound(null, this.blockPosition(), SoundEvents.WARDEN_ATTACK_IMPACT,
                         SoundSource.HOSTILE, 1.1F, 0.6F);
-                sl.playSound(null, this.blockPosition(), ModSounds.TRENCH_DASH.get(),
+                sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_TENTACLE_SLAM.get(),
                         SoundSource.HOSTILE, 1.1F, 0.7F);
                 sl.sendParticles(ParticleTypes.SPLASH, cx, cy + 0.5D, cz, 65, 3.0D, 0.8D, 3.0D, 0.25D);
                 spawnVoidRing(sl, cx, cy + 0.15D, cz, 3.4D, this.tickCount * 0.3D, enraged);
@@ -1296,14 +1296,14 @@ public class RiftKrakenEntity extends Monster {
                 this.setAttackState(ATTACK_LASH, 28);
                 sl.playSound(null, this.blockPosition(), SoundEvents.RAVAGER_ROAR,
                         SoundSource.HOSTILE, 0.7F, 0.55F);
-                sl.playSound(null, this.blockPosition(), ModSounds.SABRE_SWING.get(),
+                sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_TENTACLE_SLAM.get(),
                         SoundSource.HOSTILE, 0.85F, 0.6F);
             }
             case ATTACK_PULL -> {
                 this.setAttackState(ATTACK_PULL, 24);
                 sl.playSound(null, target.blockPosition(), SoundEvents.FISHING_BOBBER_RETRIEVE,
                         SoundSource.HOSTILE, 1.3F, 0.52F);
-                sl.playSound(null, this.blockPosition(), ModSounds.SIPHON_RIFT.get(),
+                sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_MAELSTROM.get(),
                         SoundSource.HOSTILE, 1.0F, 0.72F);
                 // Particle tether: violet core, deep dust sheath, air beads and bubbles
                 for (int i = 0; i < 18; i++) {
@@ -1339,7 +1339,7 @@ public class RiftKrakenEntity extends Monster {
                 this.setAttackState(ATTACK_BARRAGE, this.barrageShotsLeft * (enraged ? 10 : 13) + 12);
                 sl.playSound(null, this.blockPosition(), SoundEvents.SHULKER_SHOOT,
                         SoundSource.HOSTILE, 1.2F, 0.55F);
-                sl.playSound(null, this.blockPosition(), ModSounds.TRENCH_DASH.get(),
+                sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_ROAR.get(),
                         SoundSource.HOSTILE, 0.8F, 0.8F);
             }
             case ATTACK_MAELSTROM -> {
@@ -1347,7 +1347,7 @@ public class RiftKrakenEntity extends Monster {
                 this.setAttackState(ATTACK_MAELSTROM, 74);
                 sl.playSound(null, this.blockPosition(), SoundEvents.CONDUIT_ACTIVATE,
                         SoundSource.HOSTILE, 1.4F, 0.5F);
-                sl.playSound(null, this.blockPosition(), ModSounds.SIPHON_RIFT.get(),
+                sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_MAELSTROM.get(),
                         SoundSource.HOSTILE, 1.2F, 0.62F);
                 target.displayClientMessage(Component.literal("§d✦ Void Maelstrom — Break free or power a Trench Pylon!"), true);
             }
@@ -1357,7 +1357,7 @@ public class RiftKrakenEntity extends Monster {
                 this.setAttackState(ATTACK_SLAM, 40);
                 sl.playSound(null, this.blockPosition(), SoundEvents.ELDER_GUARDIAN_AMBIENT,
                         SoundSource.HOSTILE, 1.3F, 0.45F);
-                sl.playSound(null, this.blockPosition(), ModSounds.SABRE_SWING.get(),
+                sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_TENTACLE_SLAM.get(),
                         SoundSource.HOSTILE, 0.9F, 0.55F);
             }
             case ATTACK_SUMMON -> {
@@ -1382,7 +1382,7 @@ public class RiftKrakenEntity extends Monster {
 
         sl.playSound(null, this.blockPosition(), SoundEvents.SHULKER_SHOOT,
                 SoundSource.HOSTILE, 0.95F, 0.72F + this.random.nextFloat() * 0.3F);
-        sl.playSound(null, mouth.x, mouth.y, mouth.z, ModSounds.SABRE_SWING.get(),
+        sl.playSound(null, mouth.x, mouth.y, mouth.z, ModSounds.KRAKEN_ROAR.get(),
                 SoundSource.HOSTILE, 0.55F, 1.0F + this.random.nextFloat() * 0.25F);
         sl.sendParticles(ParticleTypes.REVERSE_PORTAL, mouth.x, mouth.y, mouth.z,
                 10, 0.25D, 0.25D, 0.25D, 0.08D);
@@ -1468,7 +1468,7 @@ public class RiftKrakenEntity extends Monster {
 
         sl.playSound(null, this.blockPosition(), SoundEvents.EVOKER_PREPARE_SUMMON,
                 SoundSource.HOSTILE, 1.3F, 0.6F);
-        sl.playSound(null, this.blockPosition(), ModSounds.SIPHON_RIFT.get(),
+        sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_MAELSTROM.get(),
                 SoundSource.HOSTILE, 0.9F, 0.85F);
         BlockPos origin = this.anchorPos != null ? this.anchorPos : this.blockPosition();
         for (int i = 0; i < toSpawn; i++) {
@@ -1589,7 +1589,7 @@ public class RiftKrakenEntity extends Monster {
                 spawnVoidBurst(sl, this.getX(), this.getY() + 1.5D, this.getZ(), 2.4D, 1.1F);
             }
             if (this.deathTime == DEATH_SEQUENCE_TICKS - 1) {
-                sl.playSound(null, this.blockPosition(), ModSounds.VOID_EXECUTION.get(),
+                sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_ROAR.get(),
                         SoundSource.HOSTILE, 1.5F, 0.62F);
                 sl.playSound(null, this.blockPosition(), SoundEvents.WITHER_DEATH,
                         SoundSource.HOSTILE, 1.25F, 0.72F);
