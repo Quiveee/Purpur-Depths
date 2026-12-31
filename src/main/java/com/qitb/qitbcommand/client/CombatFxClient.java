@@ -132,12 +132,26 @@ public class CombatFxClient {
     /** Tidal Surge: a wide breaking wave wall with layered foam crest and trailing wake. */
     public static void spawnTidalSurgeFx(double x, double y, double z, float yaw,
                                          float radius, int durationTicks) {
+        spawnTidalSurgeFx(x, y, z, yaw, radius, durationTicks, 0.0F);
+    }
+
+    /**
+     * Overload used when the server supplies travel speed (blocks/tick) so the visual wave
+     * advances in lockstep with the server-side Wave hitbox. A speed <= 0 keeps legacy motion.
+     */
+    public static void spawnTidalSurgeFx(double x, double y, double z, float yaw,
+                                         float radius, int durationTicks, float travelSpeed) {
         float size = Math.max(2.0F, radius);
         int duration = Math.max(8, durationTicks);
-        double heading = Math.toRadians(yaw);
-        double startX = x - Math.sin(heading) * 1.5;
-        double startZ = z + Math.cos(heading) * 1.5;
-        addWorldVfx(WorldVfx.tidalSurge(startX, y, startZ, yaw, size, 0.56F, duration));
+        double startX = x;
+        double startZ = z;
+        float speed = Math.max(0.0F, travelSpeed);
+        if (speed <= 0.0F) {
+            double heading = Math.toRadians(yaw);
+            startX = x - Math.sin(heading) * 1.5;
+            startZ = z + Math.cos(heading) * 1.5;
+        }
+        addWorldVfx(WorldVfx.tidalSurge(startX, y, startZ, yaw, size, 0.56F, duration, speed));
     }
 
     /** Rift Shark maelstrom / fissure: deep-purple + void-cyan shockwave rings with short vertical rifts. */
@@ -194,7 +208,7 @@ public class CombatFxClient {
         }
         if (payload.fxType() == FX_TIDAL_SURGE) {
             spawnTidalSurgeFx(payload.x(), payload.y(), payload.z(), payload.yaw(),
-                    payload.scale(), payload.durationTicks());
+                    payload.scale(), payload.durationTicks(), payload.intensity());
             return;
         }
         if (payload.fxType() == FX_RIFT_BURST) {
@@ -730,7 +744,9 @@ public class CombatFxClient {
         Vec3 side = new Vec3(Math.cos(heading), 0.0D, Math.sin(heading));
         Vec3 base = new Vec3(vfx.x, vfx.y, vfx.z);
 
-        double travel = (1.0D - inv * inv) * Math.max(6.0D, radius * 2.6D);
+        double travel = vfx.sizeB > 0.0F
+                ? t * vfx.sizeB * vfx.duration
+                : (1.0D - inv * inv) * Math.max(6.0D, radius * 2.6D);
         float halfWidth = Math.max(4.4F, radius * 1.72F);
         float wallHeight = Math.max(2.5F, radius * 0.70F);
         float curl = Math.max(1.0F, radius * 0.34F);
@@ -1148,9 +1164,9 @@ public class CombatFxClient {
         }
 
         static WorldVfx tidalSurge(double x, double y, double z, float yaw,
-                                   float radius, float alpha, int duration) {
+                                   float radius, float alpha, int duration, float travelSpeed) {
             return new WorldVfx(WorldVfxKind.TIDAL_SURGE, x, y, z, yaw,
-                    radius, 0.0F, 0.0F, DEEP_OCEAN, SEAFOAM_CYAN, alpha, duration, false);
+                    radius, travelSpeed, 0.0F, DEEP_OCEAN, SEAFOAM_CYAN, alpha, duration, false);
         }
     }
 

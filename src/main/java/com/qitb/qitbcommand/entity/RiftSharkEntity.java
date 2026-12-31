@@ -72,8 +72,13 @@ public class RiftSharkEntity extends Monster {
     private static final int DASH_WINDUP = 14;
     private static final int DASH_LUNGE = 12;
     private static final int WAVE_CHARGE = 12;
-    private static final int WAVE_TRAVEL = 28;
+    private static final int WAVE_TRAVEL = 56;
     private static final double WAVE_SPEED = 1.25;
+    private static final double WAVE_SPEED_OUT_OF_BIOME_MULT = 1.4;
+    private static final double WAVE_SPEED_AERIAL_MULT = 2.0;
+    private static final float WAVE_VISUAL_RADIUS = 4.5F;
+    private static final double WAVE_MAX_RANGE = 64.0D;
+    private static final double WAVE_FAR_RANGE = 12.0D;
     private static final int WAVE_HALF = 4;
     private static final int MAELSTROM_WARN = 18;
     private static final int MAELSTROM_SPIN = 36;
@@ -96,6 +101,7 @@ public class RiftSharkEntity extends Monster {
     private boolean displayDiscardQueued;
     private boolean outOfBiomeAggro;
     private boolean aerialAggro;
+    private int lastAerialMoveTick = Integer.MIN_VALUE;
 
     private Special special = Special.NONE;
     private int specialTicks;
@@ -172,7 +178,7 @@ public class RiftSharkEntity extends Monster {
 
     @Override
     public void travel(Vec3 travelVector) {
-        if (this.isEffectiveAi() && this.aerialAggro && !this.isInAquaticMedium()) {
+        if (this.isEffectiveAi() && this.aerialAggro) {
             this.travelAerial(travelVector);
             return;
         }
@@ -196,36 +202,100 @@ public class RiftSharkEntity extends Monster {
     }
 
     private void travelAerial(Vec3 travelVector) {
-        boolean locked = this.isMovementLocked();
-        boolean lunging = this.special == Special.DASH && this.specialTicks > DASH_WINDUP;
-        LivingEntity target = this.getTarget();
-        if (!locked && this.special == Special.NONE && target != null && target.isAlive()) {
-            Vec3 to = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D)
-                    .subtract(this.center());
-            if (to.lengthSqr() > 1.0E-4D) {
-                Vec3 dir = to.normalize();
-                double maxSpeed = 0.62D * this.movementPace();
-                double phase = this.tickCount * 0.22D;
-                double swoop = Math.sin(phase) * 0.17D;
-                Vec3 side = new Vec3(-dir.z, 0.0D, dir.x);
-                Vec3 lateral = side.lengthSqr() > 1.0E-4D ? side.normalize() : Vec3.ZERO;
-                Vec3 desired = dir.scale(maxSpeed)
-                        .add(lateral.scale(swoop * maxSpeed))
-                        .add(0.0D, Math.sin(phase * 0.7D) * 0.055D + 0.025D, 0.0D);
-                Vec3 delta = this.getDeltaMovement().scale(0.72D).add(desired.scale(0.28D));
-                if (delta.lengthSqr() > maxSpeed * maxSpeed) {
-                    delta = delta.normalize().scale(maxSpeed);
-                }
-                this.setDeltaMovement(delta);
-                this.hasImpulse = true;
+        this.tickAerialPursuit(this.getTarget());
+    }
+
+    private void tickAerialPursuit(LivingEntity target) {
+        if (!this.aerialAggro || this.lastAerialMoveTick == this.tickCount) {
+            return;
+        }
+        this.lastAerialMoveTick = this.tickCount;
+        boolean dashLunge = this.special == Special.DASH && this.specialTicks > DASH_WINDUP;
+        if (!dashLunge) {
+            if (target != null && target.isAlive()) {
+                this.steerAerialDelta(target);
+                this.updateAerialLook(target);
+            } else {
+                this.steerAerialHover();
             }
         }
         this.move(MoverType.SELF, this.getDeltaMovement());
-        this.setDeltaMovement(this.getDeltaMovement().scale(locked && !lunging ? 0.6D : 0.9D));
-        if (target != null && target.isAlive()) {
-            this.getLookControl().setLookAt(target, 30.0F, 30.0F);
-        }
+        this.setDeltaMovement(this.getDeltaMovement().scale(dashLunge ? 0.9D : 0.88D));
         this.fallDistance = 0.0F;
+        this.hasImpulse = true;
+    }
+
+    private void steerAerialDelta(LivingEntity target) {
+        Vec3 to = target.position().add(0.0D, target.getBbHeight() * 0.55D, 0.0D)
+                .subtract(this.center());
+        double dist = to.length();
+        if (dist < 1.0E-4D) {
+            this.steerAerialHover();
+            return;
+        }
+        Vec3 dir = to.scale(1.0D / dist);
+        double speedFactor = this.isMovementLocked() ? 0.45D : this.recoveryTicks > 0 ? 0.65D : 1.0D;
+        double maxSpeed = Math.max(0.18D, 0.62D * this.movementPace() * speedFactor);
+        if (dist < 2.5D) {
+            maxSpeed *= Mth.clamp((float) (0.35D + dist * 0.26D), 0.35F, 1.0F);
+        }
+        double phase = this.tickCount * 0.22D;
+        double swoop = Math.sin(phase) * 0.17D;
+        double hover = Math.sin(phase * 0.7D) * 0.055D + 0.045D;
+        Vec3 side = new Vec3(-dir.z, 0.0D, dir.x);
+        Vec3 lateral = side.lengthSqr() > 1.0E-4D ? side.normalize() : Vec3.ZERO;
+        double desiredY = dir.y * maxSpeed + hover;
+        double floorY = target.getY() + 0.35D;
+        if (this.getY() < floorY) {
+            desiredY = Math.max(desiredY, 0.12D * maxSpeed / 0.62D + 0.04D);
+        }
+        Vec3 desired = new Vec3(dir.x * maxSpeed, desiredY, dir.z * maxSpeed)
+                .add(lateral.scale(swoop * maxSpeed));
+        double cap = maxSpeed * 1.25D;
+        if (desired.lengthSqr() > cap * cap) {
+            desired = desired.normalize().scale(cap);
+        }
+        Vec3 delta = this.getDeltaMovement().scale(0.64D).add(desired.scale(0.36D));
+        double deltaLen = delta.length();
+        double maxDelta = maxSpeed * 1.15D + 0.1D;
+        if (deltaLen > maxDelta) {
+            delta = delta.scale(maxDelta / deltaLen);
+        }
+        if (delta.lengthSqr() < 0.0025D) {
+            delta = delta.add(dir.scale(0.09D)).add(0.0D, 0.02D, 0.0D);
+        }
+        this.setDeltaMovement(delta);
+    }
+
+    private void steerAerialHover() {
+        double phase = this.tickCount * 0.18D;
+        Vec3 desired = new Vec3(
+                Math.sin(phase) * 0.08D,
+                0.035D + Math.sin(phase * 1.3D) * 0.04D,
+                Math.cos(phase) * 0.08D);
+        Vec3 delta = this.getDeltaMovement().scale(0.6D).add(desired.scale(0.4D));
+        if (delta.lengthSqr() < 0.0016D) {
+            delta = delta.add(0.0D, 0.025D, 0.0D);
+        }
+        this.setDeltaMovement(delta);
+    }
+
+    private void updateAerialLook(LivingEntity target) {
+        Vec3 to = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D)
+                .subtract(this.center());
+        if (to.lengthSqr() < 1.0E-4D) {
+            return;
+        }
+        float targetYaw = (float) (Mth.atan2(-to.x, to.z) * Mth.RAD_TO_DEG);
+        float horizontal = (float) Math.sqrt(to.x * to.x + to.z * to.z);
+        float targetPitch = (float) -(Mth.atan2(to.y, horizontal) * Mth.RAD_TO_DEG);
+        float yaw = this.getYRot() + Mth.clamp(Mth.wrapDegrees(targetYaw - this.getYRot()), -10.0F, 10.0F);
+        float pitch = this.getXRot()
+                + Mth.clamp(Mth.wrapDegrees(targetPitch - this.getXRot()), -8.0F, 8.0F);
+        this.setYRot(yaw);
+        this.setYBodyRot(yaw);
+        this.setYHeadRot(yaw);
+        this.setXRot(Mth.clamp(pitch, -75.0F, 75.0F));
     }
 
     private float movementPace() {
@@ -252,6 +322,12 @@ public class RiftSharkEntity extends Monster {
             return 4;
         }
         return this.outOfBiomeAggro ? 7 : RECOVERY_TICKS;
+    }
+
+    private double currentWaveSpeed() {
+        double tier = this.aerialAggro ? WAVE_SPEED_AERIAL_MULT
+                : this.outOfBiomeAggro ? WAVE_SPEED_OUT_OF_BIOME_MULT : 1.0D;
+        return WAVE_SPEED * tier;
     }
 
     /** Treat shallow water and the water surface as swimmable, even when only the feet are submerged. */
@@ -366,63 +442,86 @@ public class RiftSharkEntity extends Monster {
         this.updateAggressiveTarget(level);
         this.outOfBiomeAggro = !level.getBiome(this.blockPosition()).is(DESOLATE_RIFTS_BIOME);
         LivingEntity currentTarget = this.getTarget();
-        boolean aerial = currentTarget != null && currentTarget.isAlive() && !currentTarget.isInWater();
+        boolean sharkOutOfWater = !this.isInAquaticMedium();
+        boolean aerial = currentTarget != null && currentTarget.isAlive()
+                && (!currentTarget.isInWater() || sharkOutOfWater);
         this.updateAerialAggro(level, aerial);
-        float health = Mth.clamp(this.getHealth() / this.getMaxHealth(), 0.0F, 1.0F);
-        boolean enraged = health < 0.5F;
-        if (enraged && this.bossEvent.getColor() != BossBarColor.RED) {
-            this.sound(level, SoundEvents.PORTAL_TRIGGER, 0.5F, 1.3F);
-            this.sound(level, SoundEvents.AMETHYST_CLUSTER_BREAK, 1.5F, 0.6F);
-        }
-        this.bossEvent.setProgress(health);
-        this.bossEvent.setName(aerial
-                ? this.getDisplayName().copy().append(Component.literal(" §c§l[FINAL-STAGE AGGRO]"))
-                : this.getDisplayName());
-        this.bossEvent.setColor(enraged || aerial ? BossBarColor.RED : BossBarColor.PURPLE);
+        try {
+            float health = Mth.clamp(this.getHealth() / this.getMaxHealth(), 0.0F, 1.0F);
+            boolean enraged = health < 0.5F;
+            if (enraged && this.bossEvent.getColor() != BossBarColor.RED) {
+                this.sound(level, SoundEvents.PORTAL_TRIGGER, 0.5F, 1.3F);
+                this.sound(level, SoundEvents.AMETHYST_CLUSTER_BREAK, 1.5F, 0.6F);
+            }
+            this.bossEvent.setProgress(health);
+            this.bossEvent.setName(aerial
+                    ? this.getDisplayName().copy().append(Component.literal(" §c§l[FINAL-STAGE AGGRO]"))
+                    : this.getDisplayName());
+            this.bossEvent.setColor(enraged || aerial ? BossBarColor.RED : BossBarColor.PURPLE);
 
-        if (this.dashCooldown > 0) --this.dashCooldown;
-        if (this.waveCooldown > 0) --this.waveCooldown;
-        if (this.maelstromCooldown > 0) --this.maelstromCooldown;
-        if (this.fissureCooldown > 0) --this.fissureCooldown;
-        if (this.piranhaCooldown > 0) --this.piranhaCooldown;
-        if (this.getAirSupply() < this.getMaxAirSupply()) {
-            this.setAirSupply(this.getMaxAirSupply());
-        }
+            if (this.dashCooldown > 0) --this.dashCooldown;
+            if (this.waveCooldown > 0) --this.waveCooldown;
+            if (this.maelstromCooldown > 0) --this.maelstromCooldown;
+            if (this.fissureCooldown > 0) --this.fissureCooldown;
+            if (this.piranhaCooldown > 0) --this.piranhaCooldown;
+            if (this.getAirSupply() < this.getMaxAirSupply()) {
+                this.setAirSupply(this.getMaxAirSupply());
+            }
 
-        if (this.special != Special.NONE) {
-            ++this.specialTicks;
-            switch (this.special) {
-                case DASH -> this.tickDash(level, enraged);
-                case WAVE -> this.tickWave(level);
-                case MAELSTROM -> this.tickMaelstrom(level);
-                case FISSURE -> this.tickFissure(level);
-                default -> {
+            if (this.special != Special.NONE) {
+                ++this.specialTicks;
+                switch (this.special) {
+                    case DASH -> this.tickDash(level, enraged);
+                    case WAVE -> this.tickWave(level);
+                    case MAELSTROM -> this.tickMaelstrom(level);
+                    case FISSURE -> this.tickFissure(level);
+                    default -> {
+                    }
+                }
+                return;
+            }
+            if (this.recoveryTicks > 0) {
+                --this.recoveryTicks;
+                return;
+            }
+            LivingEntity target = this.getTarget();
+            if (target == null || !target.isAlive() || this.trySummonPiranhas(level, target, enraged)) {
+                return;
+            }
+            double dist = this.distanceTo(target);
+            boolean canFissure = (enraged || aerial) && this.fissureCooldown <= 0;
+            if (dist > WAVE_FAR_RANGE) {
+                // Far range: prioritize long-reach attacks and gap closers.
+                if (this.waveCooldown <= 0 && dist <= WAVE_MAX_RANGE) {
+                    this.begin(Special.WAVE, target);
+                    this.waveCooldown = this.pacedCooldown(enraged ? 50 : 75);
+                } else if (canFissure && dist <= 24.0) {
+                    this.startFissure(level, target);
+                } else if (this.dashCooldown <= 0 && dist <= 32.0) {
+                    this.begin(Special.DASH, target);
+                    this.dashCooldown = this.pacedCooldown(enraged ? 40 : 60);
+                } else if (this.isInAquaticMedium()
+                        && (this.getNavigation().isDone() || !this.isInWater())) {
+                    this.steerTowardTarget(target);
+                }
+            } else {
+                // Close range: prioritize close-range threats instead of point-blank waves.
+                if (this.maelstromCooldown <= 0 && dist >= 2.0) {
+                    this.startMaelstrom(level, target, enraged);
+                } else if (this.dashCooldown <= 0 && dist >= 3.0) {
+                    this.begin(Special.DASH, target);
+                    this.dashCooldown = this.pacedCooldown(enraged ? 40 : 60);
+                } else if (canFissure) {
+                    this.startFissure(level, target);
+                } else if (this.isInAquaticMedium()
+                        && (this.getNavigation().isDone() || !this.isInWater())) {
+                    this.steerTowardTarget(target);
                 }
             }
-            return;
-        }
-        if (this.recoveryTicks > 0) {
-            --this.recoveryTicks;
-            return;
-        }
-        LivingEntity target = this.getTarget();
-        if (target == null || !target.isAlive() || this.trySummonPiranhas(level, target, enraged)) {
-            return;
-        }
-        double dist = this.distanceTo(target);
-        if ((enraged || aerial) && this.fissureCooldown <= 0 && dist <= 24.0) {
-            this.startFissure(level, target);
-        } else if (this.maelstromCooldown <= 0 && dist >= 6.0 && dist <= 18.0) {
-            this.startMaelstrom(level, target, enraged);
-        } else if (this.waveCooldown <= 0 && dist >= 12.0 && dist <= 40.0) {
-            this.begin(Special.WAVE, target);
-            this.waveCooldown = this.pacedCooldown(enraged ? 50 : 75);
-        } else if (this.dashCooldown <= 0 && dist >= 4.0 && dist <= 19.0) {
-            this.begin(Special.DASH, target);
-            this.dashCooldown = this.pacedCooldown(enraged ? 40 : 60);
-        } else if (this.isInAquaticMedium()
-                && (this.getNavigation().isDone() || !this.isInWater())) {
-            this.steerTowardTarget(target);
+        } finally {
+            if (this.aerialAggro) {
+                this.tickAerialPursuit(this.getTarget());
+            }
         }
     }
 
@@ -658,7 +757,7 @@ public class RiftSharkEntity extends Monster {
             }
             return;
         }
-        this.attackPos = this.attackPos.add(this.aimDir.scale(WAVE_SPEED));
+        this.attackPos = this.attackPos.add(this.aimDir.scale(this.currentWaveSpeed()));
         Vec3 right = this.waveRight();
         Vec3 up = right.cross(this.aimDir).normalize();
         for (int i = -WAVE_HALF; i <= WAVE_HALF; i++) {
@@ -688,7 +787,8 @@ public class RiftSharkEntity extends Monster {
 
     private void launchWave(ServerLevel level, Vec3 mouth) {
         this.attackPos = mouth;
-        this.fxTidalSurge(level, mouth, this.aimYaw(), 4.5F, WAVE_TRAVEL);
+        this.fxTidalSurge(level, mouth, this.aimYaw(), WAVE_VISUAL_RADIUS,
+                (float) this.currentWaveSpeed(), WAVE_TRAVEL);
         this.sound(level, SoundEvents.WARDEN_SONIC_BOOM, 1.6F, 0.85F);
         this.sound(level, SoundEvents.TRIDENT_THUNDER.value(), 1.1F, 1.1F);
         this.fxRing(level, mouth, 6.0F, RIFT_BLUE, 12);
@@ -901,9 +1001,9 @@ public class RiftSharkEntity extends Monster {
                 new CombatFxPayload(2, p.x, p.y, p.z, 0.0F, 0, 0.0F, strength, ticks));
     }
 
-    private void fxTidalSurge(ServerLevel level, Vec3 p, float yaw, float scale, int ticks) {
-        PacketDistributor.sendToPlayersNear(level, (ServerPlayer) null, p.x, p.y, p.z, 64.0,
-                new CombatFxPayload(13, p.x, p.y, p.z, yaw, RIFT_BLUE, scale, 0.0F, ticks));
+    private void fxTidalSurge(ServerLevel level, Vec3 p, float yaw, float scale, float speed, int ticks) {
+        PacketDistributor.sendToPlayersNear(level, (ServerPlayer) null, p.x, p.y, p.z, 160.0,
+                new CombatFxPayload(13, p.x, p.y, p.z, yaw, RIFT_BLUE, scale, speed, ticks));
     }
 
     private void fxRiftBurst(ServerLevel level, Vec3 p, float scale, int color, int ticks) {
