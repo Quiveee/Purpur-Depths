@@ -1,5 +1,5 @@
 {
-  "parent": "qitbcommand:kraken_vault_key",
+  "parent": "qitbcommand:unlock_vault_seal",
   "display": {
     "icon": {
       "id": "qitbcommand:vault_relic_crate"

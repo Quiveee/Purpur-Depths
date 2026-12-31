@@ -2,7 +2,7 @@
   "parent": "qitbcommand:craft_hadal_set",
   "display": {
     "icon": {
-      "id": "qitbcommand:void_trench_sabre"
+      "id": "qitbcommand:unlock_void_trench_sabre"
     },
     "title": "Void Edge",
     "description": "Forge the Void Trench Sabre.",
@@ -16,7 +16,7 @@
       "conditions": {
         "items": [
           {
-            "items": "qitbcommand:void_trench_sabre"
+            "items": "qitbcommand:unlock_void_trench_sabre"
           }
         ]
       }

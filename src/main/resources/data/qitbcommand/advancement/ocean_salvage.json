@@ -17,7 +17,7 @@
         "items": [
           {
             "items": [
-              "qitbcommand:salvage_crate",
+              "qitbcommand:ocean_salvage",
               "qitbcommand:rift_salvage_crate"
             ]
           }

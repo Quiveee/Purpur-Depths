@@ -1,5 +1,5 @@
 {
-  "parent": "qitbcommand:salvage_crate",
+  "parent": "qitbcommand:ocean_salvage",
   "display": {
     "icon": {
       "id": "qitbcommand:captains_log"

@@ -2,7 +2,7 @@
   "parent": "qitbcommand:kill_rift_shark",
   "display": {
     "icon": {
-      "id": "qitbcommand:riftcaller"
+      "id": "qitbcommand:craft_riftcaller"
     },
     "title": "Summoning the Depths",
     "description": "Craft a Riftcaller item.",
@@ -16,7 +16,7 @@
       "conditions": {
         "items": [
           {
-            "items": "qitbcommand:riftcaller"
+            "items": "qitbcommand:craft_riftcaller"
           }
         ]
       }
