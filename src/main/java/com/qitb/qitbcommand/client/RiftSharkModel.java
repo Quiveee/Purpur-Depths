@@ -86,20 +86,60 @@ public class RiftSharkModel extends HierarchicalModel<RiftSharkEntity> {
         return this.root;
     }
 
+    private void resetDynamicAngles() {
+        this.body.xRot = 0.0f;
+        this.body.yRot = 0.0f;
+        this.body.zRot = 0.0f;
+        this.jaw.xRot = 0.0f;
+        this.jaw.yRot = 0.0f;
+        this.jaw.zRot = 0.0f;
+        this.tail.xRot = 0.0f;
+        this.tail.yRot = 0.0f;
+        this.tail.zRot = 0.0f;
+        this.tailFin.xRot = -0.18f;
+        this.tailFin.yRot = 0.0f;
+        this.tailFin.zRot = 0.0f;
+        this.leftFin.xRot = 0.0f;
+        this.leftFin.yRot = -0.38f;
+        this.leftFin.zRot = 0.25f;
+        this.rightFin.xRot = 0.0f;
+        this.rightFin.yRot = 0.38f;
+        this.rightFin.zRot = -0.25f;
+    }
+
     @Override
     public void setupAnim(RiftSharkEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
+        this.resetDynamicAngles();
+
         boolean hunting = entity.getTarget() != null;
-        float t = ageInTicks * (hunting ? 0.30f : 0.17f);
+        float hunt = hunting ? 1.0f : 0.0f;
+        float t = ageInTicks * (hunting ? 0.36f : 0.19f);
 
-        this.body.yRot = Mth.sin(t) * 0.06f;
-        this.jaw.xRot = (hunting ? 0.36f : 0.08f) + Mth.sin(t * 1.4f) * (hunting ? 0.16f : 0.04f);
+        // Body leads; tail segments lag and whip wider through the wave.
+        this.body.yRot = Mth.sin(t) * Mth.lerp(hunt, 0.065f, 0.105f);
+        this.body.zRot = Mth.sin(t - 0.45f) * Mth.lerp(hunt, 0.025f, 0.055f);
+        this.body.xRot = Mth.lerp(hunt, 0.0f, 0.06f)
+                + Mth.sin(t * 2.0f - 0.25f) * Mth.lerp(hunt, 0.012f, 0.028f);
 
-        this.leftFin.zRot = 0.25f + Mth.sin(t) * 0.12f;
-        this.rightFin.zRot = -0.25f - Mth.sin(t) * 0.12f;
+        this.tail.yRot = Mth.sin(t - 0.55f) * Mth.lerp(hunt, 0.40f, 0.66f);
+        this.tail.zRot = Mth.sin(t - 0.85f) * Mth.lerp(hunt, 0.04f, 0.09f);
+        this.tailFin.yRot = Mth.sin(t - 1.25f) * Mth.lerp(hunt, 0.56f, 0.90f);
+        this.tailFin.xRot = -0.18f + Mth.sin(t * 2.0f - 0.60f) * Mth.lerp(hunt, 0.03f, 0.07f);
 
-        // Powerful side-to-side shark tail propulsion
-        this.tail.yRot = Mth.sin(t) * 0.36f;
-        this.tailFin.yRot = Mth.sin(t - 0.85f) * 0.48f;
+        // Pectoral fins bank into turns and feather with the stroke.
+        float bank = Mth.sin(t - 0.35f) * Mth.lerp(hunt, 0.08f, 0.16f);
+        float feather = Mth.cos(t * 1.6f - 0.20f) * Mth.lerp(hunt, 0.05f, 0.11f);
+        this.leftFin.yRot = -0.38f + bank;
+        this.rightFin.yRot = 0.38f + bank;
+        this.leftFin.zRot = 0.25f + feather;
+        this.rightFin.zRot = -0.25f - feather;
+        this.leftFin.xRot = Mth.sin(t * 2.0f) * Mth.lerp(hunt, 0.03f, 0.08f);
+        this.rightFin.xRot = Mth.sin(t * 2.0f + 0.35f) * Mth.lerp(hunt, 0.03f, 0.08f);
+
+        // Subtle breathing gape; wider and more aggressive while hunting/lunging.
+        float jawBase = Mth.lerp(hunt, 0.07f, 0.27f);
+        float jawBreath = Mth.sin(t * 1.15f) * Mth.lerp(hunt, 0.03f, 0.09f);
+        this.jaw.xRot = Math.max(0.02f, jawBase + jawBreath);
     }
 }

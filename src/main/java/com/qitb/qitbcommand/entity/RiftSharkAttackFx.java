@@ -8,6 +8,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+/** Server-safe display-rig cues only; intentionally free of client FX and vanilla smoke/dark particle spam. */
 final class RiftSharkAttackFx {
     private final List<RiftDisplayPart> parts = new ArrayList<>();
 

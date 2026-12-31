@@ -59,12 +59,34 @@ public class RiftPiranhaModel extends HierarchicalModel<RiftPiranhaEntity> {
         return this.root;
     }
 
+    private void resetDynamicAngles() {
+        this.body.xRot = 0.0F;
+        this.body.yRot = 0.0F;
+        this.body.zRot = 0.0F;
+        this.jaw.xRot = 0.0F;
+        this.jaw.yRot = 0.0F;
+        this.jaw.zRot = 0.0F;
+        this.tail.xRot = 0.0F;
+        this.tail.yRot = 0.0F;
+        this.tail.zRot = 0.0F;
+    }
+
     @Override
     public void setupAnim(RiftPiranhaEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+        this.resetDynamicAngles();
+
         boolean hunting = entity.getTarget() != null;
-        float speed = hunting ? 0.65F : 0.35F;
-        this.tail.yRot = Mth.sin(ageInTicks * speed) * (hunting ? 0.65F : 0.35F);
-        this.body.yRot = -Mth.sin(ageInTicks * speed) * 0.1F;
-        this.jaw.xRot = hunting ? Math.max(0.0F, Mth.sin(ageInTicks * 0.45F) * 0.45F) : 0.05F;
+        float speed = hunting ? 1.25F : 0.85F;
+        float amplitude = hunting ? 0.86F : 0.58F;
+        float phase = ageInTicks * speed;
+
+        // Rapid, snappy tail wiggle with a counter-swaying body and a short phase lag.
+        this.tail.yRot = Mth.sin(phase) * amplitude;
+        this.tail.zRot = Mth.sin(phase - 0.65F) * (hunting ? 0.20F : 0.10F);
+        this.body.yRot = -Mth.sin(phase - 0.35F) * (hunting ? 0.18F : 0.10F);
+        this.body.zRot = Mth.sin(phase - 0.50F) * (hunting ? 0.08F : 0.04F);
+        this.jaw.xRot = hunting
+                ? Math.max(0.02F, 0.12F + Mth.sin(ageInTicks * 0.85F) * 0.55F)
+                : 0.05F + Mth.sin(ageInTicks * 0.28F) * 0.025F;
     }
 }

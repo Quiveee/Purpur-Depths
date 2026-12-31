@@ -58,9 +58,9 @@ public class RiftArenaTentacleRenderer extends EntityRenderer<RiftArenaTentacleE
         int tintB = 255;
         int collarAlphaBase = Mth.clamp(Mth.floor((0.42F + 0.22F * pulse) * 255.0F), 0, 255);
         int segs = 12;
-        float collarBaseR = (0.78F + 0.10F * pulse) * scale;
-        float collarTopR = (0.48F + 0.08F * pulse) * scale;
-        float collarH = (1.55F + 0.25F * pulse) * scale;
+        float collarBaseR = (1.18F + 0.12F * pulse) * scale;
+        float collarTopR = (0.92F + 0.10F * pulse) * scale;
+        float collarH = (2.15F + 0.30F * pulse) * scale;
         float spin = t * 0.022F + idSeed;
 
         for (int i = 0; i < segs; i++) {
@@ -115,11 +115,11 @@ public class RiftArenaTentacleRenderer extends EntityRenderer<RiftArenaTentacleE
 
         // Low soft vertical rift shimmer sheath hugging the emerging tentacle trunk
         CombatFxClient.drawVerticalTaperedPillar(fxConsumer, baseMat, 0.0, 0.04, 0.0,
-                (0.75F + 0.10F * pulse) * scale, (0.36F + 0.06F * pulse) * scale,
-                (2.2F + 0.35F * pulse) * scale,
+                (1.22F + 0.12F * pulse) * scale, (0.86F + 0.10F * pulse) * scale,
+                (2.75F + 0.40F * pulse) * scale,
                 colorMix > 0.5F ? CombatFxClient.VOID_CYAN : CombatFxClient.DEEP_PURPLE,
                 CombatFxClient.RIFT_MAGENTA,
-                0.24F + 0.10F * pulse, 0.0F, 12);
+                0.36F + 0.12F * pulse, 0.0F, 14);
 
         // Camera-facing additive base glow halo so the anchor reads clearly at horizontal eye level
         Quaternionf camRot = this.entityRenderDispatcher.cameraOrientation();
@@ -127,7 +127,7 @@ public class RiftArenaTentacleRenderer extends EntityRenderer<RiftArenaTentacleE
         poseStack.translate(0.0F, 0.45F * scale, 0.0F);
         poseStack.mulPose(camRot);
         CombatFxClient.drawBillboardGlow(fxConsumer, poseStack.last().pose(), 0.0F, 0.0F, 0.0F,
-                (1.55F + 0.25F * pulse) * scale,
+                (2.05F + 0.28F * pulse) * scale,
                 CombatFxClient.VOID_CYAN, CombatFxClient.DEEP_PURPLE,
                 0.24F + 0.10F * pulse, 14);
         poseStack.popPose();
