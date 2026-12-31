@@ -18,9 +18,11 @@ import java.util.Map;
 @EventBusSubscriber(modid = QitBCommandMod.MODID, value = Dist.CLIENT)
 public final class RiftKrakenClientEvents {
     private static final double FX_RANGE_SQR = 128.0 * 128.0;
+    private static final double MUSIC_RANGE_SQR = 56.0 * 56.0;
     private static final Map<Integer, KrakenFxState> KRAKEN_STATES = new HashMap<>();
     private static Object lastLevel;
     private static int clientTickCounter;
+    private static net.minecraft.client.resources.sounds.SoundInstance krakenMusicInstance = null;
 
     private RiftKrakenClientEvents() {}
 
@@ -40,6 +42,10 @@ public final class RiftKrakenClientEvents {
         KRAKEN_STATES.clear();
         lastLevel = null;
         CombatFxClient.clearWorldEffects();
+        if (krakenMusicInstance != null) {
+            Minecraft.getInstance().getSoundManager().stop(krakenMusicInstance);
+            krakenMusicInstance = null;
+        }
     }
 
     @SubscribeEvent
@@ -50,14 +56,56 @@ public final class RiftKrakenClientEvents {
                 KRAKEN_STATES.clear();
                 lastLevel = null;
             }
+            if (krakenMusicInstance != null) {
+                mc.getSoundManager().stop(krakenMusicInstance);
+                krakenMusicInstance = null;
+            }
             return;
         }
         if (mc.level != lastLevel) {
             KRAKEN_STATES.clear();
             CombatFxClient.clearWorldEffects();
             lastLevel = mc.level;
+            if (krakenMusicInstance != null) {
+                mc.getSoundManager().stop(krakenMusicInstance);
+                krakenMusicInstance = null;
+            }
         }
         if (mc.isPaused()) return;
+
+        boolean nearLivingKraken = false;
+        for (Entity entity : mc.level.entitiesForRendering()) {
+            if (entity instanceof RiftKrakenEntity kraken && kraken.isAlive() && !kraken.isInvisible()) {
+                if (kraken.distanceToSqr(mc.player) <= MUSIC_RANGE_SQR) {
+                    nearLivingKraken = true;
+                    break;
+                }
+            }
+        }
+
+        if (nearLivingKraken && !mc.player.isSpectator()) {
+            if (krakenMusicInstance == null || !mc.getSoundManager().isActive(krakenMusicInstance)) {
+                if (krakenMusicInstance != null) {
+                    mc.getSoundManager().stop(krakenMusicInstance);
+                }
+                krakenMusicInstance = new net.minecraft.client.resources.sounds.SimpleSoundInstance(
+                        com.qitb.qitbcommand.ModSounds.KRAKEN_BOSS_MUSIC.get().getLocation(),
+                        net.minecraft.sounds.SoundSource.MUSIC,
+                        1.0F, 1.0F,
+                        net.minecraft.util.RandomSource.create(),
+                        true, 0,
+                        net.minecraft.client.resources.sounds.SoundInstance.Attenuation.NONE,
+                        0.0D, 0.0D, 0.0D,
+                        true
+                );
+                mc.getSoundManager().play(krakenMusicInstance);
+            }
+        } else {
+            if (krakenMusicInstance != null) {
+                mc.getSoundManager().stop(krakenMusicInstance);
+                krakenMusicInstance = null;
+            }
+        }
 
         clientTickCounter++;
         for (Entity entity : mc.level.entitiesForRendering()) {
@@ -153,30 +201,43 @@ public final class RiftKrakenClientEvents {
                                 1.2F, 8.0F, 0.9F,
                                 CombatFxClient.DEEP_PURPLE, CombatFxClient.RIFT_MAGENTA, 0.58F, 18, false);
                     }
+                    case RiftKrakenEntity.ATTACK_LASH -> {
+                        CombatFxClient.spawnShockwaveRing(x, y + 0.35, z,
+                                1.5F, 8.5F, 1.1F,
+                                CombatFxClient.DEEP_PURPLE, CombatFxClient.RIFT_MAGENTA, 0.70F, 22, false);
+                        CombatFxClient.spawnGlowHalo(x, coreY, z,
+                                1.4F, 5.0F, CombatFxClient.DEEP_PURPLE, CombatFxClient.RIFT_MAGENTA, 0.60F, 14);
+                    }
+                    case RiftKrakenEntity.ATTACK_PULL -> {
+                        CombatFxClient.spawnGlowHalo(x, coreY, z,
+                                2.2F, 7.5F, CombatFxClient.ABYSS_TEAL, CombatFxClient.VOID_CYAN, 0.78F, 24);
+                        CombatFxClient.spawnShockwaveRing(x, y + 0.3, z,
+                                1.6F, 10.0F, 1.2F,
+                                CombatFxClient.ABYSS_TEAL, CombatFxClient.VOID_CYAN, 0.65F, 20, true);
+                    }
+                    case RiftKrakenEntity.ATTACK_BARRAGE -> {
+                        CombatFxClient.spawnShockwaveRing(x, y + 0.4, z,
+                                1.2F, 6.5F, 0.9F,
+                                CombatFxClient.VOID_CYAN, CombatFxClient.CORE_FLASH, 0.65F, 18, false);
+                        CombatFxClient.spawnRiftPillar(x, y, z,
+                                1.5F, 0.5F, 10.0F,
+                                CombatFxClient.VOID_CYAN, CombatFxClient.CORE_FLASH, 0.55F, 16);
+                    }
                     case RiftKrakenEntity.ATTACK_MAELSTROM -> {
                         CombatFxClient.spawnShockwaveRing(x, y + 0.3, z,
-                                2.0F, 14.0F, 1.45F,
-                                CombatFxClient.VOID_CYAN, CombatFxClient.DEEP_PURPLE, 0.82F, 30, true);
+                                2.2F, 15.0F, 1.5F,
+                                CombatFxClient.VOID_CYAN, CombatFxClient.DEEP_PURPLE, 0.88F, 32, true);
                         CombatFxClient.spawnRiftPillar(x, y, z,
-                                2.2F, 0.85F, 15.0F,
-                                CombatFxClient.VOID_CYAN, CombatFxClient.RIFT_MAGENTA, 0.62F, 30);
+                                2.4F, 0.9F, 16.0F,
+                                CombatFxClient.VOID_CYAN, CombatFxClient.RIFT_MAGENTA, 0.68F, 32);
                     }
                     case RiftKrakenEntity.ATTACK_SUMMON -> {
                         CombatFxClient.spawnRiftPillar(x, y, z,
-                                2.0F, 0.65F, 16.5F,
-                                CombatFxClient.RIFT_MAGENTA, CombatFxClient.CORE_FLASH, 0.70F, 34);
+                                2.2F, 0.7F, 18.0F,
+                                CombatFxClient.RIFT_MAGENTA, CombatFxClient.CORE_FLASH, 0.78F, 36);
                         CombatFxClient.spawnShockwaveRing(x, y + 0.25, z,
-                                1.8F, 13.0F, 1.3F,
-                                CombatFxClient.DEEP_PURPLE, CombatFxClient.VOID_CYAN, 0.78F, 28, true);
-                    }
-                    case RiftKrakenEntity.ATTACK_LASH, RiftKrakenEntity.ATTACK_PULL, RiftKrakenEntity.ATTACK_BARRAGE -> {
-                        CombatFxClient.spawnShockwaveRing(x, y + 0.45, z,
-                                1.4F, 9.5F, 1.0F,
-                                enraged ? CombatFxClient.RIFT_MAGENTA : CombatFxClient.VOID_CYAN,
-                                CombatFxClient.DEEP_PURPLE, 0.64F, 20, false);
-                        CombatFxClient.spawnGlowHalo(x, coreY, z,
-                                1.6F, 5.8F,
-                                CombatFxClient.CORE_FLASH, CombatFxClient.RIFT_MAGENTA, 0.62F, 16);
+                                2.0F, 14.0F, 1.4F,
+                                CombatFxClient.DEEP_PURPLE, CombatFxClient.RIFT_MAGENTA, 0.82F, 30, true);
                     }
                 }
             }

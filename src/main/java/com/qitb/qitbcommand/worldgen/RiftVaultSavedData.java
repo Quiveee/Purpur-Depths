@@ -23,6 +23,8 @@ public class RiftVaultSavedData extends SavedData {
         private final BlockPos center;
         private boolean unlocked;
         private final Set<UUID> revealedPlayers = new HashSet<>();
+        private final Set<UUID> claimedVaultPlayers = new HashSet<>();
+        private final Set<UUID> claimedBossPlayers = new HashSet<>();
 
         public VaultEntry(BlockPos center, boolean unlocked) {
             this.center = center.immutable();
@@ -33,6 +35,8 @@ public class RiftVaultSavedData extends SavedData {
         public boolean isUnlocked() { return unlocked; }
         public void setUnlocked(boolean unlocked) { this.unlocked = unlocked; }
         public Set<UUID> revealedPlayers() { return revealedPlayers; }
+        public Set<UUID> claimedVaultPlayers() { return claimedVaultPlayers; }
+        public Set<UUID> claimedBossPlayers() { return claimedBossPlayers; }
     }
 
     private final List<VaultEntry> vaults = new ArrayList<>();
@@ -105,6 +109,24 @@ public class RiftVaultSavedData extends SavedData {
                     }
                 }
             }
+            if (c.contains("claimed_vault", Tag.TAG_LIST)) {
+                ListTag cvList = c.getList("claimed_vault", Tag.TAG_COMPOUND);
+                for (int j = 0; j < cvList.size(); j++) {
+                    CompoundTag rt = cvList.getCompound(j);
+                    if (rt.hasUUID("id")) {
+                        entry.claimedVaultPlayers.add(rt.getUUID("id"));
+                    }
+                }
+            }
+            if (c.contains("claimed_boss", Tag.TAG_LIST)) {
+                ListTag cbList = c.getList("claimed_boss", Tag.TAG_COMPOUND);
+                for (int j = 0; j < cbList.size(); j++) {
+                    CompoundTag rt = cbList.getCompound(j);
+                    if (rt.hasUUID("id")) {
+                        entry.claimedBossPlayers.add(rt.getUUID("id"));
+                    }
+                }
+            }
             data.vaults.add(entry);
         }
         return data;
@@ -127,6 +149,24 @@ public class RiftVaultSavedData extends SavedData {
                     revList.add(rt);
                 }
                 c.put("revealed", revList);
+            }
+            if (!v.claimedVaultPlayers.isEmpty()) {
+                ListTag cvList = new ListTag();
+                for (UUID uuid : v.claimedVaultPlayers) {
+                    CompoundTag rt = new CompoundTag();
+                    rt.putUUID("id", uuid);
+                    cvList.add(rt);
+                }
+                c.put("claimed_vault", cvList);
+            }
+            if (!v.claimedBossPlayers.isEmpty()) {
+                ListTag cbList = new ListTag();
+                for (UUID uuid : v.claimedBossPlayers) {
+                    CompoundTag rt = new CompoundTag();
+                    rt.putUUID("id", uuid);
+                    cbList.add(rt);
+                }
+                c.put("claimed_boss", cbList);
             }
             list.add(c);
         }

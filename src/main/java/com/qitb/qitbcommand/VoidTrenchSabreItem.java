@@ -83,6 +83,7 @@ public class VoidTrenchSabreItem extends SwordItem {
     }
 
     @Override
+    @SuppressWarnings("removal")
     public boolean onEntitySwing(ItemStack stack, LivingEntity entity) {
         if (entity instanceof ServerPlayer sp) {
             playWhoosh(sp);

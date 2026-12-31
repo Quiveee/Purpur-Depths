@@ -85,5 +85,14 @@
     "sounds": [
       "qitbcommand:rift_void_pulse"
     ]
+  },
+  "music.kraken_boss": {
+    "subtitle": "subtitles.qitbcommand.music.kraken_boss",
+    "sounds": [
+      {
+        "name": "qitbcommand:kraken_boss_music",
+        "stream": true
+      }
+    ]
   }
 }

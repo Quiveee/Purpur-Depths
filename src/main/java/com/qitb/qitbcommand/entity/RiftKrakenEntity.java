@@ -1,5 +1,6 @@
 package com.qitb.qitbcommand.entity;
 
+import com.qitb.qitbcommand.ModConfig;
 import com.qitb.qitbcommand.ModEntities;
 import com.qitb.qitbcommand.ModItems;
 import com.qitb.qitbcommand.ModSounds;
@@ -8,6 +9,7 @@ import com.qitb.qitbcommand.TrenchPylonEvents;
 import com.qitb.qitbcommand.network.CombatFxPayload;
 import net.neoforged.neoforge.network.PacketDistributor;
 import com.qitb.qitbcommand.worldgen.RiftKrakenArenaSavedData;
+import com.qitb.qitbcommand.worldgen.RiftVaultSavedData;
 import com.qitb.qitbcommand.worldgen.TrenchPylonSavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -27,6 +29,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -1385,15 +1388,17 @@ public class RiftKrakenEntity extends Monster {
             case ATTACK_LASH -> {
                 this.pendingLashTicks = 14;
                 this.setAttackState(ATTACK_LASH, 28);
-                sl.playSound(null, this.blockPosition(), SoundEvents.RAVAGER_ROAR,
-                        SoundSource.HOSTILE, 0.7F, 0.55F);
+                sl.playSound(null, this.blockPosition(), SoundEvents.ELDER_GUARDIAN_CURSE,
+                        SoundSource.HOSTILE, 1.1F, 0.6F);
                 sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_TENTACLE_SLAM.get(),
                         SoundSource.HOSTILE, 0.85F, 0.6F);
+                sendCombatFx(sl, 0, this.getX(), this.getY() + 1.2D, this.getZ(),
+                        this.getYRot(), enraged ? FX_CRIMSON : FX_PURPLE, 7.5F, 0.0F, 14);
             }
             case ATTACK_PULL -> {
                 this.setAttackState(ATTACK_PULL, 24);
-                sl.playSound(null, target.blockPosition(), SoundEvents.FISHING_BOBBER_RETRIEVE,
-                        SoundSource.HOSTILE, 1.3F, 0.52F);
+                sl.playSound(null, target.blockPosition(), SoundEvents.ENDERMAN_TELEPORT,
+                        SoundSource.HOSTILE, 1.2F, 0.65F);
                 sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_MAELSTROM.get(),
                         SoundSource.HOSTILE, 1.0F, 0.72F);
                 // Particle tether: violet core, deep dust sheath, air beads and bubbles
@@ -1415,7 +1420,7 @@ public class RiftKrakenEntity extends Monster {
                 Vec3 targetCenter = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
                 spawnVoidBurst(sl, targetCenter.x, targetCenter.y, targetCenter.z, 1.2D, 0.8F);
                 sendCombatFx(sl, 3, this.getX(), this.getY() + 1.4D, this.getZ(),
-                        this.getYRot(), enraged ? FX_CRIMSON : FX_PURPLE,
+                        this.getYRot(), enraged ? FX_CRIMSON : FX_CYAN,
                         (float) Math.min(18.0D, target.distanceTo(this)), this.getXRot(), 12);
                 sendCombatFx(sl, 1, targetCenter.x, targetCenter.y, targetCenter.z,
                         0.0F, enraged ? FX_CRIMSON : FX_PURPLE, 2.6F, 0.0F, 10);
@@ -1430,32 +1435,46 @@ public class RiftKrakenEntity extends Monster {
                 this.barrageShotsLeft = enraged ? 5 : 3;
                 this.barrageDelay = 6;
                 this.setAttackState(ATTACK_BARRAGE, this.barrageShotsLeft * (enraged ? 10 : 13) + 12);
-                sl.playSound(null, this.blockPosition(), SoundEvents.SHULKER_SHOOT,
-                        SoundSource.HOSTILE, 1.2F, 0.55F);
+                sl.playSound(null, this.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME,
+                        SoundSource.HOSTILE, 1.3F, 1.4F);
                 sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_ROAR.get(),
                         SoundSource.HOSTILE, 0.8F, 0.8F);
+                sendCombatFx(sl, 1, this.getX(), this.getY() + 1.5D, this.getZ(),
+                        this.getYRot(), FX_CYAN, 6.0F, 0.0F, 14);
             }
             case ATTACK_MAELSTROM -> {
                 this.maelstromTicks = 70;
                 this.setAttackState(ATTACK_MAELSTROM, 74);
-                sl.playSound(null, this.blockPosition(), SoundEvents.CONDUIT_ACTIVATE,
+                sl.playSound(null, this.blockPosition(), SoundEvents.BEACON_ACTIVATE,
                         SoundSource.HOSTILE, 1.4F, 0.5F);
                 sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_MAELSTROM.get(),
                         SoundSource.HOSTILE, 1.2F, 0.62F);
+                sendCombatFx(sl, 1, this.getX(), this.getY() + 1.6D, this.getZ(),
+                        this.getYRot(), FX_PURPLE, 12.0F, 0.0F, 24);
+                sendCombatFx(sl, 2, this.getX(), this.getY() + 1.6D, this.getZ(),
+                        0.0F, 0, 0.0F, 0.8F, 18);
                 target.displayClientMessage(Component.literal("§d✦ Void Maelstrom — Break free or power a Trench Pylon!"), true);
             }
             case ATTACK_SLAM -> {
                 this.slamTicks = 36;
                 this.slamRingRadius = 0.0D;
                 this.setAttackState(ATTACK_SLAM, 40);
-                sl.playSound(null, this.blockPosition(), SoundEvents.ELDER_GUARDIAN_AMBIENT,
-                        SoundSource.HOSTILE, 1.3F, 0.45F);
+                sl.playSound(null, this.blockPosition(), SoundEvents.WARDEN_ROAR,
+                        SoundSource.HOSTILE, 1.4F, 0.65F);
                 sl.playSound(null, this.blockPosition(), ModSounds.KRAKEN_TENTACLE_SLAM.get(),
                         SoundSource.HOSTILE, 0.9F, 0.55F);
+                sendCombatFx(sl, 1, this.getX(), this.getY() + 1.3D, this.getZ(),
+                        this.getYRot(), FX_CRIMSON, 10.0F, 0.0F, 20);
+                sendCombatFx(sl, 2, this.getX(), this.getY() + 1.3D, this.getZ(),
+                        0.0F, 0, 0.0F, 0.9F, 16);
             }
             case ATTACK_SUMMON -> {
                 this.summonCooldown = 360;
                 this.setAttackState(ATTACK_SUMMON, 30);
+                sl.playSound(null, this.blockPosition(), SoundEvents.EVOKER_CAST_SPELL,
+                        SoundSource.HOSTILE, 1.3F, 0.72F);
+                sendCombatFx(sl, 14, this.getX(), this.getY() + 1.4D, this.getZ(),
+                        this.getYRot(), FX_CRIMSON, 8.0F, 0.0F, 18);
                 this.spawnRiftPiranhas(sl);
                 this.attackCooldown = 60;
             }
@@ -1709,8 +1728,48 @@ public class RiftKrakenEntity extends Monster {
     @Override
     protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean recentlyHit) {
         super.dropCustomDeathLoot(level, source, recentlyHit);
-        this.spawnAtLocation(new ItemStack(ModItems.KRAKEN_VAULT_KEY.get(), 1));
-        this.spawnAtLocation(new ItemStack(ModItems.ABYSSAL_SHARK_SCALE.get(), 2 + this.random.nextInt(2)));
-        this.spawnAtLocation(new ItemStack(ModItems.RIAFTANT_ORE.get(), 4 + this.random.nextInt(4)));
+        if (ModConfig.perPlayerVaultLoot.get()) {
+            RiftVaultSavedData vaultData = RiftVaultSavedData.get(level);
+            RiftVaultSavedData.VaultEntry entry = vaultData.findNearestEntry(this.blockPosition(), 32.0D);
+            AABB rewardBox = this.getBoundingBox().inflate(32.0D);
+            boolean awardedAny = false;
+            for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class, rewardBox)) {
+                if (player.isSpectator()) continue;
+                if (entry != null) {
+                    if (entry.claimedBossPlayers().contains(player.getUUID())) {
+                        continue;
+                    }
+                    entry.claimedBossPlayers().add(player.getUUID());
+                    awardedAny = true;
+                }
+                giveKrakenBossLoot(level, player);
+            }
+            if (entry != null && awardedAny) {
+                vaultData.setDirty();
+            }
+            if (entry == null) {
+                this.spawnAtLocation(new ItemStack(ModItems.KRAKEN_VAULT_KEY.get(), 1));
+                this.spawnAtLocation(new ItemStack(ModItems.ABYSSAL_SHARK_SCALE.get(), 2 + this.random.nextInt(2)));
+                this.spawnAtLocation(new ItemStack(ModItems.RIAFTANT_ORE.get(), 4 + this.random.nextInt(4)));
+            }
+        } else {
+            this.spawnAtLocation(new ItemStack(ModItems.KRAKEN_VAULT_KEY.get(), 1));
+            this.spawnAtLocation(new ItemStack(ModItems.ABYSSAL_SHARK_SCALE.get(), 2 + this.random.nextInt(2)));
+            this.spawnAtLocation(new ItemStack(ModItems.RIAFTANT_ORE.get(), 4 + this.random.nextInt(4)));
+        }
+    }
+
+    private static void giveKrakenBossLoot(ServerLevel level, ServerPlayer player) {
+        RandomSource r = level.getRandom();
+        List<ItemStack> loot = new ArrayList<>();
+        loot.add(new ItemStack(ModItems.KRAKEN_VAULT_KEY.get(), 1));
+        loot.add(new ItemStack(ModItems.ABYSSAL_SHARK_SCALE.get(), 2 + r.nextInt(2)));
+        loot.add(new ItemStack(ModItems.RIAFTANT_ORE.get(), 4 + r.nextInt(4)));
+        for (ItemStack stack : loot) {
+            if (!player.getInventory().add(stack)) {
+                player.drop(stack, false);
+            }
+        }
+        player.displayClientMessage(Component.literal("§5✦ Rift Kraken Slain — Abyssal Reward Claimed!"), true);
     }
 }

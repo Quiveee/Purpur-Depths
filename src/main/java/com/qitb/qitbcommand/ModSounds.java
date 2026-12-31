@@ -27,6 +27,7 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> RIFT_QUAKE = register("event.rift_quake");
     public static final DeferredHolder<SoundEvent, SoundEvent> RIFT_SWARM = register("event.rift_swarm");
     public static final DeferredHolder<SoundEvent, SoundEvent> RIFT_VOID_PULSE = register("event.rift_void_pulse");
+    public static final DeferredHolder<SoundEvent, SoundEvent> KRAKEN_BOSS_MUSIC = register("music.kraken_boss");
 
     private static DeferredHolder<SoundEvent, SoundEvent> register(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(
