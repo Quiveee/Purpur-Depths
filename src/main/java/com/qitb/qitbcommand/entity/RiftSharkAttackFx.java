@@ -12,29 +12,15 @@ import org.joml.Vector3f;
 final class RiftSharkAttackFx {
     private final List<RiftDisplayPart> parts = new ArrayList<>();
 
-    /** Slots stay index-stable (null if a spawn was refused). */
+    /** BlockDisplay ability visuals are disabled; RiftSharkEntity now sends CombatFxPayload effects. */
     void add(ServerLevel level, BlockState state, Vec3 pos, Vector3f offset, Quaternionf rotation,
              Vector3f size, boolean glow) {
-        this.parts.add(RiftDisplayPart.spawn(level, state, pos,
-                RiftDisplayPart.box(offset, rotation, size), glow, 1));
     }
 
     void move(int index, Vec3 pos) {
-        RiftDisplayPart part = this.get(index);
-        if (part != null) {
-            part.setPos(pos.x, pos.y, pos.z);
-        }
     }
 
     void morph(int index, Vector3f offset, Quaternionf rotation, Vector3f size) {
-        RiftDisplayPart part = this.get(index);
-        if (part != null) {
-            part.morph(RiftDisplayPart.box(offset, rotation, size));
-        }
-    }
-
-    private RiftDisplayPart get(int index) {
-        return index < this.parts.size() ? this.parts.get(index) : null;
     }
 
     void clear() {

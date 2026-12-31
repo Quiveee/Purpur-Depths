@@ -16,6 +16,7 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerBossEvent;
@@ -53,13 +54,9 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 public class RiftSharkEntity extends Monster {
     private enum Special { NONE, DASH, WAVE, MAELSTROM, FISSURE }
@@ -82,13 +79,13 @@ public class RiftSharkEntity extends Monster {
     private static final int MAELSTROM_SPIN = 36;
     private static final double MAELSTROM_RADIUS = 7.0;
     private static final double MAELSTROM_PULL = 0.018;
-    private static final int RING_PLATES = 24;
-    private static final int VORTEX_PLATES = 18;
     private static final int FISSURE_WARN = 20;
     private static final int FISSURE_LINGER = 12;
     private static final int FISSURE_LENGTH = 7;
     private static final int RIFT_BLUE = 4172287;
     private static final int RIFT_PURPLE = 11816191;
+    private static final float OUT_OF_BIOME_DAMAGE_MULT = 1.35F;
+    private static final float AERIAL_DAMAGE_MULT = 2.2F;
 
     private static final Queue<RiftSharkEntity> PENDING_DISPLAY_DISCARDS = new ArrayDeque<>();
 
@@ -97,6 +94,8 @@ public class RiftSharkEntity extends Monster {
     private final RiftSharkAttackFx fx = new RiftSharkAttackFx();
     private final Set<UUID> hitIds = new HashSet<>();
     private boolean displayDiscardQueued;
+    private boolean outOfBiomeAggro;
+    private boolean aerialAggro;
 
     private Special special = Special.NONE;
     private int specialTicks;
@@ -173,10 +172,14 @@ public class RiftSharkEntity extends Monster {
 
     @Override
     public void travel(Vec3 travelVector) {
+        if (this.isEffectiveAi() && this.aerialAggro && !this.isInAquaticMedium()) {
+            this.travelAerial(travelVector);
+            return;
+        }
         if (this.isEffectiveAi() && this.isInAquaticMedium()) {
             boolean locked = this.isMovementLocked();
             if (!locked) {
-                this.moveRelative(this.getSpeed(), travelVector);
+                this.moveRelative(this.getSpeed() * this.movementPace(), travelVector);
             }
             this.move(MoverType.SELF, this.getDeltaMovement());
             boolean lunging = this.special == Special.DASH && this.specialTicks > DASH_WINDUP;
@@ -190,6 +193,65 @@ public class RiftSharkEntity extends Monster {
         } else {
             super.travel(travelVector);
         }
+    }
+
+    private void travelAerial(Vec3 travelVector) {
+        boolean locked = this.isMovementLocked();
+        boolean lunging = this.special == Special.DASH && this.specialTicks > DASH_WINDUP;
+        LivingEntity target = this.getTarget();
+        if (!locked && this.special == Special.NONE && target != null && target.isAlive()) {
+            Vec3 to = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D)
+                    .subtract(this.center());
+            if (to.lengthSqr() > 1.0E-4D) {
+                Vec3 dir = to.normalize();
+                double maxSpeed = 0.62D * this.movementPace();
+                double phase = this.tickCount * 0.22D;
+                double swoop = Math.sin(phase) * 0.17D;
+                Vec3 side = new Vec3(-dir.z, 0.0D, dir.x);
+                Vec3 lateral = side.lengthSqr() > 1.0E-4D ? side.normalize() : Vec3.ZERO;
+                Vec3 desired = dir.scale(maxSpeed)
+                        .add(lateral.scale(swoop * maxSpeed))
+                        .add(0.0D, Math.sin(phase * 0.7D) * 0.055D + 0.025D, 0.0D);
+                Vec3 delta = this.getDeltaMovement().scale(0.72D).add(desired.scale(0.28D));
+                if (delta.lengthSqr() > maxSpeed * maxSpeed) {
+                    delta = delta.normalize().scale(maxSpeed);
+                }
+                this.setDeltaMovement(delta);
+                this.hasImpulse = true;
+            }
+        }
+        this.move(MoverType.SELF, this.getDeltaMovement());
+        this.setDeltaMovement(this.getDeltaMovement().scale(locked && !lunging ? 0.6D : 0.9D));
+        if (target != null && target.isAlive()) {
+            this.getLookControl().setLookAt(target, 30.0F, 30.0F);
+        }
+        this.fallDistance = 0.0F;
+    }
+
+    private float movementPace() {
+        if (this.aerialAggro) {
+            return 1.28F;
+        }
+        return this.outOfBiomeAggro ? 1.18F : 1.0F;
+    }
+
+    private float damageMultiplier() {
+        if (this.aerialAggro) {
+            return AERIAL_DAMAGE_MULT;
+        }
+        return this.outOfBiomeAggro ? OUT_OF_BIOME_DAMAGE_MULT : 1.0F;
+    }
+
+    private int pacedCooldown(int base) {
+        float scale = this.aerialAggro ? 0.55F : this.outOfBiomeAggro ? 0.78F : 1.0F;
+        return Math.max(6, Math.round(base * scale));
+    }
+
+    private int pacedRecovery() {
+        if (this.aerialAggro) {
+            return 4;
+        }
+        return this.outOfBiomeAggro ? 7 : RECOVERY_TICKS;
     }
 
     /** Treat shallow water and the water surface as swimmable, even when only the feet are submerged. */
@@ -219,6 +281,8 @@ public class RiftSharkEntity extends Monster {
     public void die(DamageSource source) {
         super.die(source);
         if (this.level() instanceof ServerLevel level && this.isDeadOrDying()) {
+            this.aerialAggro = false;
+            this.setNoGravity(false);
             this.fx.clear();
             this.special = Special.NONE;
             this.bossEvent.setProgress(0.0F);
@@ -241,6 +305,8 @@ public class RiftSharkEntity extends Monster {
 
     @Override
     public void remove(RemovalReason reason) {
+        this.aerialAggro = false;
+        this.setNoGravity(false);
         this.queueDiscardDisplays();
         super.remove(reason);
     }
@@ -298,6 +364,10 @@ public class RiftSharkEntity extends Monster {
             return;
         }
         this.updateAggressiveTarget(level);
+        this.outOfBiomeAggro = !level.getBiome(this.blockPosition()).is(DESOLATE_RIFTS_BIOME);
+        LivingEntity currentTarget = this.getTarget();
+        boolean aerial = currentTarget != null && currentTarget.isAlive() && !currentTarget.isInWater();
+        this.updateAerialAggro(level, aerial);
         float health = Mth.clamp(this.getHealth() / this.getMaxHealth(), 0.0F, 1.0F);
         boolean enraged = health < 0.5F;
         if (enraged && this.bossEvent.getColor() != BossBarColor.RED) {
@@ -305,8 +375,10 @@ public class RiftSharkEntity extends Monster {
             this.sound(level, SoundEvents.AMETHYST_CLUSTER_BREAK, 1.5F, 0.6F);
         }
         this.bossEvent.setProgress(health);
-        this.bossEvent.setName(this.getDisplayName());
-        this.bossEvent.setColor(enraged ? BossBarColor.RED : BossBarColor.PURPLE);
+        this.bossEvent.setName(aerial
+                ? this.getDisplayName().copy().append(Component.literal(" §c§l[FINAL-STAGE AGGRO]"))
+                : this.getDisplayName());
+        this.bossEvent.setColor(enraged || aerial ? BossBarColor.RED : BossBarColor.PURPLE);
 
         if (this.dashCooldown > 0) --this.dashCooldown;
         if (this.waveCooldown > 0) --this.waveCooldown;
@@ -338,19 +410,32 @@ public class RiftSharkEntity extends Monster {
             return;
         }
         double dist = this.distanceTo(target);
-        if (enraged && this.fissureCooldown <= 0 && dist <= 24.0) {
+        if ((enraged || aerial) && this.fissureCooldown <= 0 && dist <= 24.0) {
             this.startFissure(level, target);
         } else if (this.maelstromCooldown <= 0 && dist >= 6.0 && dist <= 18.0) {
             this.startMaelstrom(level, target, enraged);
         } else if (this.waveCooldown <= 0 && dist >= 12.0 && dist <= 40.0) {
             this.begin(Special.WAVE, target);
-            this.waveCooldown = enraged ? 50 : 75;
+            this.waveCooldown = this.pacedCooldown(enraged ? 50 : 75);
         } else if (this.dashCooldown <= 0 && dist >= 4.0 && dist <= 19.0) {
             this.begin(Special.DASH, target);
-            this.dashCooldown = enraged ? 40 : 60;
+            this.dashCooldown = this.pacedCooldown(enraged ? 40 : 60);
         } else if (this.isInAquaticMedium()
                 && (this.getNavigation().isDone() || !this.isInWater())) {
             this.steerTowardTarget(target);
+        }
+    }
+
+    private void updateAerialAggro(ServerLevel level, boolean aerial) {
+        if (aerial && !this.aerialAggro) {
+            this.aerialAggro = true;
+            this.setNoGravity(true);
+            this.sound(level, SoundEvents.WARDEN_ROAR, 1.5F, 0.62F);
+            this.sound(level, SoundEvents.ENDER_DRAGON_GROWL, 1.2F, 1.15F);
+            this.sound(level, SoundEvents.TRIDENT_THUNDER.value(), 1.0F, 0.8F);
+        } else if (!aerial && this.aerialAggro) {
+            this.aerialAggro = false;
+            this.setNoGravity(false);
         }
     }
 
@@ -363,7 +448,8 @@ public class RiftSharkEntity extends Monster {
         if (!this.isInWater()) {
             wantedY = Math.max(wantedY, target.getY() + 0.1D);
         }
-        this.getMoveControl().setWantedPosition(target.getX(), wantedY, target.getZ(), 1.25D);
+        this.getMoveControl().setWantedPosition(target.getX(), wantedY, target.getZ(),
+                1.25D * this.movementPace());
         this.getLookControl().setLookAt(target, 30.0F, 30.0F);
     }
 
@@ -449,7 +535,7 @@ public class RiftSharkEntity extends Monster {
         this.fx.clear();
         this.special = Special.NONE;
         this.specialTicks = 0;
-        this.recoveryTicks = RECOVERY_TICKS;
+        this.recoveryTicks = this.pacedRecovery();
     }
 
     private boolean isMovementLocked() {
@@ -533,7 +619,8 @@ public class RiftSharkEntity extends Monster {
         level.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, this.getX(), this.getY() + 0.6, this.getZ(),
                 10, 0.9, 0.6, 0.9, 0.12);
         for (LivingEntity victim : this.victims(level, this.getBoundingBox().inflate(0.5))) {
-            if (this.hitIds.add(victim.getUUID()) && victim.hurt(this.damageSources().mobAttack(this), 9.0F)) {
+            if (this.hitIds.add(victim.getUUID())
+                    && victim.hurt(this.damageSources().mobAttack(this), 9.0F * this.damageMultiplier())) {
                 victim.push(this.aimDir.x * 0.9, 0.35, this.aimDir.z * 0.9);
                 victim.hurtMarked = true;
                 this.sound(level, SoundEvents.PLAYER_ATTACK_STRONG, 1.2F, 0.8F);
@@ -576,7 +663,6 @@ public class RiftSharkEntity extends Monster {
         Vec3 up = right.cross(this.aimDir).normalize();
         for (int i = -WAVE_HALF; i <= WAVE_HALF; i++) {
             Vec3 p = this.shardPos(right, i);
-            this.fx.move(i + WAVE_HALF, p);
             level.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, p.x, p.y, p.z, 1, 0.15, 0.4, 0.15, 0.05);
         }
         for (LivingEntity victim : this.victims(level, new AABB(this.attackPos, this.attackPos).inflate(4.5))) {
@@ -589,7 +675,7 @@ public class RiftSharkEntity extends Monster {
                 continue;
             }
             // NOTE: indirect_magic still bypasses armor in vanilla. See the notes before shipping.
-            if (victim.hurt(this.damageSources().mobAttack(this), 7.5F)) {
+            if (victim.hurt(this.damageSources().mobAttack(this), 7.5F * this.damageMultiplier())) {
                 victim.push(this.aimDir.x * 1.0, 0.35, this.aimDir.z * 1.0);
                 victim.hurtMarked = true;
                 victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, 0));
@@ -602,20 +688,7 @@ public class RiftSharkEntity extends Monster {
 
     private void launchWave(ServerLevel level, Vec3 mouth) {
         this.attackPos = mouth;
-        Vec3 right = this.waveRight();
-        BlockState[] shards = {
-                Blocks.CRYING_OBSIDIAN.defaultBlockState(),
-                Blocks.AMETHYST_BLOCK.defaultBlockState(),
-                Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState()
-        };
-        float yaw = this.aimYaw() * Mth.DEG_TO_RAD;
-        float pitch = this.aimPitch() * Mth.DEG_TO_RAD;
-        for (int i = -WAVE_HALF; i <= WAVE_HALF; i++) {
-            Quaternionf rot = new Quaternionf().rotationY(-yaw).rotateX(pitch)
-                    .rotateY((float) -Math.atan(0.355 * i));
-            this.fx.add(level, shards[Math.floorMod(i, 3)], this.shardPos(right, i), new Vector3f(), rot,
-                    new Vector3f(0.75F, 1.9F - Math.abs(i) * 0.28F, 0.28F), true);
-        }
+        this.fxTidalSurge(level, mouth, this.aimYaw(), 4.5F, WAVE_TRAVEL);
         this.sound(level, SoundEvents.WARDEN_SONIC_BOOM, 1.6F, 0.85F);
         this.sound(level, SoundEvents.TRIDENT_THUNDER.value(), 1.1F, 1.1F);
         this.fxRing(level, mouth, 6.0F, RIFT_BLUE, 12);
@@ -626,15 +699,10 @@ public class RiftSharkEntity extends Monster {
 
     private void startMaelstrom(ServerLevel level, LivingEntity target, boolean enraged) {
         this.begin(Special.MAELSTROM, target);
-        this.maelstromCooldown = enraged ? 110 : 150;
+        this.maelstromCooldown = this.pacedCooldown(enraged ? 110 : 150);
         this.attackPos = target.position();
-        BlockState glass = Blocks.MAGENTA_STAINED_GLASS.defaultBlockState();
-        for (int i = 0; i < RING_PLATES; i++) {
-            float a = Mth.TWO_PI * i / RING_PLATES;
-            Vec3 p = this.attackPos.add(Math.cos(a) * MAELSTROM_RADIUS, 0.1, Math.sin(a) * MAELSTROM_RADIUS);
-            this.fx.add(level, glass, p, new Vector3f(), new Quaternionf().rotationY(-a - Mth.HALF_PI),
-                    new Vector3f(1.5F, 0.1F, 0.35F), true);
-        }
+        this.fxRiftBurst(level, this.attackPos.add(0.0, 0.1, 0.0), (float) MAELSTROM_RADIUS,
+                RIFT_PURPLE, MAELSTROM_WARN + MAELSTROM_SPIN);
         this.fxRing(level, this.attackPos, (float) MAELSTROM_RADIUS, RIFT_PURPLE, MAELSTROM_WARN);
         this.sound(level, SoundEvents.PORTAL_TRIGGER, 0.6F, 1.5F);
     }
@@ -647,30 +715,13 @@ public class RiftSharkEntity extends Monster {
                         0.6F + this.specialTicks * 0.05F);
             }
             if (this.specialTicks == MAELSTROM_WARN) {
-                BlockState[] plates = {
-                        Blocks.CRYING_OBSIDIAN.defaultBlockState(),
-                        Blocks.AMETHYST_BLOCK.defaultBlockState(),
-                        Blocks.MAGENTA_STAINED_GLASS.defaultBlockState()
-                };
-                for (int i = 0; i < VORTEX_PLATES; i++) {
-                    this.fx.add(level, plates[i % 3], this.attackPos, new Vector3f(), new Quaternionf(),
-                            new Vector3f(0.2F, 0.05F, 0.1F), i % 3 == 2);
-                }
+                this.fxRiftBurst(level, this.attackPos.add(0.0, 0.15, 0.0), (float) MAELSTROM_RADIUS,
+                        RIFT_PURPLE, 20);
                 this.soundAt(level, this.attackPos, SoundEvents.PORTAL_AMBIENT, 1.2F, 1.4F);
             }
             return;
         }
         int t = this.specialTicks - MAELSTROM_WARN;
-        if (t % 2 == 1) {
-            for (int i = 0; i < VORTEX_PLATES; i++) {
-                float r = 1.2F + ((float) MAELSTROM_RADIUS - 1.8F) * (i + 1) / VORTEX_PLATES;
-                float a = i * 2.4F + t * (0.5F - 0.3F * r / (float) MAELSTROM_RADIUS);
-                this.fx.morph(RING_PLATES + i,
-                        new Vector3f(Mth.cos(a) * r, 0.2F + r * 0.35F, Mth.sin(a) * r),
-                        new Quaternionf().rotationY(-a - Mth.HALF_PI).rotateZ(0.35F),
-                        new Vector3f(1.2F, 0.12F, 0.55F));
-            }
-        }
         level.sendParticles(ParticleTypes.REVERSE_PORTAL, this.attackPos.x, this.attackPos.y + 1.0,
                 this.attackPos.z, 12, 2.0, 1.0, 2.0, 0.05);
         for (LivingEntity victim : this.cylinder(level, this.attackPos, MAELSTROM_RADIUS)) {
@@ -681,7 +732,7 @@ public class RiftSharkEntity extends Monster {
         }
         if (t >= MAELSTROM_SPIN) {
             for (LivingEntity victim : this.cylinder(level, this.attackPos, MAELSTROM_RADIUS)) {
-                if (victim.hurt(this.damageSources().mobAttack(this), 8.5F)) {
+                if (victim.hurt(this.damageSources().mobAttack(this), 8.5F * this.damageMultiplier())) {
                     Vec3 out = victim.position().subtract(this.attackPos).multiply(1.0, 0.0, 1.0).normalize();
                     victim.push(out.x * 1.1, 0.5, out.z * 1.1);
                     victim.hurtMarked = true;
@@ -720,18 +771,11 @@ public class RiftSharkEntity extends Monster {
 
     private void startFissure(ServerLevel level, LivingEntity target) {
         this.begin(Special.FISSURE, target);
-        this.fissureCooldown = 160;
+        this.fissureCooldown = this.pacedCooldown(160);
         this.attackPos = target.position();
         this.fissureAngle = this.random.nextDouble() * Math.PI * 2.0;
-        BlockState glass = Blocks.MAGENTA_STAINED_GLASS.defaultBlockState();
-        List<Vec3> points = this.fissurePoints();
-        for (int i = 0; i < points.size(); i++) {
-            // local Z of each plate runs along its own line
-            double a = this.fissureAngle + Math.max(0, i - 1) / FISSURE_LENGTH * Math.PI * 2.0 / 3.0;
-            this.fx.add(level, glass, points.get(i).add(0.0, 0.05, 0.0), new Vector3f(),
-                    new Quaternionf().rotationY((float) (Math.PI / 2.0 - a)),
-                    new Vector3f(0.9F, 0.1F, 0.95F), true);
-        }
+        this.fxRiftBurst(level, this.attackPos.add(0.0, 0.08, 0.0), FISSURE_LENGTH + 1.0F,
+                RIFT_PURPLE, FISSURE_WARN + FISSURE_LINGER);
         this.sound(level, SoundEvents.EVOKER_PREPARE_SUMMON, 1.2F, 1.4F);
     }
 
@@ -744,22 +788,9 @@ public class RiftSharkEntity extends Monster {
             this.soundAt(level, this.attackPos, SoundEvents.AMETHYST_BLOCK_CHIME, 1.5F,
                     0.7F + this.specialTicks * 0.05F);
         }
-        // spawn flat stubs 2 ticks early so clients can interpolate the eruption
-        if (this.specialTicks == FISSURE_WARN - 2) {
-            BlockState obsidian = Blocks.OBSIDIAN.defaultBlockState();
-            BlockState amethyst = Blocks.AMETHYST_BLOCK.defaultBlockState();
-            for (int i = 0; i < points.size(); i++) {
-                this.fx.add(level, i % 2 == 0 ? obsidian : amethyst, points.get(i).add(0.0, -0.5, 0.0),
-                        new Vector3f(), new Quaternionf(), new Vector3f(0.6F, 0.1F, 0.6F), false);
-            }
-        }
         if (this.specialTicks == FISSURE_WARN) {
-            for (int i = 0; i < points.size(); i++) {
-                float h = 2.2F + (i * 7 % 5) * 0.3F;
-                this.fx.morph(points.size() + i, new Vector3f(0.0F, h * 0.5F, 0.0F),
-                        new Quaternionf().rotationZ((i % 3 - 1) * 0.18F).rotateY(i),
-                        new Vector3f(0.6F, h, 0.6F));
-            }
+            this.fxRiftBurst(level, this.attackPos.add(0.0, 0.12, 0.0), FISSURE_LENGTH + 1.0F,
+                    RIFT_PURPLE, FISSURE_LINGER + 6);
             this.eruptFissure(level, points);
         }
         if (this.specialTicks >= FISSURE_WARN + FISSURE_LINGER) {
@@ -781,7 +812,7 @@ public class RiftSharkEntity extends Monster {
                 Vec3 a = (i - 1) % FISSURE_LENGTH == 0 ? this.attackPos : points.get(i - 1);
                 onLine = horizontalDistance(victim.position(), a, points.get(i)) <= reach;
             }
-            if (onLine && victim.hurt(this.damageSources().mobAttack(this), 8.0F)) {
+            if (onLine && victim.hurt(this.damageSources().mobAttack(this), 8.0F * this.damageMultiplier())) {
                 victim.push(0.0, 0.65, 0.0);
                 victim.hurtMarked = true;
                 victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, 0));
@@ -833,8 +864,8 @@ public class RiftSharkEntity extends Monster {
                 level.addFreshEntity(piranha);
             }
         }
-        this.piranhaCooldown = enraged ? 180 : 260;
-        this.recoveryTicks = RECOVERY_TICKS;
+        this.piranhaCooldown = this.pacedCooldown(enraged ? 180 : 260);
+        this.recoveryTicks = this.pacedRecovery();
         return true;
     }
 
@@ -868,6 +899,16 @@ public class RiftSharkEntity extends Monster {
     private void fxShake(ServerLevel level, Vec3 p, float strength, int ticks) {
         PacketDistributor.sendToPlayersNear(level, (ServerPlayer) null, p.x, p.y, p.z, 56.0,
                 new CombatFxPayload(2, p.x, p.y, p.z, 0.0F, 0, 0.0F, strength, ticks));
+    }
+
+    private void fxTidalSurge(ServerLevel level, Vec3 p, float yaw, float scale, int ticks) {
+        PacketDistributor.sendToPlayersNear(level, (ServerPlayer) null, p.x, p.y, p.z, 64.0,
+                new CombatFxPayload(13, p.x, p.y, p.z, yaw, RIFT_BLUE, scale, 0.0F, ticks));
+    }
+
+    private void fxRiftBurst(ServerLevel level, Vec3 p, float scale, int color, int ticks) {
+        PacketDistributor.sendToPlayersNear(level, (ServerPlayer) null, p.x, p.y, p.z, 64.0,
+                new CombatFxPayload(14, p.x, p.y, p.z, this.getYRot(), color, scale, 0.0F, ticks));
     }
 
     private void sound(ServerLevel level, SoundEvent event, float volume, float pitch) {
