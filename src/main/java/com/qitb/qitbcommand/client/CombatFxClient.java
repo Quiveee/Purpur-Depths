@@ -3,11 +3,15 @@ package com.qitb.qitbcommand.client;
 import com.qitb.qitbcommand.ModItems;
 import com.qitb.qitbcommand.SabreCombat;
 import com.qitb.qitbcommand.network.CombatFxPayload;
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -17,16 +21,32 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 @OnlyIn(Dist.CLIENT)
 public class CombatFxClient {
+    public static final int VOID_CYAN = 0x22E8FF;
+    public static final int DEEP_PURPLE = 0x6A22CC;
+    public static final int RIFT_MAGENTA = 0xD84CFF;
+    public static final int ABYSS_TEAL = 0x0FA8B8;
+    public static final int CORE_FLASH = 0xC8FAFF;
+
+    private static final int MAX_EFFECTS = 160;
+    private static final int MAX_WORLD_VFX = 96;
+
     private static final List<Fx> EFFECTS = new ArrayList<>();
+    private static final List<WorldVfx> WORLD_VFX = new ArrayList<>();
+    private static Object lastLevel;
     private static int tick;
     private static final Random RANDOM = new Random();
 
@@ -40,6 +60,60 @@ public class CombatFxClient {
     private static int meterCharge;
     private static int meterCast;
     private static int meterWindow;
+
+    public static RenderType additiveColorRenderType() {
+        return FxRenderTypes.ADDITIVE_COLOR;
+    }
+
+    public static RenderType additiveEntityRenderType(ResourceLocation texture) {
+        return FxRenderTypes.additiveEntity(texture);
+    }
+
+    public static void clearWorldEffects() {
+        EFFECTS.clear();
+        WORLD_VFX.clear();
+        thrustTicks = 0;
+        castTicks = 0;
+        meterCharge = meterCast = meterWindow = 0;
+        lastLevel = null;
+    }
+
+    public static void spawnShockwaveRing(double x, double y, double z,
+                                          float startRadius, float endRadius, float ringWidth,
+                                          int outerColor, int innerColor,
+                                          float alpha, int durationTicks, boolean dualPulse) {
+        addWorldVfx(WorldVfx.shockwave(x, y, z, startRadius, endRadius, ringWidth,
+                outerColor, innerColor, alpha, durationTicks, dualPulse));
+    }
+
+    public static void spawnRiftPillar(double x, double y, double z,
+                                       float baseRadius, float topRadius, float height,
+                                       int baseColor, int tipColor,
+                                       float alpha, int durationTicks) {
+        addWorldVfx(WorldVfx.pillar(x, y, z, baseRadius, topRadius, height,
+                baseColor, tipColor, alpha, durationTicks));
+    }
+
+    public static void spawnGlowHalo(double x, double y, double z,
+                                     float startSize, float endSize,
+                                     int coreColor, int edgeColor,
+                                     float alpha, int durationTicks) {
+        addWorldVfx(WorldVfx.halo(x, y, z, startSize, endSize,
+                coreColor, edgeColor, alpha, durationTicks));
+    }
+
+    private static void addWorldVfx(WorldVfx vfx) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        if (mc.level != lastLevel) {
+            clearWorldEffects();
+            lastLevel = mc.level;
+        }
+        while (WORLD_VFX.size() >= MAX_WORLD_VFX) {
+            WORLD_VFX.remove(0);
+        }
+        WORLD_VFX.add(vfx);
+    }
 
     public static void handle(CombatFxPayload payload) {
         if (payload.fxType() == 8) { // charge meter and combo state
@@ -58,6 +132,9 @@ public class CombatFxClient {
             thrustLength = Math.max(1, payload.durationTicks());
             thrustTicks = thrustLength;
             return;
+        }
+        while (EFFECTS.size() >= MAX_EFFECTS) {
+            EFFECTS.remove(0);
         }
         EFFECTS.add(new Fx(payload));
     }
@@ -111,22 +188,31 @@ public class CombatFxClient {
         gui.fill(left, top + 10, left + remaining, top + 11, 0xC09B4DFF);
     }
 
+    @SubscribeEvent
+    public static void onLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel().isClientSide()) {
+            clearWorldEffects();
+        }
+    }
+
     /** Types 3 and up age in game ticks, so their timing does not depend on the frame rate. */
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
-            EFFECTS.clear();
-            thrustTicks = 0;
-            castTicks = 0;
-            meterCharge = meterCast = meterWindow = 0;
+            clearWorldEffects();
             return;
+        }
+        if (mc.level != lastLevel) {
+            clearWorldEffects();
+            lastLevel = mc.level;
         }
         if (mc.isPaused()) return;
         if (thrustTicks > 0) thrustTicks--;
         if (castTicks > 0) castTicks--;
         if (meterWindow > 0) meterWindow--;
         EFFECTS.removeIf(fx -> fx.fxType >= 3 && ++fx.age > fx.duration);
+        WORLD_VFX.removeIf(vfx -> ++vfx.age > vfx.duration);
     }
 
     @SubscribeEvent
@@ -134,69 +220,81 @@ public class CombatFxClient {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
+        if (mc.level != lastLevel) {
+            clearWorldEffects();
+            lastLevel = mc.level;
+            return;
+        }
         tick++;
 
         Vec3 cam = event.getCamera().getPosition();
+        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
         pose.translate(-cam.x, -cam.y, -cam.z);
         Matrix4f mat = pose.last().pose();
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableCull();
-        RenderSystem.depthMask(false);
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        if (!EFFECTS.isEmpty()) {
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.disableCull();
+            RenderSystem.depthMask(false);
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-        boolean drew = false;
-        Iterator<Fx> it = EFFECTS.iterator();
-        while (it.hasNext()) {
-            Fx fx = it.next();
-            if (fx.fxType < 3) {
-                fx.age++;
-                if (fx.age > fx.duration) {
-                    it.remove();
-                    continue;
+            BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            boolean drew = false;
+            Iterator<Fx> it = EFFECTS.iterator();
+            while (it.hasNext()) {
+                Fx fx = it.next();
+                if (fx.fxType < 3) {
+                    fx.age++;
+                    if (fx.age > fx.duration) {
+                        it.remove();
+                        continue;
+                    }
+                }
+                float life = 1.0f - (float) fx.age / (float) fx.duration;
+                switch (fx.fxType) {
+                    case 0 -> {
+                        renderSlashArc(buf, mat, fx, life);
+                        drew = true;
+                    }
+                    case 1 -> {
+                        renderShockwave(buf, mat, fx, life);
+                        drew = true;
+                    }
+                    case 3, 9, 10 -> {
+                        renderRiftWave(buf, mat, fx, partial);
+                        drew = true;
+                    }
+                    case 4 -> {
+                        renderSabreCut(buf, mat, fx, partial);
+                        drew = true;
+                    }
+                    case 5 -> {
+                        renderImplosion(buf, mat, fx, partial);
+                        drew = true;
+                    }
+                    case 7 -> {
+                        renderDashStreak(buf, mat, fx, partial);
+                        drew = true;
+                    }
                 }
             }
-            float life = 1.0f - (float) fx.age / (float) fx.duration;
-            float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
-            switch (fx.fxType) {
-                case 0 -> {
-                    renderSlashArc(buf, mat, fx, life);
-                    drew = true;
-                }
-                case 1 -> {
-                    renderShockwave(buf, mat, fx, life);
-                    drew = true;
-                }
-                case 3, 9, 10 -> {
-                    renderRiftWave(buf, mat, fx, partial);
-                    drew = true;
-                }
-                case 4 -> {
-                    renderSabreCut(buf, mat, fx, partial);
-                    drew = true;
-                }
-                case 5 -> {
-                    renderImplosion(buf, mat, fx, partial);
-                    drew = true;
-                }
-                case 7 -> {
-                    renderDashStreak(buf, mat, fx, partial);
-                    drew = true;
-                }
+            if (drew) {
+                MeshData mesh = buf.build();
+                if (mesh != null) BufferUploader.drawWithShader(mesh);
             }
-        }
-        if (drew) {
-            MeshData mesh = buf.build();
-            if (mesh != null) BufferUploader.drawWithShader(mesh);
+
+            RenderSystem.depthMask(true);
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
         }
 
-        RenderSystem.depthMask(true);
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
+        if (!WORLD_VFX.isEmpty()) {
+            renderWorldVfxBatch(mc, event.getCamera().rotation(), mat, partial);
+        }
+
         pose.popPose();
     }
 
@@ -428,6 +526,362 @@ public class CombatFxClient {
         buf.addVertex(mat, (float) x2, (float) y2, (float) z2).setColor(r, g, b, a);
         buf.addVertex(mat, (float) x3, (float) y3, (float) z3).setColor(r, g, b, a);
         buf.addVertex(mat, (float) x4, (float) y4, (float) z4).setColor(r, g, b, a);
+    }
+
+    // ---- Shared Additive World VFX (RenderType-backed) ----
+
+    private static void renderWorldVfxBatch(Minecraft mc, Quaternionf camRot, Matrix4f mat, float partial) {
+        MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
+        VertexConsumer vc = bufferSource.getBuffer(FxRenderTypes.ADDITIVE_COLOR);
+        Vector3f right = new Vector3f(1.0F, 0.0F, 0.0F).rotate(camRot);
+        Vector3f up = new Vector3f(0.0F, 1.0F, 0.0F).rotate(camRot);
+
+        for (WorldVfx vfx : WORLD_VFX) {
+            float t = Mth.clamp((vfx.age + partial) / vfx.duration, 0.0F, 1.0F);
+            switch (vfx.kind) {
+                case SHOCKWAVE -> renderWorldShockwave(vc, mat, vfx, t);
+                case PILLAR -> renderWorldPillar(vc, mat, vfx, t);
+                case HALO -> renderWorldHalo(vc, mat, vfx, t, right, up);
+            }
+        }
+        bufferSource.endBatch(FxRenderTypes.ADDITIVE_COLOR);
+    }
+
+    private static void renderWorldShockwave(VertexConsumer vc, Matrix4f mat, WorldVfx vfx, float t) {
+        float inv = 1.0F - t;
+        float eased = 1.0F - inv * inv * inv;
+        float env = t < 0.14F ? (t / 0.14F) : (1.0F - (t - 0.14F) / 0.86F);
+        float alpha = vfx.alpha * env * env;
+        if (alpha <= 0.004F) return;
+
+        float radius = Mth.lerp(eased, vfx.sizeA, vfx.sizeB);
+        float width = vfx.sizeC * (1.0F - 0.35F * t);
+        float innerR = Math.max(0.02F, radius - width);
+
+        // Primary expanding ring: soft trailing inner wash + bright outer leading crest
+        drawHorizontalShockRing(vc, mat, vfx.x, vfx.y, vfx.z, innerR, radius,
+                vfx.colorB, vfx.colorA, alpha * 0.25F, alpha, 28);
+        drawHorizontalShockRing(vc, mat, vfx.x, vfx.y, vfx.z, radius, radius + width * 0.26F,
+                vfx.colorA, CORE_FLASH, alpha * 0.95F, 0.0F, 28);
+        // Subtle vertical skirt so shockwaves remain striking at shallow eye-level angles
+        drawVerticalTaperedPillar(vc, mat, vfx.x, vfx.y, vfx.z,
+                radius, radius + width * 0.15F, 0.42F + 0.35F * inv,
+                vfx.colorA, vfx.colorB, alpha * 0.48F, 0.0F, 24);
+
+        if (vfx.dualPulse && t > 0.10F) {
+            float t2 = Mth.clamp((t - 0.10F) / 0.90F, 0.0F, 1.0F);
+            float inv2 = 1.0F - t2;
+            float eased2 = 1.0F - inv2 * inv2 * inv2;
+            float env2 = t2 < 0.16F ? (t2 / 0.16F) : (1.0F - (t2 - 0.16F) / 0.84F);
+            float alpha2 = vfx.alpha * 0.72F * env2 * env2;
+            if (alpha2 > 0.004F) {
+                float r2 = Mth.lerp(eased2, vfx.sizeA * 0.82F, vfx.sizeB * 0.86F);
+                float w2 = vfx.sizeC * 0.78F * (1.0F - 0.3F * t2);
+                drawHorizontalShockRing(vc, mat, vfx.x, vfx.y + 0.09, vfx.z,
+                        Math.max(0.02F, r2 - w2), r2,
+                        vfx.colorA, vfx.colorB, 0.0F, alpha2, 24);
+                drawHorizontalShockRing(vc, mat, vfx.x, vfx.y + 0.09, vfx.z,
+                        r2, r2 + w2 * 0.22F,
+                        vfx.colorB, vfx.colorA, alpha2 * 0.85F, 0.0F, 24);
+            }
+        }
+    }
+
+    private static void renderWorldPillar(VertexConsumer vc, Matrix4f mat, WorldVfx vfx, float t) {
+        float env = t < 0.12F ? (t / 0.12F) : (1.0F - (t - 0.12F) / 0.88F);
+        float alpha = vfx.alpha * env;
+        if (alpha <= 0.004F) return;
+
+        float rise = 1.0F - (1.0F - Math.min(1.0F, t * 2.2F)) * (1.0F - Math.min(1.0F, t * 2.2F));
+        float shrink = 1.0F - 0.55F * t * t;
+        float baseR = vfx.sizeA * shrink;
+        float topR = vfx.sizeB * (0.75F + 0.35F * t);
+        float height = vfx.sizeC * (0.35F + 0.65F * rise);
+
+        // Outer translucent void sheath
+        drawVerticalTaperedPillar(vc, mat, vfx.x, vfx.y, vfx.z,
+                baseR, topR * 1.45F, height,
+                vfx.colorA, vfx.colorB, alpha * 0.52F, 0.0F, 12);
+        // Tight high-energy core beam
+        drawVerticalTaperedPillar(vc, mat, vfx.x, vfx.y, vfx.z,
+                baseR * 0.48F, topR * 0.52F, height * 0.92F,
+                CORE_FLASH, vfx.colorA, alpha * 0.88F, 0.0F, 8);
+
+        // Four slowly twisting vertical energy vane ribbons
+        float spin = t * 1.45F;
+        for (int i = 0; i < 4; i++) {
+            float ang = spin + i * (float) (Math.PI * 0.5);
+            float dx = Mth.cos(ang);
+            float dz = Mth.sin(ang);
+            float x0 = (float) vfx.x;
+            float z0 = (float) vfx.z;
+            float y0 = (float) vfx.y;
+            float y1 = (float) (vfx.y + height * 0.95F);
+            float wBase = baseR * 1.25F;
+            float wTop = topR * 0.60F;
+
+            addColoredQuad(vc, mat,
+                    x0, y0, z0,
+                    x0 + dx * wBase, y0, z0 + dz * wBase,
+                    x0 + dx * wTop, y1, z0 + dz * wTop,
+                    x0, y1, z0,
+                    CORE_FLASH, alpha * 0.55F, vfx.colorA, alpha * 0.16F,
+                    vfx.colorB, 0.0F, vfx.colorA, 0.0F);
+        }
+    }
+
+    private static void renderWorldHalo(VertexConsumer vc, Matrix4f mat, WorldVfx vfx, float t,
+                                        Vector3f right, Vector3f up) {
+        float inv = 1.0F - t;
+        float eased = 1.0F - inv * inv;
+        float env = t < 0.18F ? (t / 0.18F) : inv;
+        float alpha = vfx.alpha * env * env;
+        if (alpha <= 0.004F) return;
+
+        float size = Mth.lerp(eased, vfx.sizeA, vfx.sizeB);
+        drawBillboardGlow(vc, mat, (float) vfx.x, (float) vfx.y, (float) vfx.z,
+                right, up, size, vfx.colorA, vfx.colorB, alpha, 18);
+        // Inner hot core flash
+        drawBillboardGlow(vc, mat, (float) vfx.x, (float) vfx.y, (float) vfx.z,
+                right, up, size * 0.42F, CORE_FLASH, vfx.colorA, Math.min(1.0F, alpha * 1.2F), 14);
+    }
+
+    /** Horizontal additive/gradient ring on the XZ plane centered at (cx, cy, cz). */
+    public static void drawHorizontalShockRing(VertexConsumer vc, Matrix4f mat,
+                                               double cx, double cy, double cz,
+                                               float innerR, float outerR,
+                                               int innerColor, int outerColor,
+                                               float innerAlpha, float outerAlpha,
+                                               int segments) {
+        if (outerR <= innerR || (innerAlpha <= 0.001F && outerAlpha <= 0.001F)) return;
+        float y = (float) cy;
+        float fx = (float) cx;
+        float fz = (float) cz;
+        for (int i = 0; i < segments; i++) {
+            float a0 = (float) (Math.PI * 2.0) * i / segments;
+            float a1 = (float) (Math.PI * 2.0) * (i + 1) / segments;
+            float c0 = Mth.cos(a0), s0 = Mth.sin(a0);
+            float c1 = Mth.cos(a1), s1 = Mth.sin(a1);
+            addColoredQuad(vc, mat,
+                    fx + c0 * innerR, y, fz + s0 * innerR,
+                    fx + c0 * outerR, y, fz + s0 * outerR,
+                    fx + c1 * outerR, y, fz + s1 * outerR,
+                    fx + c1 * innerR, y, fz + s1 * innerR,
+                    innerColor, innerAlpha, outerColor, outerAlpha,
+                    outerColor, outerAlpha, innerColor, innerAlpha);
+        }
+    }
+
+    /** Vertical tapered translucent/additive cylinder sheath rising from (cx, cy, cz). */
+    public static void drawVerticalTaperedPillar(VertexConsumer vc, Matrix4f mat,
+                                                 double cx, double cy, double cz,
+                                                 float baseRadius, float topRadius, float height,
+                                                 int baseColor, int topColor,
+                                                 float baseAlpha, float topAlpha,
+                                                 int segments) {
+        if (height <= 0.01F || (baseAlpha <= 0.001F && topAlpha <= 0.001F)) return;
+        float fx = (float) cx;
+        float y0 = (float) cy;
+        float y1 = (float) (cy + height);
+        float fz = (float) cz;
+        for (int i = 0; i < segments; i++) {
+            float a0 = (float) (Math.PI * 2.0) * i / segments;
+            float a1 = (float) (Math.PI * 2.0) * (i + 1) / segments;
+            float c0 = Mth.cos(a0), s0 = Mth.sin(a0);
+            float c1 = Mth.cos(a1), s1 = Mth.sin(a1);
+            addColoredQuad(vc, mat,
+                    fx + c0 * baseRadius, y0, fz + s0 * baseRadius,
+                    fx + c1 * baseRadius, y0, fz + s1 * baseRadius,
+                    fx + c1 * topRadius, y1, fz + s1 * topRadius,
+                    fx + c0 * topRadius, y1, fz + s0 * topRadius,
+                    baseColor, baseAlpha, baseColor, baseAlpha,
+                    topColor, topAlpha, topColor, topAlpha);
+        }
+    }
+
+    /** Camera-aligned glow disc in a pose stack already rotated with cameraOrientation(). */
+    public static void drawBillboardGlow(VertexConsumer vc, Matrix4f mat,
+                                         float cx, float cy, float cz,
+                                         float radius, int coreColor, int edgeColor,
+                                         float alpha, int segments) {
+        if (radius <= 0.005F || alpha <= 0.001F) return;
+        for (int i = 0; i < segments; i++) {
+            float a0 = (float) (Math.PI * 2.0) * i / segments;
+            float a1 = (float) (Math.PI * 2.0) * (i + 1) / segments;
+            float x0 = cx + Mth.cos(a0) * radius;
+            float y0 = cy + Mth.sin(a0) * radius;
+            float x1 = cx + Mth.cos(a1) * radius;
+            float y1 = cy + Mth.sin(a1) * radius;
+            addColoredQuad(vc, mat,
+                    cx, cy, cz,
+                    x0, y0, cz,
+                    x1, y1, cz,
+                    cx, cy, cz,
+                    coreColor, alpha, edgeColor, 0.0F,
+                    edgeColor, 0.0F, coreColor, alpha);
+        }
+    }
+
+    /** World-space camera-facing glow disc aligned using explicit camera right/up basis vectors. */
+    public static void drawBillboardGlow(VertexConsumer vc, Matrix4f mat,
+                                         float cx, float cy, float cz,
+                                         Vector3f right, Vector3f up,
+                                         float radius, int coreColor, int edgeColor,
+                                         float alpha, int segments) {
+        if (radius <= 0.005F || alpha <= 0.001F) return;
+        for (int i = 0; i < segments; i++) {
+            float a0 = (float) (Math.PI * 2.0) * i / segments;
+            float a1 = (float) (Math.PI * 2.0) * (i + 1) / segments;
+            float c0 = Mth.cos(a0) * radius, s0 = Mth.sin(a0) * radius;
+            float c1 = Mth.cos(a1) * radius, s1 = Mth.sin(a1) * radius;
+            float x0 = cx + right.x * c0 + up.x * s0;
+            float y0 = cy + right.y * c0 + up.y * s0;
+            float z0 = cz + right.z * c0 + up.z * s0;
+            float x1 = cx + right.x * c1 + up.x * s1;
+            float y1 = cy + right.y * c1 + up.y * s1;
+            float z1 = cz + right.z * c1 + up.z * s1;
+            addColoredQuad(vc, mat,
+                    cx, cy, cz,
+                    x0, y0, z0,
+                    x1, y1, z1,
+                    cx, cy, cz,
+                    coreColor, alpha, edgeColor, 0.0F,
+                    edgeColor, 0.0F, coreColor, alpha);
+        }
+    }
+
+    private static void addColoredQuad(VertexConsumer vc, Matrix4f mat,
+                                       float x0, float y0, float z0,
+                                       float x1, float y1, float z1,
+                                       float x2, float y2, float z2,
+                                       float x3, float y3, float z3,
+                                       int c0, float a0, int c1, float a1,
+                                       int c2, float a2, int c3, float a3) {
+        putColorVertex(vc, mat, x0, y0, z0, c0, a0);
+        putColorVertex(vc, mat, x1, y1, z1, c1, a1);
+        putColorVertex(vc, mat, x2, y2, z2, c2, a2);
+        putColorVertex(vc, mat, x3, y3, z3, c3, a3);
+    }
+
+    private static void putColorVertex(VertexConsumer vc, Matrix4f mat,
+                                       float x, float y, float z, int color, float alpha) {
+        vc.addVertex(mat, x, y, z).setColor(
+                ((color >> 16) & 255) / 255.0F,
+                ((color >> 8) & 255) / 255.0F,
+                (color & 255) / 255.0F,
+                Mth.clamp(alpha, 0.0F, 1.0F));
+    }
+
+    private enum WorldVfxKind {
+        SHOCKWAVE,
+        PILLAR,
+        HALO
+    }
+
+    private static final class WorldVfx {
+        final WorldVfxKind kind;
+        final double x, y, z;
+        final float sizeA, sizeB, sizeC;
+        final int colorA, colorB;
+        final float alpha;
+        final int duration;
+        final boolean dualPulse;
+        int age;
+
+        private WorldVfx(WorldVfxKind kind, double x, double y, double z,
+                         float sizeA, float sizeB, float sizeC,
+                         int colorA, int colorB, float alpha, int duration, boolean dualPulse) {
+            this.kind = kind;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.sizeA = sizeA;
+            this.sizeB = sizeB;
+            this.sizeC = sizeC;
+            this.colorA = colorA;
+            this.colorB = colorB;
+            this.alpha = Mth.clamp(alpha, 0.0F, 1.0F);
+            this.duration = Math.max(1, duration);
+            this.dualPulse = dualPulse;
+            this.age = 0;
+        }
+
+        static WorldVfx shockwave(double x, double y, double z,
+                                  float startRadius, float endRadius, float width,
+                                  int outerColor, int innerColor,
+                                  float alpha, int duration, boolean dualPulse) {
+            return new WorldVfx(WorldVfxKind.SHOCKWAVE, x, y, z,
+                    startRadius, endRadius, width, outerColor, innerColor, alpha, duration, dualPulse);
+        }
+
+        static WorldVfx pillar(double x, double y, double z,
+                               float baseRadius, float topRadius, float height,
+                               int baseColor, int tipColor, float alpha, int duration) {
+            return new WorldVfx(WorldVfxKind.PILLAR, x, y, z,
+                    baseRadius, topRadius, height, baseColor, tipColor, alpha, duration, false);
+        }
+
+        static WorldVfx halo(double x, double y, double z,
+                             float startSize, float endSize,
+                             int coreColor, int edgeColor, float alpha, int duration) {
+            return new WorldVfx(WorldVfxKind.HALO, x, y, z,
+                    startSize, endSize, 0.0F, coreColor, edgeColor, alpha, duration, false);
+        }
+    }
+
+    private static final class FxRenderTypes extends RenderType {
+        private static final TransparencyStateShard ADDITIVE_ALPHA_TRANSPARENCY =
+                new TransparencyStateShard("qitb_additive_alpha", () -> {
+                    RenderSystem.enableBlend();
+                    RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
+                }, () -> {
+                    RenderSystem.disableBlend();
+                    RenderSystem.defaultBlendFunc();
+                });
+
+        private static final RenderType ADDITIVE_COLOR = create(
+                "qitb_additive_color",
+                DefaultVertexFormat.POSITION_COLOR,
+                VertexFormat.Mode.QUADS,
+                1536,
+                false,
+                false,
+                CompositeState.builder()
+                        .setShaderState(POSITION_COLOR_SHADER)
+                        .setTransparencyState(ADDITIVE_ALPHA_TRANSPARENCY)
+                        .setCullState(NO_CULL)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .setDepthTestState(LEQUAL_DEPTH_TEST)
+                        .setTextureState(NO_TEXTURE)
+                        .createCompositeState(false)
+        );
+
+        private static final Map<ResourceLocation, RenderType> ADDITIVE_ENTITY_CACHE = new HashMap<>();
+
+        static RenderType additiveEntity(ResourceLocation texture) {
+            return ADDITIVE_ENTITY_CACHE.computeIfAbsent(texture, tex -> create(
+                    "qitb_additive_entity",
+                    DefaultVertexFormat.NEW_ENTITY,
+                    VertexFormat.Mode.QUADS,
+                    1536,
+                    false,
+                    false,
+                    CompositeState.builder()
+                            .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER)
+                            .setTextureState(new TextureStateShard(tex, false, false))
+                            .setTransparencyState(ADDITIVE_ALPHA_TRANSPARENCY)
+                            .setCullState(NO_CULL)
+                            .setWriteMaskState(COLOR_WRITE)
+                            .setDepthTestState(LEQUAL_DEPTH_TEST)
+                            .setOverlayState(OVERLAY)
+                            .createCompositeState(false)
+            ));
+        }
+
+        private FxRenderTypes(String name, VertexFormat format, VertexFormat.Mode mode, int bufferSize,
+                              boolean affectsCrumbling, boolean sortOnUpload, Runnable setupState, Runnable clearState) {
+            super(name, format, mode, bufferSize, affectsCrumbling, sortOnUpload, setupState, clearState);
+        }
     }
 
     private static final class Fx {

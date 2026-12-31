@@ -184,44 +184,75 @@ public class RiftKrakenModel extends HierarchicalModel<RiftKrakenEntity> {
 
         float speed = enraged ? 0.22F : 0.12F;
 
-        // Breathing mantle & gentle body sway
-        this.body.y = 6.0F + Mth.sin(ageInTicks * 0.09F) * 1.4F;
+        // Reset dynamic channels so state transitions never retain stale offsets
         this.body.xRot = 0.0F;
+        this.body.yRot = 0.0F;
         this.body.zRot = 0.0F;
+        this.mantle.xScale = 1.0F;
+        this.mantle.yScale = 1.0F;
+        this.mantle.zScale = 1.0F;
+        for (int i = 0; i < 8; i++) {
+            this.tentacleMid[i].zRot = 0.0F;
+            this.tentacleTip[i].zRot = 0.0F;
+        }
+
+        // Layered organic breathing bob, gentle figure-8 sway & volume-preserving mantle pulse
+        float breathRate = exposed ? 0.24F : (enraged ? 0.15F : (shrouded ? 0.075F : 0.095F));
+        float breath = Mth.sin(ageInTicks * breathRate) * 0.72F
+                + Mth.sin(ageInTicks * breathRate * 0.52F + 1.1F) * 0.28F;
+        float bobAmp = exposed ? 0.9F : (enraged ? 1.8F : 1.35F);
+        this.body.y = 6.0F + breath * bobAmp;
+        this.body.zRot = Mth.sin(ageInTicks * 0.055F) * (enraged ? 0.065F : 0.038F);
+
+        float pulseAmp = exposed ? 0.044F : (enraged ? 0.038F : (shrouded ? 0.018F : 0.026F));
+        this.mantle.xScale = 1.0F + breath * pulseAmp;
+        this.mantle.zScale = 1.0F + breath * pulseAmp;
+        this.mantle.yScale = 1.0F - breath * (pulseAmp * 0.52F);
 
         float headYawRad = Mth.clamp(netHeadYaw, -40.0F, 40.0F) * ((float) Math.PI / 180.0F) * 0.45F;
-        this.mantle.yRot = headYawRad;
-        this.mantle.xRot = Mth.sin(ageInTicks * 0.08F) * 0.05F;
-        this.mantle.zRot = Mth.cos(ageInTicks * 0.06F) * 0.04F;
+        this.mantle.yRot = headYawRad + Mth.sin(ageInTicks * 0.07F) * (enraged ? 0.06F : 0.03F);
+        this.mantle.xRot = Mth.sin(ageInTicks * 0.08F) * 0.055F + breath * 0.03F;
+        this.mantle.zRot = Mth.cos(ageInTicks * 0.06F) * 0.045F;
 
-        // Lateral wing-fin swimming undulation
-        float finBeat = exposed ? 0.12F : (enraged ? 0.45F : 0.28F);
-        this.leftFin.yRot = -0.30F + Mth.sin(ageInTicks * speed * 1.3F) * finBeat;
-        this.rightFin.yRot = 0.30F - Mth.sin(ageInTicks * speed * 1.3F) * finBeat;
+        // Lateral wing-fin swimming undulation with lagged feathering roll
+        float finBeat = exposed ? 0.14F : (enraged ? 0.48F : 0.30F);
+        float finPhase = ageInTicks * speed * 1.28F;
+        this.leftFin.yRot = -0.30F + Mth.sin(finPhase) * finBeat;
+        this.rightFin.yRot = 0.30F - Mth.sin(finPhase + 0.25F) * finBeat;
+        this.leftFin.zRot = -0.25F + Mth.cos(finPhase - 0.55F) * (finBeat * 0.36F);
+        this.rightFin.zRot = 0.25F - Mth.cos(finPhase - 0.30F) * (finBeat * 0.36F);
 
-        // Beak mandible flare
+        // Beak mandible flare with staggered organic chitter
         float jawOpen = 0.32F + Mth.sin(ageInTicks * 0.14F) * 0.08F;
+        float jawJitter = 0.04F;
         if (atkType == RiftKrakenEntity.ATTACK_PULL || atkType == RiftKrakenEntity.ATTACK_MAELSTROM) {
-            jawOpen = 0.95F + Mth.sin(ageInTicks * 0.55F) * 0.18F;
-        } else if (atkType == RiftKrakenEntity.ATTACK_BARRAGE) {
-            jawOpen = 0.72F + Mth.sin(ageInTicks * 0.65F) * 0.22F;
+            jawOpen = 0.98F + Mth.sin(ageInTicks * 0.55F) * 0.20F;
+            jawJitter = 0.09F;
+        } else if (atkType == RiftKrakenEntity.ATTACK_BARRAGE || atkType == RiftKrakenEntity.ATTACK_SUMMON) {
+            jawOpen = 0.76F + Mth.sin(ageInTicks * 0.65F) * 0.22F;
+            jawJitter = 0.08F;
         } else if (exposed) {
-            jawOpen = 0.80F;
+            jawOpen = 0.82F;
+            jawJitter = 0.06F;
         }
         for (int i = 0; i < 4; i++) {
-            this.mandibles[i].xRot = jawOpen;
+            this.mandibles[i].xRot = jawOpen + Mth.sin(ageInTicks * 0.28F + i * 0.85F) * jawJitter;
         }
 
         // Exposed / Staggered posture
         if (exposed) {
-            this.mantle.xRot = 0.28F + Mth.sin(ageInTicks * 0.55F) * 0.06F;
-            this.body.zRot = Mth.sin(ageInTicks * 0.35F) * 0.08F;
+            this.mantle.xRot = 0.32F + Mth.sin(ageInTicks * 0.55F) * 0.08F;
+            this.body.xRot = 0.10F + Mth.cos(ageInTicks * 0.42F) * 0.04F;
+            this.body.zRot = Mth.sin(ageInTicks * 0.38F) * 0.11F;
             for (int i = 0; i < 8; i++) {
-                float quiver = Mth.sin(ageInTicks * 0.65F + i * 1.3F) * 0.12F;
+                float p = ageInTicks * 0.62F + i * 1.18F;
+                float quiver = Mth.sin(p) * 0.11F + Mth.sin(p * 1.73F + i) * 0.05F;
                 this.tentacleUpper[i].xRot = 1.05F + quiver;
-                this.tentacleMid[i].xRot = 0.35F + quiver * 0.8F;
-                this.tentacleTip[i].xRot = 0.22F;
-                this.tentacleUpper[i].zRot = 0.0F;
+                this.tentacleMid[i].xRot = 0.34F + Mth.sin(p - 0.7F) * 0.12F;
+                this.tentacleTip[i].xRot = 0.22F + Mth.sin(p - 1.3F) * 0.15F;
+                this.tentacleUpper[i].zRot = Mth.cos(p * 0.7F) * 0.09F;
+                this.tentacleMid[i].zRot = Mth.sin(p * 0.9F) * 0.10F;
+                this.tentacleTip[i].zRot = Mth.cos(p * 1.1F) * 0.12F;
             }
             return;
         }
@@ -229,85 +260,145 @@ public class RiftKrakenModel extends HierarchicalModel<RiftKrakenEntity> {
         // Ink Shroud cocoon curl
         if (shrouded && atkType == RiftKrakenEntity.ATTACK_NONE) {
             for (int i = 0; i < 8; i++) {
-                float phase = ageInTicks * 0.16F + i * 0.78F;
-                this.tentacleUpper[i].xRot = 0.08F + Mth.sin(phase) * 0.10F;
-                this.tentacleMid[i].xRot = -0.58F + Mth.cos(phase) * 0.12F;
-                this.tentacleTip[i].xRot = -0.72F;
-                this.tentacleUpper[i].zRot = Mth.sin(phase * 0.6F) * 0.08F;
+                float phase = ageInTicks * 0.15F + i * 0.88F + (i % 2) * 0.35F;
+                float harmonic = Mth.sin(phase * 1.85F - i * 0.5F);
+                this.tentacleUpper[i].xRot = 0.08F + Mth.sin(phase) * 0.09F + harmonic * 0.03F;
+                this.tentacleMid[i].xRot = -0.58F + Mth.cos(phase - 0.5F) * 0.12F;
+                this.tentacleTip[i].xRot = -0.72F + Mth.sin(phase - 1.1F) * 0.11F;
+                this.tentacleUpper[i].zRot = Mth.sin(phase * 0.62F) * 0.09F;
+                this.tentacleMid[i].zRot = Mth.cos(phase * 0.71F) * 0.08F;
             }
             return;
         }
 
-        // Attack-specific choreography
+        // Attack-specific choreography with stronger recoil/sway & staggered multi-wave motion
         switch (atkType) {
             case RiftKrakenEntity.ATTACK_LASH -> {
                 float swing = Mth.sin((atkAnim / 28.0F) * (float) Math.PI);
-                this.mantle.xRot = -0.22F * swing;
+                this.mantle.xRot = -0.34F * swing + Mth.sin(ageInTicks * 0.32F) * 0.05F;
+                this.body.xRot = 0.14F * swing;
+                this.body.zRot = Mth.sin(ageInTicks * 0.28F) * 0.11F;
+                this.mantle.yScale += 0.04F * swing;
                 for (int i = 0; i < 8; i++) {
-                    float alt = (i % 2 == 0) ? 1.0F : 0.78F;
-                    this.tentacleUpper[i].xRot = 0.35F + swing * 1.25F * alt;
-                    this.tentacleMid[i].xRot = 0.15F - swing * 0.45F;
-                    this.tentacleTip[i].xRot = 0.25F - swing * 0.55F;
-                    this.tentacleUpper[i].zRot = Mth.sin(ageInTicks * 0.45F + i) * 0.22F;
+                    float delay = (i % 2 == 0) ? 0.0F : 0.45F;
+                    float localSwing = Mth.clamp(Mth.sin((atkAnim / 28.0F) * (float) Math.PI + delay), 0.0F, 1.0F);
+                    float wave = ageInTicks * 0.44F + i * 0.96F;
+                    float alt = (i % 2 == 0) ? 1.05F : 0.80F;
+                    this.tentacleUpper[i].xRot = 0.32F + localSwing * 1.32F * alt;
+                    this.tentacleMid[i].xRot = 0.16F - localSwing * 0.48F + Mth.sin(wave - 0.7F) * 0.16F;
+                    this.tentacleTip[i].xRot = 0.24F - localSwing * 0.58F + Mth.sin(wave - 1.4F) * 0.22F;
+                    this.tentacleUpper[i].zRot = Mth.sin(wave * 0.85F) * 0.26F;
+                    this.tentacleMid[i].zRot = Mth.cos(wave * 0.92F - 0.6F) * 0.22F;
+                    this.tentacleTip[i].zRot = Mth.sin(wave - 1.2F) * 0.24F;
                 }
             }
             case RiftKrakenEntity.ATTACK_PULL -> {
-                this.body.xRot = 0.16F;
+                float suctionPulse = Mth.sin(ageInTicks * 0.38F);
+                this.body.xRot = 0.24F + suctionPulse * 0.06F;
+                this.body.zRot = Mth.sin(ageInTicks * 0.19F) * 0.09F;
+                this.mantle.xRot = -0.14F - suctionPulse * 0.07F;
+                this.mantle.xScale += 0.04F * suctionPulse;
+                this.mantle.zScale += 0.04F * suctionPulse;
                 for (int i = 0; i < 8; i++) {
-                    float phase = ageInTicks * 0.4F + i * 0.6F;
-                    this.tentacleUpper[i].xRot = 1.22F + Mth.sin(phase) * 0.15F;
-                    this.tentacleMid[i].xRot = -0.22F + Mth.cos(phase) * 0.15F;
-                    this.tentacleTip[i].xRot = -0.35F;
-                    this.tentacleUpper[i].zRot = 0.0F;
+                    float phase = ageInTicks * 0.38F + i * 0.82F + (i % 2) * 0.36F;
+                    float harm = Mth.sin(phase * 1.75F - i * 0.4F);
+                    this.tentacleUpper[i].xRot = 1.24F + Mth.sin(phase) * 0.16F + harm * 0.06F;
+                    this.tentacleMid[i].xRot = -0.24F + Mth.cos(phase - 0.65F) * 0.18F;
+                    this.tentacleTip[i].xRot = -0.38F + Mth.sin(phase - 1.35F) * 0.18F;
+                    this.tentacleUpper[i].zRot = Mth.sin(phase * 0.68F) * 0.12F;
+                    this.tentacleMid[i].zRot = Mth.cos(phase * 0.78F) * 0.14F;
                 }
             }
             case RiftKrakenEntity.ATTACK_MAELSTROM -> {
-                this.body.yRot = Mth.sin(ageInTicks * 0.22F) * 0.25F;
+                this.body.yRot = Mth.sin(ageInTicks * 0.24F) * 0.38F;
+                this.body.zRot = Mth.cos(ageInTicks * 0.24F) * 0.12F;
+                this.mantle.xRot = -0.16F + Mth.sin(ageInTicks * 0.34F) * 0.10F;
                 for (int i = 0; i < 8; i++) {
-                    float swirl = ageInTicks * 0.32F + i * 0.785F;
-                    this.tentacleUpper[i].xRot = 0.92F + Mth.sin(swirl) * 0.25F;
-                    this.tentacleMid[i].xRot = 0.28F + Mth.cos(swirl) * 0.22F;
-                    this.tentacleTip[i].xRot = 0.45F;
-                    this.tentacleUpper[i].zRot = 0.38F + Mth.sin(swirl) * 0.22F;
+                    float swirl = ageInTicks * 0.34F + i * 0.785F;
+                    float secondary = Mth.sin(swirl * 1.65F + i * 0.6F);
+                    this.tentacleUpper[i].xRot = 0.90F + Mth.sin(swirl) * 0.26F + secondary * 0.08F;
+                    this.tentacleMid[i].xRot = 0.28F + Mth.cos(swirl - 0.6F) * 0.24F;
+                    this.tentacleTip[i].xRot = 0.42F + Mth.sin(swirl - 1.3F) * 0.28F;
+                    this.tentacleUpper[i].zRot = 0.42F + Mth.sin(swirl) * 0.26F;
+                    this.tentacleMid[i].zRot = 0.18F + Mth.cos(swirl - 0.55F) * 0.24F;
+                    this.tentacleTip[i].zRot = Mth.sin(swirl - 1.15F) * 0.28F;
                 }
             }
             case RiftKrakenEntity.ATTACK_SLAM -> {
                 float slamRatio = atkAnim / 40.0F;
                 boolean windup = atkAnim > 18;
-                this.mantle.xRot = windup ? -0.35F : 0.30F;
+                if (windup) {
+                    this.mantle.xRot = -0.46F + Mth.sin(ageInTicks * 0.45F) * 0.06F;
+                    this.body.xRot = -0.14F;
+                    this.body.zRot = Mth.sin(ageInTicks * 0.52F) * 0.07F;
+                    this.mantle.yScale = 1.07F;
+                    this.mantle.xScale = 0.96F;
+                    this.mantle.zScale = 0.96F;
+                } else {
+                    float impact = 1.0F - Mth.clamp(atkAnim / 18.0F, 0.0F, 1.0F);
+                    this.mantle.xRot = 0.42F - impact * 0.12F;
+                    this.body.xRot = 0.18F * (1.0F - impact * 0.5F);
+                    this.body.zRot = Mth.sin(ageInTicks * 0.95F) * 0.08F * (1.0F - impact);
+                    this.mantle.yScale = 0.93F + impact * 0.07F;
+                    this.mantle.xScale = 1.06F - impact * 0.06F;
+                    this.mantle.zScale = 1.06F - impact * 0.06F;
+                }
                 for (int i = 0; i < 8; i++) {
+                    float offset = i * 0.95F;
                     if (windup) {
-                        this.tentacleUpper[i].xRot = 0.15F + Mth.sin(ageInTicks * 0.4F + i) * 0.12F;
-                        this.tentacleMid[i].xRot = 0.25F;
-                        this.tentacleTip[i].xRot = 0.30F;
+                        this.tentacleUpper[i].xRot = 0.10F + Mth.sin(ageInTicks * 0.42F + offset) * 0.15F;
+                        this.tentacleMid[i].xRot = 0.28F + Mth.cos(ageInTicks * 0.38F + offset) * 0.12F;
+                        this.tentacleTip[i].xRot = 0.32F + Mth.sin(ageInTicks * 0.42F + offset - 0.8F) * 0.14F;
+                        this.tentacleUpper[i].zRot = Mth.sin(ageInTicks * 0.35F + offset) * 0.12F;
                     } else {
-                        this.tentacleUpper[i].xRot = 1.48F * (0.6F + 0.4F * slamRatio);
-                        this.tentacleMid[i].xRot = 0.06F;
-                        this.tentacleTip[i].xRot = 0.04F;
+                        float stagger = (i % 2 == 0) ? 1.0F : 0.90F;
+                        this.tentacleUpper[i].xRot = 1.52F * stagger * (0.65F + 0.35F * slamRatio);
+                        this.tentacleMid[i].xRot = 0.06F + Mth.sin(ageInTicks * 0.7F + offset) * 0.06F;
+                        this.tentacleTip[i].xRot = 0.05F + Mth.cos(ageInTicks * 0.7F + offset) * 0.08F;
+                        this.tentacleUpper[i].zRot = Mth.sin(offset) * 0.05F;
                     }
-                    this.tentacleUpper[i].zRot = 0.0F;
                 }
             }
             case RiftKrakenEntity.ATTACK_BARRAGE, RiftKrakenEntity.ATTACK_SUMMON -> {
-                this.mantle.xRot = -0.18F + Mth.sin(ageInTicks * 0.45F) * 0.08F;
+                float surge = Mth.sin(ageInTicks * 0.46F);
+                this.mantle.xRot = -0.26F + surge * 0.12F;
+                this.body.xRot = -0.06F - surge * 0.05F;
+                this.body.zRot = Mth.cos(ageInTicks * 0.26F) * 0.11F;
+                this.mantle.xScale += 0.035F * surge;
+                this.mantle.zScale += 0.035F * surge;
                 for (int i = 0; i < 8; i++) {
-                    float wave = ageInTicks * 0.42F + i * 1.15F;
-                    this.tentacleUpper[i].xRot = 0.68F + Mth.sin(wave) * 0.48F;
-                    this.tentacleMid[i].xRot = 0.22F + Mth.cos(wave) * 0.35F;
-                    this.tentacleTip[i].xRot = 0.32F + Mth.sin(wave - 0.8F) * 0.38F;
-                    this.tentacleUpper[i].zRot = Mth.cos(wave * 0.7F) * 0.18F;
+                    float wave = ageInTicks * 0.42F + i * 1.15F + (i % 2) * 0.42F;
+                    float ripple = Mth.sin(wave * 1.72F - i * 0.55F);
+                    this.tentacleUpper[i].xRot = 0.66F + Mth.sin(wave) * 0.46F + ripple * 0.10F;
+                    this.tentacleMid[i].xRot = 0.22F + Mth.cos(wave - 0.55F) * 0.36F;
+                    this.tentacleTip[i].xRot = 0.30F + Mth.sin(wave - 1.15F) * 0.42F;
+                    this.tentacleUpper[i].zRot = Mth.cos(wave * 0.68F) * 0.22F;
+                    this.tentacleMid[i].zRot = Mth.sin(wave * 0.78F - 0.5F) * 0.18F;
+                    this.tentacleTip[i].zRot = Mth.cos(wave * 0.88F - 1.0F) * 0.20F;
                 }
             }
             default -> {
-                // Hypnotic idle cascading tentacle wave
-                this.body.yRot = 0.0F;
+                // Hypnotic multi-wave idle tentacle undulation with unique per-arm phase offsets
                 for (int i = 0; i < 8; i++) {
-                    float phase = ageInTicks * speed + i * 0.85F;
-                    float amp = (i % 2 == 0) ? 0.24F : 0.18F;
-                    this.tentacleUpper[i].xRot = 0.48F + Mth.sin(phase) * amp;
-                    this.tentacleUpper[i].zRot = Mth.cos(phase * 0.7F) * 0.12F;
-                    this.tentacleMid[i].xRot = 0.32F + Mth.sin(phase - 0.85F) * (amp * 1.25F);
-                    this.tentacleTip[i].xRot = 0.42F + Mth.sin(phase - 1.65F) * (amp * 1.45F);
+                    boolean primary = (i % 2 == 0);
+                    float armOffset = i * 0.94F + (primary ? 0.0F : 0.46F);
+                    float armSpeed = speed * (primary ? 1.0F : 1.13F);
+                    float p1 = ageInTicks * armSpeed + armOffset;
+                    float p2 = ageInTicks * (armSpeed * 1.68F) - armOffset * 0.7F;
+                    float amp = primary ? 0.25F : 0.19F;
+
+                    float wUpper = 0.68F * Mth.sin(p1) + 0.32F * Mth.sin(p2);
+                    float wMid = 0.64F * Mth.sin(p1 - 0.82F) + 0.36F * Mth.sin(p2 - 0.95F);
+                    float wTip = 0.60F * Mth.sin(p1 - 1.68F) + 0.40F * Mth.sin(p2 - 1.85F);
+
+                    this.tentacleUpper[i].xRot = 0.48F + wUpper * amp;
+                    this.tentacleMid[i].xRot = 0.32F + wMid * (amp * 1.28F);
+                    this.tentacleTip[i].xRot = 0.42F + wTip * (amp * 1.52F);
+
+                    // Out-of-plane ribbon sway for graceful underwater flow
+                    this.tentacleUpper[i].zRot = Mth.cos(p1 * 0.67F + i * 0.5F) * 0.13F;
+                    this.tentacleMid[i].zRot = Mth.sin(p1 * 0.73F - 0.65F) * 0.14F;
+                    this.tentacleTip[i].zRot = Mth.cos(p1 * 0.81F - 1.35F) * 0.16F;
                 }
             }
         }
