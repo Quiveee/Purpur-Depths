@@ -1,6 +1,7 @@
 package com.qitb.qitbcommand.client;
 
 import com.qitb.qitbcommand.QitBCommandMod;
+import com.qitb.qitbcommand.RiftMiasmaEvents;
 import com.qitb.qitbcommand.entity.RiftKrakenEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -16,6 +17,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
 
 public final class DesolateRiftsAtmosphere {
     private static final ResourceKey<Biome> DESOLATE_RIFTS =
@@ -24,12 +26,20 @@ public final class DesolateRiftsAtmosphere {
     private static int ambientCooldown = 220;
     private static int chimeCooldown = 500;
     private static float atmosphereIntensity = 0.5F;
+    private static float miasmaTint = 0.0F;
 
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         Player player = mc.player;
         Level level = mc.level;
         if (player == null || level == null || mc.isPaused()) return;
+
+        // Eased here, before the biome checks, so the tint also fades out after leaving the rifts
+        int miasma = RiftMiasmaHud.percent();
+        float targetTint = miasma < RiftMiasmaEvents.LOW_THRESHOLD ? 0.0F
+                : 0.2F + 0.3F * (miasma - RiftMiasmaEvents.LOW_THRESHOLD)
+                / (100.0F - RiftMiasmaEvents.LOW_THRESHOLD);
+        miasmaTint = Mth.lerp(0.05F, miasmaTint, targetTint);
         if (!player.isUnderWater()) return;
 
         BlockPos pos = player.blockPosition();
@@ -50,7 +60,7 @@ public final class DesolateRiftsAtmosphere {
                 }
             }
         }
-        float targetIntensity = 0.35F + lowHpTension * 0.5F + krakenPressure * 0.8F;
+        float targetIntensity = 0.35F + lowHpTension * 0.5F + krakenPressure * 0.8F + miasmaTint;
         targetIntensity = Mth.clamp(targetIntensity, 0.1F, 2.0F);
         atmosphereIntensity = Mth.lerp(0.08F, atmosphereIntensity, targetIntensity);
 
@@ -121,6 +131,13 @@ public final class DesolateRiftsAtmosphere {
                     false
             );
         }
+    }
+
+    public static void onFogColor(ViewportEvent.ComputeFogColor event) {
+        if (miasmaTint < 0.01F) return;
+        event.setRed(Mth.lerp(miasmaTint, event.getRed(), 0.24F));
+        event.setGreen(Mth.lerp(miasmaTint, event.getGreen(), 0.02F));
+        event.setBlue(Mth.lerp(miasmaTint, event.getBlue(), 0.30F));
     }
 
     private DesolateRiftsAtmosphere() {}

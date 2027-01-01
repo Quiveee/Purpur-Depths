@@ -191,5 +191,11 @@
   "advancement.qitbcommand.kill_rift_arena_tentacle.title": "Sever the Rim",
   "advancement.qitbcommand.kill_rift_arena_tentacle.description": "Destroy a Rift Arena Tentacle guarding the arena.",
   "advancement.qitbcommand.kill_rift_kraken.title": "Kraken Slain",
-  "advancement.qitbcommand.kill_rift_kraken.description": "Defeat the Rift Kraken and silence the Desolate Rifts."
+  "advancement.qitbcommand.kill_rift_kraken.description": "Defeat the Rift Kraken and silence the Desolate Rifts.",
+  "hud.qitbcommand.rift_miasma": "Rift Miasma %s%%",
+  "message.qitbcommand.rift_miasma.mid": "The Rift Miasma is weighing on your limbs...",
+  "message.qitbcommand.rift_miasma.high": "Crushing pressure! Surface or find shelter!",
+  "tooltip.qitbcommand.brine_flask_deep.miasma": "Purges Rift Miasma • Immunity (2:00)",
+  "death.attack.qitbcommand.rift_pressure": "%1$s was crushed by the Rift Miasma",
+  "death.attack.qitbcommand.rift_pressure.player": "%1$s was crushed by the Rift Miasma while fighting %2$s"
 }

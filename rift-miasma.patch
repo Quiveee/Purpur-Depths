@@ -1,0 +1,538 @@
+diff --git a/src/main/java/com/qitb/qitbcommand/BrineFlaskItem.java b/src/main/java/com/qitb/qitbcommand/BrineFlaskItem.java
+index 74c64fca167b142978c1fe5c4353c21a29d51e63..0ced44fefdb8fccf71006789c612956c67e605d6 100644
+--- a/src/main/java/com/qitb/qitbcommand/BrineFlaskItem.java
++++ b/src/main/java/com/qitb/qitbcommand/BrineFlaskItem.java
+@@ -120,6 +120,7 @@ public class BrineFlaskItem extends Item {
+                     player.removeEffect(MobEffects.DARKNESS);
+                     player.removeEffect(MobEffects.BLINDNESS);
+                     player.setAirSupply(player.getMaxAirSupply());
++                    RiftMiasmaEvents.grantFlaskImmunity(player);
+                     pitch = 0.75f;
+                 }
+             }
+@@ -169,6 +170,8 @@ public class BrineFlaskItem extends Item {
+                         .withStyle(ChatFormatting.BLUE));
+                 tooltip.add(Component.literal("Cleanses Darkness and Blindness • Refills oxygen")
+                         .withStyle(ChatFormatting.DARK_PURPLE));
++                tooltip.add(Component.translatable("tooltip.qitbcommand.brine_flask_deep.miasma")
++                        .withStyle(ChatFormatting.LIGHT_PURPLE));
+             }
+         }
+     }
+diff --git a/src/main/java/com/qitb/qitbcommand/ModConfig.java b/src/main/java/com/qitb/qitbcommand/ModConfig.java
+index e1aa1ede2b34e825e469e32329339694a49b2f89..b87d13f1fb3f764ab2817892f4cef628eb38d34c 100644
+--- a/src/main/java/com/qitb/qitbcommand/ModConfig.java
++++ b/src/main/java/com/qitb/qitbcommand/ModConfig.java
+@@ -12,6 +12,7 @@ public class ModConfig {
+     public static final ModConfigSpec.IntValue rerollCooldownSeconds;
+     public static final ModConfigSpec.DoubleValue oceanSalvageSpawnRate;
+     public static final ModConfigSpec.BooleanValue perPlayerVaultLoot;
++    public static final ModConfigSpec.BooleanValue riftMiasmaEnabled;
+ 
+     static {
+         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
+@@ -46,6 +47,10 @@ public class ModConfig {
+                 .comment("Per-player vault loot.")
+                 .define("perPlayerVaultLoot", true);
+ 
++        riftMiasmaEnabled = builder
++                .comment("Depth pressure (Rift Miasma) below Y=40 in the Desolate Rifts.")
++                .define("riftMiasmaEnabled", true);
++
+         builder.pop();
+ 
+         SPEC = builder.build();
+diff --git a/src/main/java/com/qitb/qitbcommand/QitBCommandMod.java b/src/main/java/com/qitb/qitbcommand/QitBCommandMod.java
+index 9c85c15a664f26a9c4bd71a6a6ba736f46036eb6..c613397021e45c88764077715822abd768775439 100644
+--- a/src/main/java/com/qitb/qitbcommand/QitBCommandMod.java
++++ b/src/main/java/com/qitb/qitbcommand/QitBCommandMod.java
+@@ -103,6 +103,7 @@ public class QitBCommandMod {
+         NeoForge.EVENT_BUS.register(RiftMobIdentityEvents.class);
+         NeoForge.EVENT_BUS.register(HadalRiftEvents.class);
+         NeoForge.EVENT_BUS.register(DesolateRiftsEvents.class);
++        NeoForge.EVENT_BUS.register(RiftMiasmaEvents.class);
+         NeoForge.EVENT_BUS.register(ModAdminCommands.class);
+         NeoForge.EVENT_BUS.register(OceanSalvageSpawner.class);
+         NeoForge.EVENT_BUS.register(CityBorderRenderer.class);
+@@ -118,6 +119,7 @@ public class QitBCommandMod {
+             NeoForge.EVENT_BUS.register(ClientWorldEffects.class);
+             NeoForge.EVENT_BUS.register(CombatFxClient.class);
+             NeoForge.EVENT_BUS.addListener(DesolateRiftsAtmosphere::onClientTick);
++            NeoForge.EVENT_BUS.addListener(DesolateRiftsAtmosphere::onFogColor);
+         }
+     }
+ }
+diff --git a/src/main/java/com/qitb/qitbcommand/RiftMiasmaEvents.java b/src/main/java/com/qitb/qitbcommand/RiftMiasmaEvents.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..1137a3ffc0e5c3a38c5a71cc183542940a803856
+--- /dev/null
++++ b/src/main/java/com/qitb/qitbcommand/RiftMiasmaEvents.java
+@@ -0,0 +1,183 @@
++package com.qitb.qitbcommand;
++
++import com.qitb.qitbcommand.network.RiftMiasmaPayload;
++import net.minecraft.ChatFormatting;
++import net.minecraft.core.BlockPos;
++import net.minecraft.core.registries.Registries;
++import net.minecraft.nbt.CompoundTag;
++import net.minecraft.network.chat.Component;
++import net.minecraft.resources.ResourceKey;
++import net.minecraft.resources.ResourceLocation;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.util.Mth;
++import net.minecraft.world.damagesource.DamageSource;
++import net.minecraft.world.damagesource.DamageType;
++import net.minecraft.world.effect.MobEffectInstance;
++import net.minecraft.world.effect.MobEffects;
++import net.minecraft.world.level.biome.Biome;
++import net.minecraft.world.level.block.state.BlockState;
++import net.neoforged.bus.api.SubscribeEvent;
++import net.neoforged.neoforge.event.entity.player.PlayerEvent;
++import net.neoforged.neoforge.event.server.ServerStoppingEvent;
++import net.neoforged.neoforge.event.tick.PlayerTickEvent;
++import net.neoforged.neoforge.network.PacketDistributor;
++
++import java.util.HashMap;
++import java.util.Map;
++import java.util.UUID;
++
++/**
++ * Server-authoritative depth pressure ("Rift Miasma"). The gauge (0..100) lives in the player's
++ * persistent data: it survives a relog and is dropped on respawn.
++ */
++public final class RiftMiasmaEvents {
++    public static final int LOW_THRESHOLD = 25;
++    public static final int MID_THRESHOLD = 50;
++    public static final int HIGH_THRESHOLD = 80;
++
++    private static final String GAUGE_KEY = QitBCommandMod.MODID + ":rift_miasma";
++    private static final String IMMUNITY_KEY = QitBCommandMod.MODID + ":rift_miasma_immunity";
++
++    /** Logic runs once per step; all "per step" rates below are therefore per second. */
++    private static final int STEP_TICKS = 20;
++    private static final int SHALLOW_Y = 40;
++    private static final int DEEP_Y = 20;
++    private static final float SHALLOW_GAIN = 0.4F;
++    private static final float DEEP_GAIN = 0.8F;
++    private static final float HADAL_GAIN_MULTIPLIER = 0.35F;
++    private static final float DECAY = 2.0F;
++    private static final float VENT_DECAY = 1.0F;
++    private static final float FLASK_DECAY = 10.0F;
++    private static final int FLASK_IMMUNITY_TICKS = 2400;
++
++    private static final int MID_WARNING_TICKS = 300;
++    private static final int HIGH_WARNING_TICKS = 200;
++    private static final int DAMAGE_INTERVAL_TICKS = 80;
++    private static final int DARKNESS_INTERVAL_TICKS = 160;
++
++    private static final ResourceKey<Biome> DESOLATE_RIFTS =
++            ResourceKey.create(Registries.BIOME,
++                    ResourceLocation.fromNamespaceAndPath(QitBCommandMod.MODID, "desolate_rifts"));
++    private static final ResourceKey<DamageType> RIFT_PRESSURE =
++            ResourceKey.create(Registries.DAMAGE_TYPE,
++                    ResourceLocation.fromNamespaceAndPath(QitBCommandMod.MODID, "rift_pressure"));
++
++    private static final Map<UUID, RiftMiasmaPayload> LAST_SENT = new HashMap<>();
++
++    public static void grantFlaskImmunity(ServerPlayer player) {
++        player.getPersistentData().putInt(IMMUNITY_KEY, FLASK_IMMUNITY_TICKS);
++    }
++
++    @SubscribeEvent
++    public static void onPlayerTick(PlayerTickEvent.Post event) {
++        if (!(event.getEntity() instanceof ServerPlayer player)
++                || player.tickCount % STEP_TICKS != 0
++                || !player.isAlive()) {
++            return;
++        }
++        CompoundTag data = player.getPersistentData();
++        if (!ModConfig.riftMiasmaEnabled.get() || player.isCreative() || player.isSpectator()) {
++            data.remove(GAUGE_KEY);
++            data.remove(IMMUNITY_KEY);
++            sync(player, 0.0F, false);
++            return;
++        }
++
++        ServerLevel level = player.serverLevel();
++        BlockPos pos = player.blockPosition();
++        float previous = data.getFloat(GAUGE_KEY);
++        int immunity = data.getInt(IMMUNITY_KEY);
++        boolean immune = immunity > 0;
++        if (immune) {
++            data.putInt(IMMUNITY_KEY, Math.max(0, immunity - STEP_TICKS));
++        }
++
++        boolean atDepth = player.isUnderWater()
++                && player.getY() < SHALLOW_Y
++                && level.getBiome(pos).is(DESOLATE_RIFTS);
++        // The block scans only run when they can change the outcome.
++        boolean pylon = atDepth && !immune && TrenchPylonEvents.isInAura(level, player);
++        boolean vent = atDepth && !immune && !pylon && isNearVent(level, pos);
++        boolean exposed = atDepth && !immune && !pylon && !vent;
++
++        float change;
++        if (immune) {
++            change = -FLASK_DECAY;
++        } else if (exposed) {
++            change = player.getY() < DEEP_Y ? DEEP_GAIN : SHALLOW_GAIN;
++            if (HadalRiftArmorItem.hasFullSet(player)) {
++                change *= HADAL_GAIN_MULTIPLIER;
++            }
++        } else {
++            change = vent ? -VENT_DECAY : -DECAY;
++        }
++        float gauge = Mth.clamp(previous + change, 0.0F, 100.0F);
++        data.putFloat(GAUGE_KEY, gauge);
++        sync(player, gauge, immune || pylon || vent);
++
++        // Penalties stop as soon as the player surfaces, shelters or drinks; the gauge then drains.
++        if (exposed) {
++            applyPenalties(player, previous, gauge);
++        }
++    }
++
++    private static void applyPenalties(ServerPlayer player, float previous, float gauge) {
++        if (gauge < MID_THRESHOLD) {
++            return;
++        }
++        player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 0, true, false, true));
++        player.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 60, 0, true, false, true));
++
++        boolean high = gauge >= HIGH_THRESHOLD;
++        int threshold = high ? HIGH_THRESHOLD : MID_THRESHOLD;
++        int interval = high ? HIGH_WARNING_TICKS : MID_WARNING_TICKS;
++        if (previous < threshold || player.tickCount % interval == 0) {
++            player.displayClientMessage(Component.translatable(high
++                            ? "message.qitbcommand.rift_miasma.high"
++                            : "message.qitbcommand.rift_miasma.mid")
++                    .withStyle(high ? ChatFormatting.RED : ChatFormatting.LIGHT_PURPLE), true);
++        }
++        if (!high) {
++            return;
++        }
++        if (player.tickCount % DARKNESS_INTERVAL_TICKS == 0) {
++            player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 80, 0, true, false, true));
++        }
++        if (player.tickCount % DAMAGE_INTERVAL_TICKS == 0) {
++            player.hurt(new DamageSource(player.level().registryAccess()
++                    .registryOrThrow(Registries.DAMAGE_TYPE)
++                    .getHolderOrThrow(RIFT_PRESSURE)), 1.0F);
++        }
++    }
++
++    private static boolean isNearVent(ServerLevel level, BlockPos center) {
++        return BlockPos.betweenClosedStream(center.offset(-4, -12, -4), center.offset(4, 2, 4))
++                .anyMatch(pos -> {
++                    if (!level.isLoaded(pos)) {
++                        return false;
++                    }
++                    BlockState state = level.getBlockState(pos);
++                    return state.is(ModBlocks.OXYGEN_GEYSER.get()) || state.is(ModBlocks.HYDRO_VENT.get());
++                });
++    }
++
++    private static void sync(ServerPlayer player, float gauge, boolean shielded) {
++        RiftMiasmaPayload payload = new RiftMiasmaPayload(Mth.ceil(gauge), shielded && gauge > 0.0F);
++        if (!payload.equals(LAST_SENT.put(player.getUUID(), payload))) {
++            PacketDistributor.sendToPlayer(player, payload);
++        }
++    }
++
++    @SubscribeEvent
++    public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
++        LAST_SENT.remove(event.getEntity().getUUID());
++    }
++
++    @SubscribeEvent
++    public static void onServerStopping(ServerStoppingEvent event) {
++        LAST_SENT.clear();
++    }
++
++    private RiftMiasmaEvents() {}
++}
+diff --git a/src/main/java/com/qitb/qitbcommand/TrenchPylonEvents.java b/src/main/java/com/qitb/qitbcommand/TrenchPylonEvents.java
+index 6dd89bf7804410dff77b7e9b456b14cae3e48223..268ea8c21446f00d2f528f845d7e183857ef5739 100644
+--- a/src/main/java/com/qitb/qitbcommand/TrenchPylonEvents.java
++++ b/src/main/java/com/qitb/qitbcommand/TrenchPylonEvents.java
+@@ -79,6 +79,18 @@ public final class TrenchPylonEvents {
+         return true;
+     }
+ 
++    /** True when the player is inside the air-restoring box of any loaded, active pylon. */
++    static boolean isInAura(ServerLevel level, ServerPlayer player) {
++        for (BlockPos pos : TrenchPylonSavedData.get(level).getAll()) {
++            if (new AABB(pos).inflate(AIR_RADIUS).intersects(player.getBoundingBox())
++                    && level.isLoaded(pos)
++                    && TrenchPylonBlock.isActive(level.getBlockState(pos))) {
++                return true;
++            }
++        }
++        return false;
++    }
++
+     private static boolean arePedestalsLoaded(ServerLevel level, BlockPos arenaCenter) {
+         for (int[] offset : PEDESTAL_OFFSETS) {
+             if (!level.isLoaded(arenaCenter.offset(offset[0], PEDESTAL_Y_OFFSET, offset[1]))) {
+diff --git a/src/main/java/com/qitb/qitbcommand/client/ClientPayloadHandlers.java b/src/main/java/com/qitb/qitbcommand/client/ClientPayloadHandlers.java
+index 5bedfe99a449e1382b03c2ce56ba1a130efe6eb5..62b0885b95d5e77a87f07af29482a2bee9c6b9c1 100644
+--- a/src/main/java/com/qitb/qitbcommand/client/ClientPayloadHandlers.java
++++ b/src/main/java/com/qitb/qitbcommand/client/ClientPayloadHandlers.java
+@@ -1,5 +1,6 @@
+ package com.qitb.qitbcommand.client;
+ 
++import com.qitb.qitbcommand.network.RiftMiasmaPayload;
+ import com.qitb.qitbcommand.network.WorldGlowPayload;
+ 
+ public final class ClientPayloadHandlers {
+@@ -8,4 +9,8 @@ public final class ClientPayloadHandlers {
+     public static void handleWorldGlow(WorldGlowPayload payload) {
+         ClientWorldEffects.update(payload);
+     }
++
++    public static void handleRiftMiasma(RiftMiasmaPayload payload) {
++        RiftMiasmaHud.update(payload);
++    }
+ }
+diff --git a/src/main/java/com/qitb/qitbcommand/client/DesolateRiftsAtmosphere.java b/src/main/java/com/qitb/qitbcommand/client/DesolateRiftsAtmosphere.java
+index 4d7eb455863633b0cad81fac9da12e17c782dddf..25f3155262c5a3b74624611ca2ddc7be479a1ab8 100644
+--- a/src/main/java/com/qitb/qitbcommand/client/DesolateRiftsAtmosphere.java
++++ b/src/main/java/com/qitb/qitbcommand/client/DesolateRiftsAtmosphere.java
+@@ -1,6 +1,7 @@
+ package com.qitb.qitbcommand.client;
+ 
+ import com.qitb.qitbcommand.QitBCommandMod;
++import com.qitb.qitbcommand.RiftMiasmaEvents;
+ import com.qitb.qitbcommand.entity.RiftKrakenEntity;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.core.BlockPos;
+@@ -16,6 +17,7 @@ import net.minecraft.world.entity.player.Player;
+ import net.minecraft.world.level.Level;
+ import net.minecraft.world.level.biome.Biome;
+ import net.neoforged.neoforge.client.event.ClientTickEvent;
++import net.neoforged.neoforge.client.event.ViewportEvent;
+ 
+ public final class DesolateRiftsAtmosphere {
+     private static final ResourceKey<Biome> DESOLATE_RIFTS =
+@@ -24,12 +26,20 @@ public final class DesolateRiftsAtmosphere {
+     private static int ambientCooldown = 220;
+     private static int chimeCooldown = 500;
+     private static float atmosphereIntensity = 0.5F;
++    private static float miasmaTint = 0.0F;
+ 
+     public static void onClientTick(ClientTickEvent.Post event) {
+         Minecraft mc = Minecraft.getInstance();
+         Player player = mc.player;
+         Level level = mc.level;
+         if (player == null || level == null || mc.isPaused()) return;
++
++        // Eased here, before the biome checks, so the tint also fades out after leaving the rifts
++        int miasma = RiftMiasmaHud.percent();
++        float targetTint = miasma < RiftMiasmaEvents.LOW_THRESHOLD ? 0.0F
++                : 0.2F + 0.3F * (miasma - RiftMiasmaEvents.LOW_THRESHOLD)
++                / (100.0F - RiftMiasmaEvents.LOW_THRESHOLD);
++        miasmaTint = Mth.lerp(0.05F, miasmaTint, targetTint);
+         if (!player.isUnderWater()) return;
+ 
+         BlockPos pos = player.blockPosition();
+@@ -50,7 +60,7 @@ public final class DesolateRiftsAtmosphere {
+                 }
+             }
+         }
+-        float targetIntensity = 0.35F + lowHpTension * 0.5F + krakenPressure * 0.8F;
++        float targetIntensity = 0.35F + lowHpTension * 0.5F + krakenPressure * 0.8F + miasmaTint;
+         targetIntensity = Mth.clamp(targetIntensity, 0.1F, 2.0F);
+         atmosphereIntensity = Mth.lerp(0.08F, atmosphereIntensity, targetIntensity);
+ 
+@@ -123,5 +133,12 @@ public final class DesolateRiftsAtmosphere {
+         }
+     }
+ 
++    public static void onFogColor(ViewportEvent.ComputeFogColor event) {
++        if (miasmaTint < 0.01F) return;
++        event.setRed(Mth.lerp(miasmaTint, event.getRed(), 0.24F));
++        event.setGreen(Mth.lerp(miasmaTint, event.getGreen(), 0.02F));
++        event.setBlue(Mth.lerp(miasmaTint, event.getBlue(), 0.30F));
++    }
++
+     private DesolateRiftsAtmosphere() {}
+ }
+diff --git a/src/main/java/com/qitb/qitbcommand/client/RiftMiasmaHud.java b/src/main/java/com/qitb/qitbcommand/client/RiftMiasmaHud.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..607d89134bcf279aea2eae18dd881971c2e333a2
+--- /dev/null
++++ b/src/main/java/com/qitb/qitbcommand/client/RiftMiasmaHud.java
+@@ -0,0 +1,59 @@
++package com.qitb.qitbcommand.client;
++
++import com.qitb.qitbcommand.QitBCommandMod;
++import com.qitb.qitbcommand.RiftMiasmaEvents;
++import com.qitb.qitbcommand.network.RiftMiasmaPayload;
++import net.minecraft.client.Minecraft;
++import net.minecraft.client.gui.GuiGraphics;
++import net.minecraft.network.chat.Component;
++import net.neoforged.api.distmarker.Dist;
++import net.neoforged.bus.api.SubscribeEvent;
++import net.neoforged.fml.common.EventBusSubscriber;
++import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
++import net.neoforged.neoforge.client.event.RenderGuiEvent;
++
++/** Holds the synced Rift Miasma gauge and draws a compact meter in the top-left corner. */
++@EventBusSubscriber(modid = QitBCommandMod.MODID, value = Dist.CLIENT)
++public final class RiftMiasmaHud {
++    private static final int BAR_WIDTH = 72;
++
++    private static int percent;
++    private static boolean shielded;
++
++    static void update(RiftMiasmaPayload payload) {
++        percent = payload.percent();
++        shielded = payload.shielded();
++    }
++
++    static int percent() {
++        return percent;
++    }
++
++    @SubscribeEvent
++    public static void onRenderGui(RenderGuiEvent.Post event) {
++        Minecraft mc = Minecraft.getInstance();
++        if (percent <= 0 || mc.player == null || mc.options.hideGui || mc.player.isSpectator()
++                || mc.getDebugOverlay().showDebugScreen()) {
++            return;
++        }
++        int color = shielded ? 0xFF6EF5EB
++                : percent >= RiftMiasmaEvents.HIGH_THRESHOLD ? 0xFFFF5555
++                : percent >= RiftMiasmaEvents.MID_THRESHOLD ? 0xFFFFAA33
++                : 0xFFB080FF;
++        GuiGraphics gui = event.getGuiGraphics();
++        int x = 6;
++        int y = 6;
++        gui.drawString(mc.font,
++                Component.translatable("hud.qitbcommand.rift_miasma", percent), x, y, color);
++        gui.fill(x - 1, y + 10, x + BAR_WIDTH + 1, y + 15, 0x90000000);
++        gui.fill(x, y + 11, x + BAR_WIDTH * Math.min(percent, 100) / 100, y + 14, color);
++    }
++
++    @SubscribeEvent
++    public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
++        percent = 0;
++        shielded = false;
++    }
++
++    private RiftMiasmaHud() {}
++}
+diff --git a/src/main/java/com/qitb/qitbcommand/network/ModNetwork.java b/src/main/java/com/qitb/qitbcommand/network/ModNetwork.java
+index 6ac683086f5e8b93d0054a575f4da93447bf8cc5..5b21e95fcd94dd88e8f5f7c8e2537bbe8179b126 100644
+--- a/src/main/java/com/qitb/qitbcommand/network/ModNetwork.java
++++ b/src/main/java/com/qitb/qitbcommand/network/ModNetwork.java
+@@ -12,7 +12,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+ 
+ public class ModNetwork {
+     public static void register(RegisterPayloadHandlersEvent event) {
+-        PayloadRegistrar registrar = event.registrar("3");
++        PayloadRegistrar registrar = event.registrar("4");
+ 
+         registrar.playToClient(
+                 WorldGlowPayload.TYPE,
+@@ -24,6 +24,16 @@ public class ModNetwork {
+                 })
+         );
+ 
++        registrar.playToClient(
++                RiftMiasmaPayload.TYPE,
++                RiftMiasmaPayload.STREAM_CODEC,
++                (payload, context) -> context.enqueueWork(() -> {
++                    if (FMLEnvironment.dist == Dist.CLIENT) {
++                        ClientPayloadHandlers.handleRiftMiasma(payload);
++                    }
++                })
++        );
++
+         registrar.playToClient(
+                 SyncCommandPayload.TYPE,
+                 SyncCommandPayload.STREAM_CODEC,
+diff --git a/src/main/java/com/qitb/qitbcommand/network/RiftMiasmaPayload.java b/src/main/java/com/qitb/qitbcommand/network/RiftMiasmaPayload.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..f53d3d108f59f08688d6f68d250b75a3f1585bb6
+--- /dev/null
++++ b/src/main/java/com/qitb/qitbcommand/network/RiftMiasmaPayload.java
+@@ -0,0 +1,25 @@
++package com.qitb.qitbcommand.network;
++
++import com.qitb.qitbcommand.QitBCommandMod;
++import io.netty.buffer.ByteBuf;
++import net.minecraft.network.codec.ByteBufCodecs;
++import net.minecraft.network.codec.StreamCodec;
++import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
++import net.minecraft.resources.ResourceLocation;
++
++/** Server to client: the player's own Rift Miasma gauge (0..100). */
++public record RiftMiasmaPayload(int percent, boolean shielded) implements CustomPacketPayload {
++    public static final Type<RiftMiasmaPayload> TYPE =
++            new Type<>(ResourceLocation.fromNamespaceAndPath(QitBCommandMod.MODID, "rift_miasma"));
++
++    public static final StreamCodec<ByteBuf, RiftMiasmaPayload> STREAM_CODEC = StreamCodec.composite(
++            ByteBufCodecs.VAR_INT, RiftMiasmaPayload::percent,
++            ByteBufCodecs.BOOL, RiftMiasmaPayload::shielded,
++            RiftMiasmaPayload::new
++    );
++
++    @Override
++    public Type<? extends CustomPacketPayload> type() {
++        return TYPE;
++    }
++}
+diff --git a/src/main/resources/assets/qitbcommand/lang/en_us.json b/src/main/resources/assets/qitbcommand/lang/en_us.json
+index a27a2ecb1046364e4169c36cb670de6f9cdac3db..29df7b039c1a7c1ebad223c7b2fb9912a17a9267 100644
+--- a/src/main/resources/assets/qitbcommand/lang/en_us.json
++++ b/src/main/resources/assets/qitbcommand/lang/en_us.json
+@@ -191,5 +191,11 @@
+   "advancement.qitbcommand.kill_rift_arena_tentacle.title": "Sever the Rim",
+   "advancement.qitbcommand.kill_rift_arena_tentacle.description": "Destroy a Rift Arena Tentacle guarding the arena.",
+   "advancement.qitbcommand.kill_rift_kraken.title": "Kraken Slain",
+-  "advancement.qitbcommand.kill_rift_kraken.description": "Defeat the Rift Kraken and silence the Desolate Rifts."
++  "advancement.qitbcommand.kill_rift_kraken.description": "Defeat the Rift Kraken and silence the Desolate Rifts.",
++  "hud.qitbcommand.rift_miasma": "Rift Miasma %s%%",
++  "message.qitbcommand.rift_miasma.mid": "The Rift Miasma is weighing on your limbs...",
++  "message.qitbcommand.rift_miasma.high": "Crushing pressure! Surface or find shelter!",
++  "tooltip.qitbcommand.brine_flask_deep.miasma": "Purges Rift Miasma • Immunity (2:00)",
++  "death.attack.qitbcommand.rift_pressure": "%1$s was crushed by the Rift Miasma",
++  "death.attack.qitbcommand.rift_pressure.player": "%1$s was crushed by the Rift Miasma while fighting %2$s"
+ }
+\ No newline at end of file
+diff --git a/src/main/resources/data/minecraft/tags/damage_type/bypasses_armor.json b/src/main/resources/data/minecraft/tags/damage_type/bypasses_armor.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..69b7023013fb0228e93c3b7e08ec102edd09ec0f
+--- /dev/null
++++ b/src/main/resources/data/minecraft/tags/damage_type/bypasses_armor.json
+@@ -0,0 +1,6 @@
++{
++  "replace": false,
++  "values": [
++    "qitbcommand:rift_pressure"
++  ]
++}
+diff --git a/src/main/resources/data/minecraft/tags/damage_type/no_knockback.json b/src/main/resources/data/minecraft/tags/damage_type/no_knockback.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..69b7023013fb0228e93c3b7e08ec102edd09ec0f
+--- /dev/null
++++ b/src/main/resources/data/minecraft/tags/damage_type/no_knockback.json
+@@ -0,0 +1,6 @@
++{
++  "replace": false,
++  "values": [
++    "qitbcommand:rift_pressure"
++  ]
++}
+diff --git a/src/main/resources/data/qitbcommand/damage_type/rift_pressure.json b/src/main/resources/data/qitbcommand/damage_type/rift_pressure.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..e6c81ed684c87318429e8b222641916ef279e397
+--- /dev/null
++++ b/src/main/resources/data/qitbcommand/damage_type/rift_pressure.json
+@@ -0,0 +1,5 @@
++{
++  "message_id": "qitbcommand.rift_pressure",
++  "scaling": "never",
++  "exhaustion": 0.0
++}

@@ -120,6 +120,7 @@ public class BrineFlaskItem extends Item {
                     player.removeEffect(MobEffects.DARKNESS);
                     player.removeEffect(MobEffects.BLINDNESS);
                     player.setAirSupply(player.getMaxAirSupply());
+                    RiftMiasmaEvents.grantFlaskImmunity(player);
                     pitch = 0.75f;
                 }
             }
@@ -169,6 +170,8 @@ public class BrineFlaskItem extends Item {
                         .withStyle(ChatFormatting.BLUE));
                 tooltip.add(Component.literal("Cleanses Darkness and Blindness • Refills oxygen")
                         .withStyle(ChatFormatting.DARK_PURPLE));
+                tooltip.add(Component.translatable("tooltip.qitbcommand.brine_flask_deep.miasma")
+                        .withStyle(ChatFormatting.LIGHT_PURPLE));
             }
         }
     }

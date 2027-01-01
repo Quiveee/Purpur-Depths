@@ -79,6 +79,18 @@ public final class TrenchPylonEvents {
         return true;
     }
 
+    /** True when the player is inside the air-restoring box of any loaded, active pylon. */
+    static boolean isInAura(ServerLevel level, ServerPlayer player) {
+        for (BlockPos pos : TrenchPylonSavedData.get(level).getAll()) {
+            if (new AABB(pos).inflate(AIR_RADIUS).intersects(player.getBoundingBox())
+                    && level.isLoaded(pos)
+                    && TrenchPylonBlock.isActive(level.getBlockState(pos))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean arePedestalsLoaded(ServerLevel level, BlockPos arenaCenter) {
         for (int[] offset : PEDESTAL_OFFSETS) {
             if (!level.isLoaded(arenaCenter.offset(offset[0], PEDESTAL_Y_OFFSET, offset[1]))) {

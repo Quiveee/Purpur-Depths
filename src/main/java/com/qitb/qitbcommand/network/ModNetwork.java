@@ -12,7 +12,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public class ModNetwork {
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("3");
+        PayloadRegistrar registrar = event.registrar("4");
 
         registrar.playToClient(
                 WorldGlowPayload.TYPE,
@@ -20,6 +20,16 @@ public class ModNetwork {
                 (payload, context) -> context.enqueueWork(() -> {
                     if (FMLEnvironment.dist == Dist.CLIENT) {
                         ClientPayloadHandlers.handleWorldGlow(payload);
+                    }
+                })
+        );
+
+        registrar.playToClient(
+                RiftMiasmaPayload.TYPE,
+                RiftMiasmaPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> {
+                    if (FMLEnvironment.dist == Dist.CLIENT) {
+                        ClientPayloadHandlers.handleRiftMiasma(payload);
                     }
                 })
         );

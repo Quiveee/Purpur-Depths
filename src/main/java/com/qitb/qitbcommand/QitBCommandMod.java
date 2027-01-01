@@ -103,6 +103,7 @@ public class QitBCommandMod {
         NeoForge.EVENT_BUS.register(RiftMobIdentityEvents.class);
         NeoForge.EVENT_BUS.register(HadalRiftEvents.class);
         NeoForge.EVENT_BUS.register(DesolateRiftsEvents.class);
+        NeoForge.EVENT_BUS.register(RiftMiasmaEvents.class);
         NeoForge.EVENT_BUS.register(ModAdminCommands.class);
         NeoForge.EVENT_BUS.register(OceanSalvageSpawner.class);
         NeoForge.EVENT_BUS.register(CityBorderRenderer.class);
@@ -118,6 +119,7 @@ public class QitBCommandMod {
             NeoForge.EVENT_BUS.register(ClientWorldEffects.class);
             NeoForge.EVENT_BUS.register(CombatFxClient.class);
             NeoForge.EVENT_BUS.addListener(DesolateRiftsAtmosphere::onClientTick);
+            NeoForge.EVENT_BUS.addListener(DesolateRiftsAtmosphere::onFogColor);
         }
     }
 }

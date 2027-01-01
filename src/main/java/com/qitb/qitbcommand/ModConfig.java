@@ -12,6 +12,7 @@ public class ModConfig {
     public static final ModConfigSpec.IntValue rerollCooldownSeconds;
     public static final ModConfigSpec.DoubleValue oceanSalvageSpawnRate;
     public static final ModConfigSpec.BooleanValue perPlayerVaultLoot;
+    public static final ModConfigSpec.BooleanValue riftMiasmaEnabled;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -45,6 +46,10 @@ public class ModConfig {
         perPlayerVaultLoot = builder
                 .comment("Per-player vault loot.")
                 .define("perPlayerVaultLoot", true);
+
+        riftMiasmaEnabled = builder
+                .comment("Depth pressure (Rift Miasma) below Y=40 in the Desolate Rifts.")
+                .define("riftMiasmaEnabled", true);
 
         builder.pop();
 
