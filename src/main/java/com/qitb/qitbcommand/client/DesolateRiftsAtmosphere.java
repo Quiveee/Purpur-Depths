@@ -3,6 +3,7 @@ package com.qitb.qitbcommand.client;
 import com.mojang.blaze3d.shaders.FogShape;
 import com.qitb.qitbcommand.QitBCommandMod;
 import com.qitb.qitbcommand.RiftMiasmaEvents;
+import com.qitb.qitbcommand.ModFluids;
 import com.qitb.qitbcommand.entity.RiftKrakenEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -153,6 +154,17 @@ public final class DesolateRiftsAtmosphere {
         if (inKrath && !krathFogEnabled) {
             return;
         }
+        if (mc.gameRenderer != null && mc.gameRenderer.getMainCamera().isInitialized() && mc.level != null) {
+            net.minecraft.client.Camera camera = mc.gameRenderer.getMainCamera();
+            if (mc.level.getFluidState(camera.getBlockPosition()).is(ModFluids.ICHRINE_SOURCE.get()) || mc.level.getFluidState(camera.getBlockPosition()).is(ModFluids.ICHRINE_FLOWING.get())) {
+                if (!inKrath || krathFogEnabled) {
+                    event.setRed(0.92F);
+                    event.setGreen(0.85F);
+                    event.setBlue(0.25F);
+                    return;
+                }
+            }
+        }
         if (inKrath && miasmaTint < 0.01F) {
             event.setRed(0.0F);
             event.setGreen(0.0F);
@@ -173,6 +185,22 @@ public final class DesolateRiftsAtmosphere {
 
     public static void onRenderFog(ViewportEvent.RenderFog event) {
         Minecraft mc = Minecraft.getInstance();
+        boolean inKrath = mc.level != null && mc.level.dimension().equals(KRATH);
+        if (inKrath && !krathFogEnabled) {
+            return;
+        }
+        if (mc.gameRenderer != null && mc.gameRenderer.getMainCamera().isInitialized() && mc.level != null) {
+            net.minecraft.client.Camera camera = mc.gameRenderer.getMainCamera();
+            if (mc.level.getFluidState(camera.getBlockPosition()).is(ModFluids.ICHRINE_SOURCE.get()) || mc.level.getFluidState(camera.getBlockPosition()).is(ModFluids.ICHRINE_FLOWING.get())) {
+                if (!inKrath || krathFogEnabled) {
+                    event.setNearPlaneDistance(0.0F);
+                    event.setFarPlaneDistance(5.0F);
+                    event.setFogShape(FogShape.SPHERE);
+                    event.setCanceled(true);
+                    return;
+                }
+            }
+        }
         if (mc.level == null || !mc.level.dimension().equals(KRATH)) {
             return;
         }

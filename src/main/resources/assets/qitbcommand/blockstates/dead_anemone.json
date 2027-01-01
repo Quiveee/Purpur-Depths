@@ -1,7 +1,18 @@
 {
   "variants": {
-    "": {
-      "model": "qitbcommand:block/dead_anemone"
-    }
+    "": [
+      { "model": "qitbcommand:block/dead_anemone", "y": 0, "weight": 1 },
+      { "model": "qitbcommand:block/dead_anemone", "y": 90, "weight": 1 },
+      { "model": "qitbcommand:block/dead_anemone", "y": 180, "weight": 1 },
+      { "model": "qitbcommand:block/dead_anemone", "y": 270, "weight": 1 },
+      { "model": "qitbcommand:block/dead_anemone_light", "y": 0, "weight": 1 },
+      { "model": "qitbcommand:block/dead_anemone_light", "y": 90, "weight": 1 },
+      { "model": "qitbcommand:block/dead_anemone_light", "y": 180, "weight": 1 },
+      { "model": "qitbcommand:block/dead_anemone_light", "y": 270, "weight": 1 },
+      { "model": "qitbcommand:block/dead_anemone_dark", "y": 0, "weight": 1 },
+      { "model": "qitbcommand:block/dead_anemone_dark", "y": 90, "weight": 1 },
+      { "model": "qitbcommand:block/dead_anemone_dark", "y": 180, "weight": 1 },
+      { "model": "qitbcommand:block/dead_anemone_dark", "y": 270, "weight": 1 }
+    ]
   }
 }

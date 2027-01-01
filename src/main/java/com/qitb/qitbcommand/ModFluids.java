@@ -16,6 +16,10 @@ import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import com.mojang.blaze3d.shaders.FogShape;
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.renderer.FogRenderer;
+import org.joml.Vector3f;
 
 import java.util.function.Consumer;
 
@@ -58,14 +62,41 @@ public class ModFluids {
                 public int getTintColor() {
                     return 0xFFFFFFFF;
                 }
+
+                @Override
+                public Vector3f modifyFogColor(net.minecraft.client.Camera camera, float partialTick, net.minecraft.client.multiplayer.ClientLevel level, int renderDistance, float darkenWorldAmount, Vector3f fluidFogColor) {
+                    return fluidFogColor.set(0.92F, 0.85F, 0.25F);
+                }
+
+                @Override
+                public void modifyFogRender(net.minecraft.client.Camera camera, FogRenderer.FogMode mode, float renderDistance, float partialTick, float nearDistance, float farDistance, FogShape shape) {
+                    RenderSystem.setShaderFogStart(0.0F);
+                    RenderSystem.setShaderFogEnd(5.0F);
+                }
             });
         }
     });
 
     public static final DeferredHolder<Fluid, FlowingFluid> ICHRINE_SOURCE = FLUIDS.register("ichrine",
-            () -> new BaseFlowingFluid.Source(ModFluids.ICHRINE_PROPERTIES));
+            () -> new BaseFlowingFluid.Source(ModFluids.ICHRINE_PROPERTIES) {
+                @Override
+                protected boolean canBeReplacedWith(net.minecraft.world.level.material.FluidState state, net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos, Fluid fluid, net.minecraft.core.Direction direction) {
+                    if (fluid.is(net.minecraft.tags.FluidTags.WATER) || fluid == Fluids.WATER || fluid == Fluids.FLOWING_WATER) {
+                        return false;
+                    }
+                    return super.canBeReplacedWith(state, level, pos, fluid, direction);
+                }
+            });
     public static final DeferredHolder<Fluid, FlowingFluid> ICHRINE_FLOWING = FLUIDS.register("flowing_ichrine",
-            () -> new BaseFlowingFluid.Flowing(ModFluids.ICHRINE_PROPERTIES));
+            () -> new BaseFlowingFluid.Flowing(ModFluids.ICHRINE_PROPERTIES) {
+                @Override
+                protected boolean canBeReplacedWith(net.minecraft.world.level.material.FluidState state, net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos, Fluid fluid, net.minecraft.core.Direction direction) {
+                    if (fluid.is(net.minecraft.tags.FluidTags.WATER) || fluid == Fluids.WATER || fluid == Fluids.FLOWING_WATER) {
+                        return false;
+                    }
+                    return super.canBeReplacedWith(state, level, pos, fluid, direction);
+                }
+            });
 
     public static final BaseFlowingFluid.Properties ICHRINE_PROPERTIES = new BaseFlowingFluid.Properties(
             ICHRINE_TYPE, ICHRINE_SOURCE, ICHRINE_FLOWING
@@ -126,14 +157,5 @@ public class ModFluids {
             .levelDecreasePerBlock(1);
 
     public static void registerInteractions() {
-        FluidInteractionRegistry.addInteraction(
-                ModFluids.ICHRINE_TYPE.get(),
-                new FluidInteractionRegistry.InteractionInformation(
-                        (level, currentPos, relativePos, currentState) ->
-                                !currentState.isSource()
-                                        && level.getFluidState(relativePos).getFluidType() == NeoForgeMod.WATER_TYPE.value(),
-                        ModBlocks.SILT_CRUST.get().defaultBlockState()
-                )
-        );
     }
 }
