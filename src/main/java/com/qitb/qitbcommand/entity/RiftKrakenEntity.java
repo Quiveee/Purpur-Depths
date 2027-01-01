@@ -1144,6 +1144,9 @@ public class RiftKrakenEntity extends Monster {
             p.hurtMarked = true;
             p.displayClientMessage(Component.translatable("message.qitbcommand.rift_kraken.implosion_detonated"), true);
         }
+
+        // The implosion destroys the Kraken without death loot; discard() bypasses die()/dropCustomDeathLoot().
+        this.discard();
     }
 
     private void cancelFinalImplosion() {
