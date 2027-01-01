@@ -7,7 +7,9 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -50,9 +52,32 @@ public class AbyssalBallastBlock extends Block implements SimpleWaterloggedBlock
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
         FluidState fluid = ctx.getLevel().getFluidState(ctx.getClickedPos());
-        return this.defaultBlockState()
-                .setValue(FACING, ctx.getClickedFace())
+        Direction face = ctx.getClickedFace();
+        BlockState state = this.defaultBlockState()
+                .setValue(FACING, face)
                 .setValue(WATERLOGGED, fluid.getType() == Fluids.WATER);
+        if (state.canSurvive(ctx.getLevel(), ctx.getClickedPos())) {
+            return state;
+        }
+        for (Direction d : ctx.getNearestLookingDirections()) {
+            BlockState candidate = this.defaultBlockState()
+                    .setValue(FACING, d)
+                    .setValue(WATERLOGGED, fluid.getType() == Fluids.WATER);
+            if (candidate.canSurvive(ctx.getLevel(), ctx.getClickedPos())) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    @Override
+    protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+        Direction facing = state.getValue(FACING);
+        Direction supportDir = facing.getOpposite();
+        BlockPos supportPos = pos.relative(supportDir);
+        BlockState supportState = level.getBlockState(supportPos);
+        return supportState.isFaceSturdy(level, supportPos, facing)
+                && supportState.isCollisionShapeFullBlock(level, supportPos);
     }
 
     @Override
@@ -65,6 +90,9 @@ public class AbyssalBallastBlock extends Block implements SimpleWaterloggedBlock
                                      LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
         if (state.getValue(WATERLOGGED)) {
             level.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
+        }
+        if (!state.canSurvive(level, pos)) {
+            return Blocks.AIR.defaultBlockState();
         }
         return super.updateShape(state, dir, neighborState, level, pos, neighborPos);
     }

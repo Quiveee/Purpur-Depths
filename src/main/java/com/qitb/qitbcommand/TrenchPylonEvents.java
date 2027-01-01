@@ -180,9 +180,9 @@ public final class TrenchPylonEvents {
             double cz = center.getZ() + 0.5D;
             if (newlyCompleted) {
                 announceRingCompletion(level, center);
-                sendRingFx(level, cx, cy, cz, 26);
+                sendRingFx(level, cx, cy, cz, 75);
             } else if (serverTick % 20 == 0) {
-                sendRingFx(level, cx, cy, cz, 12);
+                sendRingFx(level, cx, cy, cz, 35);
             }
             emitRingBeams(level, center, serverTick);
         }

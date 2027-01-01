@@ -625,6 +625,33 @@ public class RiftKrakenEntity extends Monster {
         }
 
         this.ensureArenaTentacles(sl);
+        BlockPos arenaCenter = this.resolveArenaCenter(sl);
+        if (arenaCenter != null && this.introTicks == 0 && !this.isDeadOrDying() && !this.isRemoved()) {
+            double cx = arenaCenter.getX() + 0.5D;
+            double cz = arenaCenter.getZ() + 0.5D;
+            AABB checkBox = new AABB(cx - ARENA_RADIUS - 6.0D, arenaCenter.getY() - 15.0D, cz - ARENA_RADIUS - 6.0D,
+                    cx + ARENA_RADIUS + 6.0D, arenaCenter.getY() + 25.0D, cz + ARENA_RADIUS + 6.0D);
+            for (ServerPlayer player : sl.getEntitiesOfClass(ServerPlayer.class, checkBox)) {
+                if (player.isCreative() || player.isSpectator() || !player.isAlive()) {
+                    continue;
+                }
+                double dist = Math.hypot(player.getX() - cx, player.getZ() - cz);
+                if (dist > ARENA_RADIUS) {
+                    Vec3 centerVec = new Vec3(cx, player.getY(), cz);
+                    Vec3 away = player.position().subtract(centerVec);
+                    Vec3 inward = away.lengthSqr() > 1.0E-4D ? away.normalize().scale(-0.45D) : new Vec3(-0.45D, 0.0D, 0.0D);
+                    player.setDeltaMovement(player.getDeltaMovement().add(inward.x, 0.12D, inward.z));
+                    player.hurtMarked = true;
+                    if (this.tickCount % 20 == 0) {
+                        player.displayClientMessage(Component.literal("§b✦ The Abyssal Void barrier seals the arena!"), true);
+                        sl.sendParticles(ParticleTypes.REVERSE_PORTAL, player.getX(), player.getY() + 1.0D, player.getZ(),
+                                6, 0.4D, 0.6D, 0.4D, 0.08D);
+                        sendCombatFx(sl, 1, player.getX(), player.getY() + 1.0D, player.getZ(),
+                                0.0F, FX_CYAN, 3.5F, 0.0F, 10);
+                    }
+                }
+            }
+        }
         this.refreshTentacleShield(sl);
         if (this.previousAliveTentacles > 0 && this.aliveTentacleCount == 0 && !this.phaseThreeTriggered) {
             this.staggerTicks = Math.max(this.staggerTicks, 55);
@@ -1701,6 +1728,28 @@ public class RiftKrakenEntity extends Monster {
             double ax = this.anchorPos != null ? this.anchorPos.getX() + 0.5D : this.getX();
             double ay = this.anchorPos != null ? this.anchorPos.getY() + 1.0D : this.getY();
             double az = this.anchorPos != null ? this.anchorPos.getZ() + 0.5D : this.getZ();
+
+            if (this.deathTime == 1) {
+                sl.setWeatherParameters(0, 12000, true, true);
+                sl.playSound(null, ax, ay, az, ModSounds.RIFT_QUAKE.value(), SoundSource.AMBIENT, 3.0F, 0.75F);
+                sl.playSound(null, ax, ay, az, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.WEATHER, 4.0F, 0.6F);
+            }
+
+            if (this.deathTime % 4 == 0) {
+                float shakeIntensity = Math.max(0.4F, 2.8F * (1.0F - (float) this.deathTime / DEATH_SEQUENCE_TICKS));
+                sendCombatFx(sl, 2, ax, ay, az, 0.0F, 0, 0.0F, shakeIntensity, 15);
+                sl.playSound(null, ax, ay, az, SoundEvents.RESPAWN_ANCHOR_AMBIENT, SoundSource.AMBIENT, 1.2F, 0.45F);
+                if (this.deathTime % 8 == 0) {
+                    sl.playSound(null, ax, ay, az, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.WEATHER, 3.0F, 0.7F);
+                    double angle = sl.random.nextDouble() * Math.PI * 2.0D;
+                    double dist = sl.random.nextDouble() * (ARENA_RADIUS - 4.0D);
+                    double bx = ax + Math.cos(angle) * dist;
+                    double bz = az + Math.sin(angle) * dist;
+                    int surfaceY = sl.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR, (int)bx, (int)bz);
+                    sendCombatFx(sl, 16, bx, surfaceY, bz, 0.0F, 0x0FA8B8, 1.5F, 35.0F, 25);
+                }
+            }
+
             sl.sendParticles(ParticleTypes.END_ROD, ax, ay + this.deathTime * 0.35D, az,
                     5, 0.25D, 0.45D, 0.25D, 0.04D);
             if (this.deathTime % 4 == 0) {
@@ -1711,8 +1760,10 @@ public class RiftKrakenEntity extends Monster {
                         SoundSource.HOSTILE, 1.5F, 0.62F);
                 sl.playSound(null, this.blockPosition(), SoundEvents.WITHER_DEATH,
                         SoundSource.HOSTILE, 1.25F, 0.72F);
+                sl.playSound(null, this.blockPosition(), SoundEvents.LIGHTNING_BOLT_THUNDER,
+                        SoundSource.WEATHER, 5.0F, 0.5F);
                 sendCombatFx(sl, 1, ax, ay + 1.0D, az, this.getYRot(), FX_CYAN, 14.0F, 0.0F, 20);
-                sendCombatFx(sl, 2, ax, ay + 1.0D, az, 0.0F, 0, 0.0F, 1.0F, 18);
+                sendCombatFx(sl, 2, ax, ay + 1.0D, az, 0.0F, 0, 0.0F, 1.2F, 18);
             }
             if (this.deathTime >= DEATH_SEQUENCE_TICKS && !this.isRemoved()) {
                 this.remove(RemovalReason.KILLED);
