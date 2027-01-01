@@ -64,6 +64,13 @@ public final class AbyssalSlasherClientExtensions {
                     return true;
                 }
 
+                // Trench Surge: ground-slam windup synced to the shockwave ring burst
+                float plunge = CombatFxClient.plungePoseProgress(partialTick);
+                if (plunge >= 0.0F) {
+                    applyPlungePose(pose, side, plunge, equipProcess);
+                    return true;
+                }
+
                 float charge = charge(player, partialTick);
                 if (charge >= 0.0F && arm == usingArm(player)) {
                     float eased = smoothstep(charge);
@@ -141,6 +148,64 @@ public final class AbyssalSlasherClientExtensions {
     private static HumanoidArm usingArm(Player player) {
         return player.getUsedItemHand() == InteractionHand.MAIN_HAND
                 ? player.getMainArm() : player.getMainArm().getOpposite();
+    }
+
+    /**
+     * Weighty ground-plunge in four phases: lift and turn the tip straight down, slam it deep
+     * into the floor, hold it planted with a decaying tremor, then pull it heavily back out.
+     */
+    private static void applyPlungePose(PoseStack pose, int side, float progress, float equipProcess) {
+        float t = Mth.clamp(progress, 0.0F, 1.0F);
+        float liftY = 0.15F;
+        float liftZ = 0.04F;
+        float depthY = 0.48F;
+        float depthZ = 0.30F;
+        float inwardX = 0.29F;
+        float pitch = 118.0F;
+        float roll = 18.0F;
+        float yaw = 7.0F;
+
+        float vertical;
+        float offsetY;
+        float offsetZ;
+        if (t < 0.22F) { // raise slightly and point the tip down
+            float k = Mth.clamp(t / 0.22F, 0.0F, 1.0F);
+            float ease = 1.0F - (1.0F - k) * (1.0F - k) * (1.0F - k);
+            vertical = ease;
+            offsetY = liftY * ease;
+            offsetZ = liftZ * ease;
+        } else if (t < 0.36F) { // aggressive slam deep into the ground
+            float k = smoothstep((t - 0.22F) / 0.14F);
+            vertical = 1.0F;
+            offsetY = Mth.lerp(k, liftY, -depthY);
+            offsetZ = Mth.lerp(k, liftZ, -depthZ);
+        } else if (t < 0.65F) { // planted hold while the burst fires
+            vertical = 1.0F;
+            offsetY = -depthY;
+            offsetZ = -depthZ;
+        } else { // heavy pull-out and return to idle
+            float k = smoothstep((t - 0.65F) / 0.35F);
+            vertical = 1.0F - k;
+            offsetY = Mth.lerp(k, -depthY, 0.0F);
+            offsetZ = Mth.lerp(k, -depthZ, 0.0F);
+        }
+
+        float tremor = 0.0F;
+        if (t >= 0.36F && t < 0.65F) {
+            float k = (t - 0.36F) / 0.29F;
+            float decay = (1.0F - k) * (1.0F - k);
+            tremor = (Mth.sin(t * 118.0F) * 0.65F + Mth.sin(t * 179.0F) * 0.35F) * decay;
+        }
+
+        pose.translate(side * (0.56F - inwardX * vertical) + 0.009F * tremor,
+                -0.52F - equipProcess * 0.6F * (1.0F - 0.72F * vertical)
+                        + offsetY + 0.014F * tremor,
+                -0.72F + offsetZ + 0.005F * tremor * side);
+        pose.translate(0.0F, -0.2F, 0.0F);
+        pose.mulPose(Axis.XP.rotationDegrees(-pitch * vertical + 1.8F * tremor));
+        pose.mulPose(Axis.ZP.rotationDegrees(side * (roll * vertical + 2.5F * tremor)));
+        pose.mulPose(Axis.YP.rotationDegrees(-side * yaw * vertical + 1.1F * tremor));
+        pose.translate(0.0F, 0.2F, 0.0F);
     }
 
     private static void rotateAtGrip(PoseStack pose, float x, float y, float z) {

@@ -33,6 +33,14 @@ public final class TidebreakerClientExtensions {
             @Override
             public boolean applyForgeHandTransform(PoseStack pose, LocalPlayer player, HumanoidArm arm,
                     ItemStack item, float partialTick, float equipProcess, float swingProcess) {
+                int side = arm == HumanoidArm.RIGHT ? 1 : -1;
+                // Pressure Geyser: ground-slam windup synced to the shockwave ring burst
+                float plunge = CombatFxClient.plungePoseProgress(partialTick);
+                if (plunge >= 0.0F) {
+                    applyPlungePose(pose, side, plunge, equipProcess);
+                    return true;
+                }
+
                 float charge = charge(player, partialTick);
                 if (charge >= 0.0F && arm == usingArm(player)) {
                     chargePose(pose, player, arm, partialTick, equipProcess, charge);
@@ -41,7 +49,6 @@ public final class TidebreakerClientExtensions {
                 if (swingProcess <= 0.0F || player.isAutoSpinAttack()) {
                     return false; // idle: keep vanilla placement
                 }
-                int side = arm == HumanoidArm.RIGHT ? 1 : -1;
                 float t = Mth.clamp(swingProcess, 0.0F, 1.0F);
                 float envelope = Mth.sin(t * Mth.PI);        // 0 at both ends, so no popping
                 float sweep = smoothstep(t);                 // eased 0..1 across the arc
@@ -133,6 +140,64 @@ public final class TidebreakerClientExtensions {
         pose.mulPose(Axis.XP.rotationDegrees(38.0F * eased + Mth.sin(time * 0.2F) * 0.6F * eased));
         pose.mulPose(Axis.ZP.rotationDegrees(side * (-18.0F * eased + Mth.cos(time * 0.17F) * 0.5F * eased)));
         pose.mulPose(Axis.YP.rotationDegrees(side * 12.0F * eased));
+        pose.translate(0.0F, 0.2F, 0.0F);
+    }
+
+    /**
+     * Weighty ground-plunge in four phases: lift and turn the tip straight down, slam it deep
+     * into the floor, hold it planted with a decaying tremor, then pull it heavily back out.
+     */
+    private static void applyPlungePose(PoseStack pose, int side, float progress, float equipProcess) {
+        float t = Mth.clamp(progress, 0.0F, 1.0F);
+        float liftY = 0.15F;
+        float liftZ = 0.04F;
+        float depthY = 0.50F;
+        float depthZ = 0.32F;
+        float inwardX = 0.30F;
+        float pitch = 126.0F;
+        float roll = 15.0F;
+        float yaw = 5.0F;
+
+        float vertical;
+        float offsetY;
+        float offsetZ;
+        if (t < 0.22F) { // raise slightly and point the tip down
+            float k = Mth.clamp(t / 0.22F, 0.0F, 1.0F);
+            float ease = 1.0F - (1.0F - k) * (1.0F - k) * (1.0F - k);
+            vertical = ease;
+            offsetY = liftY * ease;
+            offsetZ = liftZ * ease;
+        } else if (t < 0.36F) { // aggressive slam deep into the ground
+            float k = smoothstep((t - 0.22F) / 0.14F);
+            vertical = 1.0F;
+            offsetY = Mth.lerp(k, liftY, -depthY);
+            offsetZ = Mth.lerp(k, liftZ, -depthZ);
+        } else if (t < 0.65F) { // planted hold while the burst fires
+            vertical = 1.0F;
+            offsetY = -depthY;
+            offsetZ = -depthZ;
+        } else { // heavy pull-out and return to idle
+            float k = smoothstep((t - 0.65F) / 0.35F);
+            vertical = 1.0F - k;
+            offsetY = Mth.lerp(k, -depthY, 0.0F);
+            offsetZ = Mth.lerp(k, -depthZ, 0.0F);
+        }
+
+        float tremor = 0.0F;
+        if (t >= 0.36F && t < 0.65F) {
+            float k = (t - 0.36F) / 0.29F;
+            float decay = (1.0F - k) * (1.0F - k);
+            tremor = (Mth.sin(t * 118.0F) * 0.65F + Mth.sin(t * 179.0F) * 0.35F) * decay;
+        }
+
+        pose.translate(side * (0.56F - inwardX * vertical) + 0.010F * tremor,
+                -0.52F - equipProcess * 0.6F * (1.0F - 0.72F * vertical)
+                        + offsetY + 0.015F * tremor,
+                -0.72F + offsetZ + 0.006F * tremor * side);
+        pose.translate(0.0F, -0.2F, 0.0F);
+        pose.mulPose(Axis.XP.rotationDegrees(-pitch * vertical + 1.9F * tremor));
+        pose.mulPose(Axis.ZP.rotationDegrees(side * (roll * vertical + 2.7F * tremor)));
+        pose.mulPose(Axis.YP.rotationDegrees(-side * yaw * vertical + 1.2F * tremor));
         pose.translate(0.0F, 0.2F, 0.0F);
     }
 

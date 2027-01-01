@@ -137,6 +137,10 @@ dependencies {
     implementation "curse.maven:ldlib-626676:9059591"    // LDLib2 2.2.42 (required by Photon 2)
     implementation "curse.maven:photon-871522:7379876"   // Photon 2 2.1.4
 
+    // Runtime-only for testing Better Combat animations (keeps mod optional/standalone)
+    localRuntime "maven.modrinth:5sy6g3kz:VhIOvcXP" // Better Combat 2.4.0+1.21.1-neoforge
+    localRuntime "maven.modrinth:gedNE4y2:q60QWuOK" // playerAnimator 2.0.1+1.21.1 (NeoForge)
+    localRuntime "maven.modrinth:9s6osm5g:izKINKFg" // Cloth Config API 15.0.140+neoforge
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
     // compileOnly "mezz.jei:jei-${mc_version}-common-api:${jei_version}"

@@ -80,6 +80,12 @@ public class CombatFxClient {
     private static int severPoseTicks;
     private static int severPoseLength = 1;
 
+    // Ground-slam / plunge first-person pose for Trench Surge, Pressure Geyser and the Sabre finisher.
+    // 16 ticks = 0.8s: raise/vertical tip, deep slam, planted hold through the burst, then heavy pull-out.
+    private static final int PLUNGE_POSE_TICKS = 16;
+    private static int plungePoseTicks;
+    private static int plungePoseLength = PLUNGE_POSE_TICKS;
+
     public static RenderType additiveColorRenderType() {
         return FxRenderTypes.ADDITIVE_COLOR;
     }
@@ -96,6 +102,7 @@ public class CombatFxClient {
         meterCharge = meterCast = meterWindow = 0;
         slasherCleaveLeft = slasherSurgeLeft = slasherSeverLeft = 0;
         severPoseTicks = 0;
+        plungePoseTicks = 0;
         lastLevel = null;
     }
 
@@ -216,6 +223,9 @@ public class CombatFxClient {
             castStep = (int) payload.scale();
             castLength = Math.max(1, payload.durationTicks());
             castTicks = castLength;
+            if (castStep == 2) { // Sabre finisher collapse drives the shared ground-plunge
+                triggerPlungePose();
+            }
             return;
         }
         if (payload.fxType() == 6) { // first-person thrust pose for the local player
@@ -224,6 +234,7 @@ public class CombatFxClient {
             return;
         }
         if (payload.fxType() == FX_PRESSURE_GEYSER) {
+            triggerPlungePose(payload.x(), payload.y(), payload.z());
             spawnPressureGeyserFx(payload.x(), payload.y(), payload.z(), payload.scale(), payload.durationTicks());
             return;
         }
@@ -298,7 +309,10 @@ public class CombatFxClient {
                         p.color(), DEEP_PURPLE, 0.50F, duration, false);
                 spawnGlowHalo(x, y, z, size * 0.2F, size * 0.55F, p.color(), DEEP_PURPLE, 0.28F, duration);
             }
-            case SlasherCombat.FX_SURGE -> spawnTrenchSurge(x, y, z, size, duration);
+            case SlasherCombat.FX_SURGE -> {
+                triggerPlungePose(x, y, z);
+                spawnTrenchSurge(x, y, z, size, duration);
+            }
             case SlasherCombat.FX_BURST -> spawnExecutionBurst(x, y, z, size, duration);
             default -> {
             }
@@ -346,6 +360,27 @@ public class CombatFxClient {
     public static float severPoseProgress(float partialTick) {
         return severPoseTicks <= 0 ? -1.0F
                 : Mth.clamp((severPoseLength - severPoseTicks + partialTick) / severPoseLength, 0.0F, 1.0F);
+    }
+
+    /** 0..1 through the ground-slam plunge pose, or -1 when idle. */
+    public static float plungePoseProgress(float partialTick) {
+        return plungePoseTicks <= 0 ? -1.0F
+                : Mth.clamp((plungePoseLength - plungePoseTicks + partialTick) / plungePoseLength, 0.0F, 1.0F);
+    }
+
+    /** Starts the plunge on the caster's client only; nearby players still get the world VFX. */
+    private static void triggerPlungePose(double x, double y, double z) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.player.position().distanceToSqr(x, y, z) > 4.0D) {
+            return;
+        }
+        triggerPlungePose();
+    }
+
+    /** Direct trigger for payloads that are already owner-only. */
+    private static void triggerPlungePose() {
+        plungePoseLength = PLUNGE_POSE_TICKS;
+        plungePoseTicks = plungePoseLength;
     }
 
     /** 0..1 through the Trench Dash thrust, or -1 when idle. */
@@ -424,6 +459,7 @@ public class CombatFxClient {
         if (slasherSurgeLeft > 0) slasherSurgeLeft--;
         if (slasherSeverLeft > 0) slasherSeverLeft--;
         if (severPoseTicks > 0) severPoseTicks--;
+        if (plungePoseTicks > 0) plungePoseTicks--;
         EFFECTS.removeIf(fx -> fx.fxType >= 3 && ++fx.age > fx.duration);
         WORLD_VFX.removeIf(vfx -> ++vfx.age > vfx.duration);
     }
