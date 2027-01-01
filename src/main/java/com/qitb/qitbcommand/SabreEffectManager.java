@@ -97,7 +97,7 @@ public class SabreEffectManager {
                 new CombatFxPayload(11, eye.x, eye.y, eye.z, 0.0F, 0, step, 0.0F, 8));
         Vec3 origin = eye.subtract(0.0, 0.45, 0.0);
         // For the rift wave the intensity field carries the pitch
-        sendFx(level, STEP_FX[step], origin, owner.getYRot(), PURPLE, (float) reach, owner.getXRot(), 14);
+        sendFx(level, STEP_FX[step], origin, owner.getYRot(), (float) reach, owner.getXRot(), 14);
     }
 
     static void startDash(ServerLevel level, ServerPlayer owner) {
@@ -105,7 +105,7 @@ public class SabreEffectManager {
         EFFECTS.add(new Dash(level, owner));
         level.playSound(null, owner.blockPosition(), ModSounds.TRENCH_DASH.get(), SoundSource.PLAYERS, 1.0F, 1.0F);
         Vec3 origin = owner.position().add(0.0, owner.getBbHeight() * 0.45, 0.0);
-        sendFx(level, 7, origin, owner.getYRot(), PURPLE, 6.0F, owner.getXRot(), 10);
+        sendFx(level, 7, origin, owner.getYRot(), 6.0F, owner.getXRot(), 10);
         PacketDistributor.sendToPlayer(owner,
                 new CombatFxPayload(6, origin.x, origin.y, origin.z, 0.0F, 0, 0.0F, 0.0F, 10));
     }
@@ -183,7 +183,7 @@ public class SabreEffectManager {
         }
     }
 
-    private static boolean canTarget(ServerPlayer owner, LivingEntity e) {
+    static boolean canTarget(ServerPlayer owner, LivingEntity e) {
         return e.isAlive() && e.isAttackable() && isFoe(owner, e);
     }
 
@@ -199,17 +199,17 @@ public class SabreEffectManager {
         return !(e instanceof Player other) || (!other.isCreative() && owner.canHarmPlayer(other));
     }
 
-    private static boolean clearPath(ServerLevel level, ServerPlayer owner, Vec3 from, LivingEntity target) {
+    static boolean clearPath(ServerLevel level, ServerPlayer owner, Vec3 from, LivingEntity target) {
         return level.clip(new ClipContext(from, target.getBoundingBox().getCenter(),
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, owner)).getType() == HitResult.Type.MISS
                 || level.clip(new ClipContext(from, target.getEyePosition(),
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, owner)).getType() == HitResult.Type.MISS;
     }
 
-    private static void sendFx(ServerLevel level, int type, Vec3 at, float yaw, int color,
+    private static void sendFx(ServerLevel level, int type, Vec3 at, float yaw,
                                float scale, float intensity, int duration) {
         PacketDistributor.sendToPlayersNear(level, null, at.x, at.y, at.z, 40.0,
-                new CombatFxPayload(type, at.x, at.y, at.z, yaw, color, scale, intensity, duration));
+                new CombatFxPayload(type, at.x, at.y, at.z, yaw, PURPLE, scale, intensity, duration));
     }
 
     private static void shake(ServerPlayer owner, float strength, int duration) {
@@ -390,7 +390,7 @@ public class SabreEffectManager {
                 EFFECTS.add(new Pull(level, ownerId, target, owner.position(), STEP_PULL[step]));
             }
             EFFECTS.add(new Tether(level, ownerId, center, STEP_AIR[step]));
-            sendFx(level, 4, center, owner.getYRot(), PURPLE, 1.6F + Math.min(1.0F, caught * 0.25F), 0.0F, 8);
+            sendFx(level, 4, center, owner.getYRot(), 1.6F + Math.min(1.0F, caught * 0.25F), 0.0F, 8);
             level.sendParticles(PURPLE_DUST, center.x, center.y, center.z, 14, 0.3, 0.35, 0.3, 0.0);
             if (target.isInWater()) {
                 level.playSound(null, target.blockPosition(), ModSounds.SABRE_UNDERWATER_HIT.get(),
@@ -618,7 +618,7 @@ public class SabreEffectManager {
                 return;
             }
             Vec3 center = target.getBoundingBox().getCenter();
-            sendFx(level, 4, center, owner.getYRot(), PURPLE, 2.2F, 0.0F, 8);
+            sendFx(level, 4, center, owner.getYRot(), 2.2F, 0.0F, 8);
             if (target.isInWater()) {
                 level.playSound(null, target.blockPosition(), ModSounds.SABRE_UNDERWATER_HIT.get(),
                         SoundSource.PLAYERS, 0.9F, 1.05F);
@@ -640,7 +640,7 @@ public class SabreEffectManager {
             }
             clearMark(target);
             float size = Math.max(1.8F, target.getBbHeight() * 1.3F);
-            sendFx(level, 5, center, owner.getYRot(), PURPLE, size, 0.0F, 14);
+            sendFx(level, 5, center, owner.getYRot(), size, 0.0F, 14);
             shake(owner, 0.9F, 14);
             level.playSound(null, target.blockPosition(), ModSounds.VOID_EXECUTION.get(), SoundSource.PLAYERS, 1.2F, 1.0F);
             level.sendParticles(ParticleTypes.SWEEP_ATTACK, center.x, center.y, center.z, 3, 0.4, 0.4, 0.4, 0.0);

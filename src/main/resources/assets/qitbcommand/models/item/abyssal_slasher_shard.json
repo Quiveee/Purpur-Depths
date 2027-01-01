@@ -1,0 +1,86 @@
+{
+ "textures": {
+  "layer0": "qitbcommand:item/abyssal_slasher_blade",
+  "particle": "qitbcommand:item/abyssal_slasher_blade"
+ },
+ "elements": [
+  {
+   "name": "shard",
+   "from": [
+    7.75,
+    10.4,
+    7.75
+   ],
+   "to": [
+    8.25,
+    11.6,
+    8.25
+   ],
+   "rotation": {
+    "angle": 22.5,
+    "axis": "z",
+    "origin": [
+     8,
+     11.0,
+     8
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      11.06,
+      8.2,
+      11.56,
+      9.4
+     ],
+     "texture": "#layer0"
+    },
+    "south": {
+     "uv": [
+      13.28,
+      9.21,
+      13.78,
+      10.41
+     ],
+     "texture": "#layer0"
+    },
+    "east": {
+     "uv": [
+      15.49,
+      7.93,
+      15.99,
+      9.13
+     ],
+     "texture": "#layer0"
+    },
+    "west": {
+     "uv": [
+      11.1,
+      8.58,
+      11.6,
+      9.78
+     ],
+     "texture": "#layer0"
+    },
+    "up": {
+     "uv": [
+      8.07,
+      10.16,
+      8.57,
+      10.66
+     ],
+     "texture": "#layer0"
+    },
+    "down": {
+     "uv": [
+      14.96,
+      10.68,
+      15.46,
+      11.18
+     ],
+     "texture": "#layer0"
+    }
+   }
+  }
+ ]
+}

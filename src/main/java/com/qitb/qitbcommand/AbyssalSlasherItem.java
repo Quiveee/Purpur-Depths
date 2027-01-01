@@ -1,7 +1,9 @@
 package com.qitb.qitbcommand;
 
 import com.qitb.qitbcommand.network.CombatFxPayload;
+import java.util.List;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -11,8 +13,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -20,149 +21,251 @@ import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.Tiers;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-import java.util.List;
-
 public class AbyssalSlasherItem extends SwordItem {
-    public static final int CLEAVE_COOLDOWN_TICKS = 120; // 6s
-    public static final int SURGE_COOLDOWN_TICKS = 200;  // 10s
     private static final String CLEAVE_READY = "qitb_slasher_cleave_ready";
     private static final String SURGE_READY = "qitb_slasher_surge_ready";
+    private static final String SEVER_READY = "qitb_slasher_sever_ready";
     private static final String LAST_CAST = "qitb_slasher_last_cast";
     private static final String LAST_SWING = "qitb_slasher_last_swing";
 
     public AbyssalSlasherItem(Properties properties) {
-        // Netherite base: 1 (player) + 4 (netherite) + 4 = 9 attack damage; 4.0 - 2.4 = 1.6 attack speed
-        super(Tiers.NETHERITE, properties.rarity(Rarity.EPIC).attributes(
-                SwordItem.createAttributes(Tiers.NETHERITE, 4, -2.4F)
+        // 1 (player) + 4 (netherite) + 7 = 12 attack damage (Netherite Sword: 8); 4.0 - 2.7 = 1.3 attack speed
+        super(Tiers.NETHERITE, properties.rarity(Rarity.EPIC).fireResistant().attributes(
+                SwordItem.createAttributes(Tiers.NETHERITE, 7, -2.7F)
         ));
     }
 
+    // ---- Melee ----
+
+    @Override
+    public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+        if (attacker.level() instanceof ServerLevel sl) {
+            SlasherEffectManager.meleeImpact(sl, attacker, target);
+        }
+        return super.hurtEnemy(stack, target, attacker);
+    }
+
+    @Override
+    public boolean onEntitySwing(ItemStack stack, LivingEntity entity, InteractionHand hand) {
+        if (!(entity instanceof ServerPlayer sp)) {
+            return false;
+        }
+        CompoundTag data = sp.getPersistentData();
+        long now = sp.level().getGameTime();
+        long sinceSwing = now - data.getLong(LAST_SWING);
+        // Rate limited; abilities send their own ribbon, and attacking a block is mining
+        if ((sinceSwing >= 0 && sinceSwing < 4) || now - data.getLong(LAST_CAST) <= 1
+                || sp.pick(sp.blockInteractionRange(), 0.0F, false).getType() == HitResult.Type.BLOCK) {
+            return false;
+        }
+        data.putLong(LAST_SWING, now);
+        SlasherEffectManager.swingRibbon(sp);
+        return false;
+    }
+
+    // ---- Abilities ----
+
+    /** Sneak: Trench Surge at once. Otherwise, hold: released early it cleaves, fully charged it executes. */
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        if (!player.isShiftKeyDown()) {
+            player.startUsingItem(hand);
+            return InteractionResultHolder.consume(stack);
+        }
         if (!(player instanceof ServerPlayer sp)) {
             return InteractionResultHolder.consume(stack);
         }
-
-        boolean surge = sp.isShiftKeyDown();
-        String key = surge ? SURGE_READY : CLEAVE_READY;
-        String name = surge ? "Trench Surge" : "Abyssal Cleave";
-        int cooldown = surge ? SURGE_COOLDOWN_TICKS : CLEAVE_COOLDOWN_TICKS;
-
-        CompoundTag data = sp.getPersistentData();
-        long now = sp.level().getGameTime();
-        long left = data.getLong(key) - now;
-        if (left > 0 && left <= cooldown) {
-            sp.displayClientMessage(Component.literal(
-                    "§5" + name + " §7recharging: " + String.format("%.1f", left / 20.0F) + "s"), true);
+        int left = remaining(sp, SURGE_READY, SlasherCombat.SURGE_COOLDOWN_TICKS);
+        if (left > 0) {
+            deny(sp, "Trench Surge", left);
             return InteractionResultHolder.fail(stack);
         }
-
-        data.putLong(key, now + cooldown);
-        data.putLong(LAST_CAST, now);
-        ServerLevel sl = sp.serverLevel();
-        if (surge) {
-            castTrenchSurge(sl, sp);
-        } else {
-            castAbyssalCleave(sl, sp);
-        }
-        sp.swing(hand, true);
-        stack.hurtAndBreak(surge ? 2 : 1, sp, LivingEntity.getSlotForHand(hand));
+        begin(sp, SURGE_READY, SlasherCombat.SURGE_COOLDOWN_TICKS);
+        SlasherEffectManager.castSurge(sp.serverLevel(), sp);
+        finish(sp, stack, hand, 2, "§b§l[TRENCH SURGE] §7Absorption II + Resistance II");
         return InteractionResultHolder.consume(stack);
     }
 
     @Override
-    @SuppressWarnings("removal")
-    public boolean onEntitySwing(ItemStack stack, LivingEntity entity) {
-        if (entity instanceof ServerPlayer sp) {
-            CompoundTag data = sp.getPersistentData();
-            long now = sp.level().getGameTime();
-            long sinceSwing = now - data.getLong(LAST_SWING);
-            if (sinceSwing >= 0 && sinceSwing < 4) {
-                return false;
-            }
-            if (now - data.getLong(LAST_CAST) <= 1) {
-                return false;
-            }
-            if (sp.pick(sp.blockInteractionRange(), 0.0F, false).getType() == HitResult.Type.BLOCK) {
-                return false;
-            }
-            data.putLong(LAST_SWING, now);
-            float tilt = sp.getRandom().nextBoolean() ? 18.0F : -18.0F;
-            sendCrescent(sp.serverLevel(), sp, 4.4F, 8, tilt);
+    public void releaseUsing(ItemStack stack, Level level, LivingEntity user, int timeLeft) {
+        if (!(user instanceof ServerPlayer sp)) {
+            return;
         }
-        return false;
+        int held = getUseDuration(stack, user) - timeLeft;
+        InteractionHand hand = sp.getUsedItemHand();
+        int severLeft = 0;
+        if (SlasherCombat.fullyCharged(held)) {
+            severLeft = remaining(sp, SEVER_READY, SlasherCombat.SEVER_COOLDOWN_TICKS);
+            if (severLeft == 0) {
+                if (sp.isPassenger()) {
+                    sp.displayClientMessage(
+                            Component.literal("§5Abyssal Execution §7can't be used while riding"), true);
+                    return;
+                }
+                begin(sp, SEVER_READY, SlasherCombat.SEVER_COOLDOWN_TICKS);
+                SlasherEffectManager.castSever(sp.serverLevel(), sp);
+                finish(sp, stack, hand, 3, "§d§l[ABYSSAL EXECUTION]");
+                return;
+            }
+        }
+
+        int cleaveLeft = remaining(sp, CLEAVE_READY, SlasherCombat.CLEAVE_COOLDOWN_TICKS);
+        if (cleaveLeft > 0) {
+            deny(sp, severLeft > 0 ? "Abyssal Execution" : "Abyssal Cleave", severLeft > 0 ? severLeft : cleaveLeft);
+            return;
+        }
+        begin(sp, CLEAVE_READY, SlasherCombat.CLEAVE_COOLDOWN_TICKS);
+        SlasherEffectManager.castCleave(sp.serverLevel(), sp);
+        finish(sp, stack, hand, 1, severLeft > 0
+                ? "§5[Abyssal Cleave] §7Execution in " + seconds(severLeft)
+                : "§5§l[ABYSSAL CLEAVE]");
     }
 
-    private static void sendCrescent(ServerLevel sl, ServerPlayer sp, float scale, int ticks, float tilt) {
-        double x = sp.getX();
-        double y = sp.getY() + sp.getEyeHeight() * 0.75D;
-        double z = sp.getZ();
-        PacketDistributor.sendToPlayersNear(sl, null, x, y, z, 30.0D,
-                new CombatFxPayload(SabreCombat.CRESCENT_FX, x, y, z, sp.getYRot(),
-                        SabreCombat.CRESCENT_COLOR_PURPLE, scale, tilt, ticks));
+    @Override
+    public void onUseTick(Level level, LivingEntity user, ItemStack stack, int remainingUse) {
+        if (!(user instanceof ServerPlayer sp)) {
+            return;
+        }
+        int held = getUseDuration(stack, user) - remainingUse;
+        if (held < 3 || remaining(sp, SEVER_READY, SlasherCombat.SEVER_COOLDOWN_TICKS) > 0) {
+            return;
+        }
+        if (held == SlasherCombat.SEVER_CHARGE_TICKS) {
+            sp.playNotifySound(ModSounds.CHARGE_READY.get(), SoundSource.PLAYERS, 0.9F, 0.8F);
+            sp.displayClientMessage(Component.literal("§dAbyssal Execution armed: release"), true);
+        } else if (held < SlasherCombat.SEVER_CHARGE_TICKS) {
+            double a = held * 0.7;
+            sp.serverLevel().sendParticles(ParticleTypes.REVERSE_PORTAL, sp.getX() + Math.cos(a),
+                    sp.getY() + 0.8, sp.getZ() + Math.sin(a), 3, 0.05, 0.1, 0.05, 0.02);
+        }
     }
 
-    private static void castAbyssalCleave(ServerLevel sl, ServerPlayer sp) {
-        sendCrescent(sl, sp, 5.6F, 9, 12.0F);
-        Vec3 eye = sp.getEyePosition();
-        Vec3 look = sp.getLookAngle().normalize();
-        for (double d = 1.5D; d <= 10.0D; d += 0.6D) {
-            Vec3 p = eye.add(look.scale(d));
-            sl.sendParticles(ParticleTypes.SWEEP_ATTACK, p.x, p.y - 0.2D, p.z, 1, 0.3, 0.1, 0.3, 0.0);
-            sl.sendParticles(ParticleTypes.PORTAL, p.x, p.y, p.z, 5, 0.4, 0.25, 0.4, 0.1);
-            sl.sendParticles(ParticleTypes.SQUID_INK, p.x, p.y, p.z, 2, 0.3, 0.2, 0.3, 0.02);
-        }
-
-        AABB box = new AABB(eye, eye.add(look.scale(10.0D))).inflate(2.0D);
-        for (LivingEntity target : sl.getEntitiesOfClass(LivingEntity.class, box, e -> e != sp && e.isAlive())) {
-            Vec3 center = target.getBoundingBox().getCenter();
-            double proj = center.subtract(eye).dot(look);
-            if (proj < 0.0D || proj > 10.5D) continue;
-            if (eye.add(look.scale(proj)).distanceTo(center) > 2.4D) continue;
-
-            target.hurt(sl.damageSources().indirectMagic(sp, sp), 10.0F);
-            target.addEffect(new MobEffectInstance(MobEffects.WITHER, 60, 1));
-        }
-        sl.playSound(null, sp.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.65F, 1.35F);
+    @Override
+    public int getUseDuration(ItemStack stack, LivingEntity user) {
+        return 72000;
     }
 
-    private static void castTrenchSurge(ServerLevel sl, ServerPlayer sp) {
-        sendCrescent(sl, sp, 6.4F, 10, 6.0F);
-        Vec3 origin = sp.position().add(0.0D, 0.8D, 0.0D);
-        for (int i = 0; i < 36; i++) {
-            double a = (Math.PI * 2.0D * i) / 36.0D;
-            double rx = origin.x + Math.cos(a) * 5.0D;
-            double rz = origin.z + Math.sin(a) * 5.0D;
-            sl.sendParticles(ParticleTypes.REVERSE_PORTAL, rx, origin.y, rz, 3, 0.3, 0.5, 0.3, 0.12);
-            sl.sendParticles(ParticleTypes.END_ROD, rx, origin.y, rz, 1, 0.2, 0.3, 0.2, 0.05);
+    /** Raised-blade pose for other players; first person is posed on the client. */
+    @Override
+    public UseAnim getUseAnimation(ItemStack stack) {
+        return UseAnim.SPEAR;
+    }
+
+    // ---- Cooldowns and feedback ----
+
+    private static void begin(ServerPlayer sp, String key, int cooldown) {
+        long now = sp.level().getGameTime();
+        sp.getPersistentData().putLong(key, now + cooldown);
+        sp.getPersistentData().putLong(LAST_CAST, now);
+    }
+
+    private static void finish(ServerPlayer sp, ItemStack stack, InteractionHand hand, int wear, String message) {
+        sp.swing(hand, true);
+        stack.hurtAndBreak(wear, sp, LivingEntity.getSlotForHand(hand));
+        sp.displayClientMessage(Component.literal(message), true);
+        syncStatus(sp);
+    }
+
+    private static void deny(ServerPlayer sp, String name, int left) {
+        sp.displayClientMessage(Component.literal("§5" + name + " §7recharging: " + seconds(left)), true);
+        sp.playNotifySound(SoundEvents.DISPENSER_FAIL, SoundSource.PLAYERS, 0.5F, 0.7F);
+    }
+
+    private static String seconds(int ticks) {
+        return String.format("%.1fs", ticks / 20.0F);
+    }
+
+    private static int remaining(ServerPlayer sp, String key, int max) {
+        return SlasherCombat.remaining(sp.getPersistentData().getLong(key), sp.level().getGameTime(), max);
+    }
+
+    /** A kill during Abyssal Execution gives back part of its cooldown. */
+    static void refundSever(ServerPlayer sp) {
+        int left = remaining(sp, SEVER_READY, SlasherCombat.SEVER_COOLDOWN_TICKS);
+        if (left == 0) {
+            return;
+        }
+        long now = sp.level().getGameTime();
+        // At least one tick stays, so the usual "ready" cue still fires
+        int rest = Math.max(1, left - SlasherCombat.SEVER_KILL_REFUND_TICKS);
+        sp.getPersistentData().putLong(SEVER_READY, now + rest);
+        sp.displayClientMessage(Component.literal("§d§l[EXECUTED] §7Execution cooldown -"
+                + seconds(left - rest)), true);
+        syncStatus(sp);
+    }
+
+    private static void syncStatus(ServerPlayer sp) {
+        PacketDistributor.sendToPlayer(sp, new CombatFxPayload(SlasherCombat.FX_STATUS,
+                sp.getX(), sp.getY(), sp.getZ(), 0.0F, 0,
+                remaining(sp, CLEAVE_READY, SlasherCombat.CLEAVE_COOLDOWN_TICKS),
+                remaining(sp, SURGE_READY, SlasherCombat.SURGE_COOLDOWN_TICKS),
+                remaining(sp, SEVER_READY, SlasherCombat.SEVER_COOLDOWN_TICKS)));
+    }
+
+    @Override
+    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
+        if (!(entity instanceof ServerPlayer sp)) {
+            return;
+        }
+        long now = level.getGameTime();
+        // The stack carries "Execution recharging" so every client can dim the core; no flag means armed
+        boolean cooling = remaining(sp, SEVER_READY, SlasherCombat.SEVER_COOLDOWN_TICKS) > 0;
+        if (cooling != stack.has(DataComponents.CUSTOM_MODEL_DATA) && !(sp.isUsingItem() && sp.getUseItem() == stack)) {
+            if (cooling) {
+                stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(1));
+            } else {
+                stack.remove(DataComponents.CUSTOM_MODEL_DATA);
+            }
         }
 
-        AABB area = sp.getBoundingBox().inflate(10.0D, 4.0D, 10.0D);
-        for (LivingEntity target : sl.getEntitiesOfClass(LivingEntity.class, area, e -> e != sp && e.isAlive())) {
-            target.hurt(sl.damageSources().indirectMagic(sp, sp), 12.0F);
-            Vec3 away = target.position().subtract(sp.position()).normalize();
-            target.push(away.x * 1.1D, 0.45D, away.z * 1.1D);
-            target.hurtMarked = true;
-            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 1));
+        if (sp.getMainHandItem() != stack && sp.getOffhandItem() != stack) {
+            return;
         }
-        sp.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 120, 1));
-        sp.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 80, 1));
-        sl.playSound(null, sp.blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.PLAYERS, 0.85F, 0.75F);
+        if (now % 10 == 0) {
+            syncStatus(sp);
+        }
+        CompoundTag data = sp.getPersistentData();
+        String ready = data.getLong(SEVER_READY) == now ? "§dAbyssal Execution ready"
+                : data.getLong(SURGE_READY) == now ? "§bTrench Surge ready"
+                : data.getLong(CLEAVE_READY) == now ? "§5Abyssal Cleave ready" : null;
+        if (ready != null) {
+            sp.displayClientMessage(Component.literal(ready), true);
+            sp.playNotifySound(ModSounds.CHARGE_READY.get(), SoundSource.PLAYERS, 0.35F, 1.3F);
+        }
+    }
+
+    @Override
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        // Durability and core-state changes must not dip the blade mid-ability
+        return slotChanged || !newStack.is(oldStack.getItem());
     }
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Placeholder Relic Blade").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
-        tooltip.add(Component.literal("Right-Click: Abyssal Cleave (6s)").withStyle(ChatFormatting.DARK_PURPLE));
-        tooltip.add(Component.literal(" 10m slash, 10 magic dmg + Wither II").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.literal("Sneak + Right-Click: Trench Surge (10s)").withStyle(ChatFormatting.DARK_PURPLE));
-        tooltip.add(Component.literal(" 10m shockwave, 12 magic dmg, knockback + shield").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.literal("Apex Abyssal Relic").withStyle(ChatFormatting.DARK_AQUA, ChatFormatting.BOLD));
+        tooltip.add(Component.literal("The trench kept one edge for itself.")
+                .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+        ability(tooltip, "Right-Click: Abyssal Cleave", SlasherCombat.CLEAVE_COOLDOWN_TICKS,
+                "10m void crescent: 10 magic dmg + Wither II");
+        ability(tooltip, "Sneak + Right-Click: Trench Surge", SlasherCombat.SURGE_COOLDOWN_TICKS,
+                "10m shockwave: 12 magic dmg, knockback, shield");
+        ability(tooltip, "Hold, then release: Abyssal Execution", SlasherCombat.SEVER_COOLDOWN_TICKS,
+                "Rift blink, delayed cross-slash, rift burst");
+        tooltip.add(Component.literal(" Hits harder on the wounded and on bosses")
+                .withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.literal(" A kill returns 7s of its cooldown")
+                .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+    }
+
+    private static void ability(List<Component> tooltip, String title, int cooldown, String detail) {
+        tooltip.add(Component.literal(title + " (" + cooldown / 20 + "s)").withStyle(ChatFormatting.LIGHT_PURPLE));
+        tooltip.add(Component.literal(" " + detail).withStyle(ChatFormatting.GRAY));
     }
 }

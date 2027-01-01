@@ -1,6 +1,145 @@
 {
-  "parent": "minecraft:item/handheld",
-  "textures": {
-    "layer0": "qitbcommand:item/abyssal_slasher"
+ "parent": "minecraft:builtin/entity",
+ "gui_light": "front",
+ "textures": {
+  "particle": "qitbcommand:item/abyssal_slasher_blade"
+ },
+ "display": {
+  "thirdperson_righthand": {
+   "rotation": [
+    0,
+    90,
+    10
+   ],
+   "translation": [
+    0,
+    1.4,
+    1
+   ],
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  "thirdperson_lefthand": {
+   "rotation": [
+    0,
+    -90,
+    -10
+   ],
+   "translation": [
+    0,
+    1.4,
+    1
+   ],
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  "firstperson_righthand": {
+   "rotation": [
+    0,
+    90,
+    -20
+   ],
+   "translation": [
+    1.13,
+    2.3,
+    0.4
+   ],
+   "scale": [
+    0.56,
+    0.56,
+    0.56
+   ]
+  },
+  "firstperson_lefthand": {
+   "rotation": [
+    0,
+    -90,
+    20
+   ],
+   "translation": [
+    1.13,
+    2.3,
+    0.4
+   ],
+   "scale": [
+    0.56,
+    0.56,
+    0.56
+   ]
+  },
+  "gui": {
+   "rotation": [
+    0,
+    30,
+    -45
+   ],
+   "translation": [
+    -1.52,
+    -3.6,
+    0
+   ],
+   "scale": [
+    0.656,
+    0.656,
+    0.656
+   ]
+  },
+  "ground": {
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "translation": [
+    0,
+    1,
+    0
+   ],
+   "scale": [
+    0.45,
+    0.45,
+    0.45
+   ]
+  },
+  "fixed": {
+   "rotation": [
+    0,
+    180,
+    -45
+   ],
+   "translation": [
+    1.85,
+    -3.6,
+    0
+   ],
+   "scale": [
+    0.656,
+    0.656,
+    0.656
+   ]
+  },
+  "head": {
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "translation": [
+    0,
+    10,
+    0
+   ],
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
   }
+ }
 }

@@ -11,6 +11,7 @@ public record CombatFxPayload(
         // 7 dash streak, 9 rift backhand, 10 rift collapse
         // Sent to the wielder only: 8 = HUD meter (scale = combo hits cast, intensity = charge,
         // durationTicks = combo window left), 11 = rift pose (scale = combo step)
+        // 12-16 Tidebreaker / rift world effects, 15 crescent ribbon, 20-27 Abyssal Slasher (field meanings in SlasherCombat)
         int fxType,
         double x, double y, double z,
         float yaw,

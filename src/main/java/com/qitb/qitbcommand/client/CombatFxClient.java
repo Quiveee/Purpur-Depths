@@ -2,6 +2,7 @@ package com.qitb.qitbcommand.client;
 
 import com.qitb.qitbcommand.ModItems;
 import com.qitb.qitbcommand.SabreCombat;
+import com.qitb.qitbcommand.SlasherCombat;
 import com.qitb.qitbcommand.network.CombatFxPayload;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -71,6 +72,14 @@ public class CombatFxClient {
     private static int meterCast;
     private static int meterWindow;
 
+    // Abyssal Slasher: ticks left on each cooldown, plus the finisher's first-person pose
+    private static final float SOFT_ALPHA = 0.58F; // ceiling for every Slasher vertex, so nothing blows out
+    private static int slasherCleaveLeft;
+    private static int slasherSurgeLeft;
+    private static int slasherSeverLeft;
+    private static int severPoseTicks;
+    private static int severPoseLength = 1;
+
     public static RenderType additiveColorRenderType() {
         return FxRenderTypes.ADDITIVE_COLOR;
     }
@@ -85,6 +94,8 @@ public class CombatFxClient {
         thrustTicks = 0;
         castTicks = 0;
         meterCharge = meterCast = meterWindow = 0;
+        slasherCleaveLeft = slasherSurgeLeft = slasherSeverLeft = 0;
+        severPoseTicks = 0;
         lastLevel = null;
     }
 
@@ -152,7 +163,7 @@ public class CombatFxClient {
             startX = x - Math.sin(heading) * 1.5;
             startZ = z + Math.cos(heading) * 1.5;
         }
-        addWorldVfx(WorldVfx.tidalSurge(startX, y, startZ, yaw, size, 0.56F, duration, speed));
+        addWorldVfx(WorldVfx.tidalSurge(startX, y, startZ, yaw, size, duration, speed));
     }
 
     /** Rift Shark maelstrom / fissure: deep-purple + void-cyan shockwave rings with short vertical rifts. */
@@ -177,8 +188,8 @@ public class CombatFxClient {
                                           int durationTicks, int color) {
         float width = Math.max(0.35F, thickness);
         float columnHeight = Math.max(8.0F, height);
-        addWorldVfx(WorldVfx.bolt(x, y, z, width, columnHeight, color, VOID_CYAN,
-                0.95F, Math.max(8, durationTicks)));
+        addWorldVfx(WorldVfx.bolt(x, y, z, width, columnHeight, color,
+                Math.max(8, durationTicks)));
     }
 
     private static void addWorldVfx(WorldVfx vfx) {
@@ -189,7 +200,7 @@ public class CombatFxClient {
             lastLevel = mc.level;
         }
         while (WORLD_VFX.size() >= MAX_WORLD_VFX) {
-            WORLD_VFX.remove(0);
+            WORLD_VFX.removeFirst();
         }
         WORLD_VFX.add(vfx);
     }
@@ -231,10 +242,110 @@ public class CombatFxClient {
                     payload.scale(), payload.intensity(), payload.durationTicks(), payload.color());
             return;
         }
+        if (payload.fxType() >= SlasherCombat.FX_STATUS && payload.fxType() <= SlasherCombat.FX_BLINK) {
+            handleSlasher(payload);
+            return;
+        }
+        addEffect(payload);
+    }
+
+    private static void addEffect(CombatFxPayload payload) {
         while (EFFECTS.size() >= MAX_EFFECTS) {
-            EFFECTS.remove(0);
+            EFFECTS.removeFirst();
         }
         EFFECTS.add(new Fx(payload));
+    }
+
+    // ---- Abyssal Slasher ----
+
+    private static void handleSlasher(CombatFxPayload p) {
+        double x = p.x(), y = p.y(), z = p.z();
+        float size = p.scale();
+        int duration = Math.max(1, p.durationTicks());
+        switch (p.fxType()) {
+            case SlasherCombat.FX_STATUS -> {
+                slasherCleaveLeft = (int) p.scale();
+                slasherSurgeLeft = (int) p.intensity();
+                slasherSeverLeft = p.durationTicks();
+            }
+            case SlasherCombat.FX_SEVER_POSE -> {
+                severPoseLength = duration;
+                severPoseTicks = duration;
+            }
+            case SlasherCombat.FX_CRESCENT -> {
+                addEffect(p); // dark wake, drawn with normal blending under the glow
+                addWorldVfx(WorldVfx.slash(WorldVfxKind.CRESCENT, x, y, z, p.yaw(), size, p.intensity(),
+                        p.color(), duration));
+                spawnGlowHalo(x, y, z, 0.3F, 1.4F, p.color(), DEEP_PURPLE, 0.34F, 8);
+            }
+            case SlasherCombat.FX_CROSS -> {
+                addWorldVfx(WorldVfx.slash(WorldVfxKind.CROSS, x, y, z, p.yaw(), size, p.intensity(),
+                        p.color(), duration));
+                if (p.intensity() < 0.5F) { // the execution cross, not a plain hit
+                    spawnGlowHalo(x, y, z, size * 0.2F, size * 0.9F, p.color(), DEEP_PURPLE, 0.40F, duration);
+                }
+            }
+            case SlasherCombat.FX_BLINK -> {
+                addWorldVfx(WorldVfx.slash(WorldVfxKind.STREAK, x, y, z, p.yaw(), size, p.intensity(),
+                        p.color(), duration));
+                Vec3 end = new Vec3(x, y, z)
+                        .add(Vec3.directionFromRotation(p.intensity(), p.yaw()).scale(size));
+                spawnGlowHalo(x, y, z, 0.4F, 1.6F, p.color(), DEEP_PURPLE, 0.40F, 10);
+                spawnGlowHalo(end.x, end.y, end.z, 0.5F, 2.0F, RIFT_MAGENTA, DEEP_PURPLE, 0.40F, 10);
+            }
+            case SlasherCombat.FX_RIFT_MARK -> {
+                spawnShockwaveRing(x, y, z, size * 1.3F, size * 0.25F, 0.18F,
+                        p.color(), DEEP_PURPLE, 0.50F, duration, false);
+                spawnGlowHalo(x, y, z, size * 0.2F, size * 0.55F, p.color(), DEEP_PURPLE, 0.28F, duration);
+            }
+            case SlasherCombat.FX_SURGE -> spawnTrenchSurge(x, y, z, size, duration);
+            case SlasherCombat.FX_BURST -> spawnExecutionBurst(x, y, z, size, duration);
+            default -> {
+            }
+        }
+    }
+
+    private static void spawnTrenchSurge(double x, double y, double z, float radius, int duration) {
+        spawnShockwaveRing(x, y, z, 0.8F, radius, 1.4F, VOID_CYAN, DEEP_PURPLE, 0.50F, duration, true);
+        spawnShockwaveRing(x, y + 0.08, z, 0.4F, radius * 0.7F, 0.9F, RIFT_MAGENTA, VOID_CYAN,
+                0.34F, duration - 4, false);
+        for (int i = 0; i < 10; i++) {
+            double a = Math.PI * 2.0 * i / 10.0;
+            spawnRiftPillar(x + Math.cos(a) * radius * 0.75, y, z + Math.sin(a) * radius * 0.75,
+                    0.28F, 0.5F, 2.8F, DEEP_PURPLE, VOID_CYAN, 0.42F, duration - 2);
+        }
+        spawnGlowHalo(x, y + 1.0, z, 0.8F, 3.2F, VOID_CYAN, DEEP_PURPLE, 0.34F, 12);
+    }
+
+    private static void spawnExecutionBurst(double x, double y, double z, float radius, int duration) {
+        spawnShockwaveRing(x, y + 0.06, z, 0.6F, radius, 1.1F, RIFT_MAGENTA, VOID_CYAN, 0.48F, duration, true);
+        spawnShockwaveRing(x, y + 0.14, z, 0.3F, radius * 0.65F, 0.7F, VOID_CYAN, RIFT_MAGENTA,
+                0.34F, duration - 6, false);
+        spawnRiftPillar(x, y, z, 0.7F, 1.4F, radius, DEEP_PURPLE, RIFT_MAGENTA, 0.45F, duration - 2);
+        for (int i = 0; i < 6; i++) {
+            double a = Math.PI * 2.0 * i / 6.0 + 0.4;
+            spawnRiftPillar(x + Math.cos(a) * radius * 0.6, y, z + Math.sin(a) * radius * 0.6,
+                    0.2F, 0.36F, 2.2F + (i % 2), DEEP_PURPLE, VOID_CYAN, 0.40F, duration - 6);
+        }
+        spawnGlowHalo(x, y + 1.1, z, 0.8F, radius * 0.6F, RIFT_MAGENTA, DEEP_PURPLE, 0.40F, 14);
+    }
+
+    public static int slasherCleaveLeft() {
+        return slasherCleaveLeft;
+    }
+
+    public static int slasherSurgeLeft() {
+        return slasherSurgeLeft;
+    }
+
+    public static int slasherSeverLeft() {
+        return slasherSeverLeft;
+    }
+
+    /** 0..1 through the finisher's follow-through pose, or -1 when idle. */
+    public static float severPoseProgress(float partialTick) {
+        return severPoseTicks <= 0 ? -1.0F
+                : Mth.clamp((severPoseLength - severPoseTicks + partialTick) / severPoseLength, 0.0F, 1.0F);
     }
 
     /** 0..1 through the Trench Dash thrust, or -1 when idle. */
@@ -309,6 +420,10 @@ public class CombatFxClient {
         if (thrustTicks > 0) thrustTicks--;
         if (castTicks > 0) castTicks--;
         if (meterWindow > 0) meterWindow--;
+        if (slasherCleaveLeft > 0) slasherCleaveLeft--;
+        if (slasherSurgeLeft > 0) slasherSurgeLeft--;
+        if (slasherSeverLeft > 0) slasherSeverLeft--;
+        if (severPoseTicks > 0) severPoseTicks--;
         EFFECTS.removeIf(fx -> fx.fxType >= 3 && ++fx.age > fx.duration);
         WORLD_VFX.removeIf(vfx -> ++vfx.age > vfx.duration);
     }
@@ -379,6 +494,10 @@ public class CombatFxClient {
                     }
                     case 15 -> {
                         renderCrescentSlashRibbon(buf, mat, fx, partial);
+                        drew = true;
+                    }
+                    case SlasherCombat.FX_CRESCENT -> {
+                        renderCrescentWake(buf, mat, fx, partial);
                         drew = true;
                     }
                 }
@@ -580,7 +699,7 @@ public class CombatFxClient {
         float ease = 1.0f - (float) Math.pow(1.0f - t, 3.0f);
         float fade = t < 0.14f ? t / 0.14f
                 : (float) Math.pow(1.0f - (t - 0.14f) / 0.86f, 1.65f);
-        float alphaCap = 0.62f * fade;
+        float alphaCap = 0.58f * fade;
         if (alphaCap <= 0.002f) {
             return;
         }
@@ -679,7 +798,7 @@ public class CombatFxClient {
     }
 
     /** Quad between edge a0-a1 and edge b0-b1, with its own colour and alpha on each edge. */
-    private static void band(BufferBuilder buf, Matrix4f mat, Vec3 a0, Vec3 a1, Vec3 b0, Vec3 b1,
+    private static void band(VertexConsumer buf, Matrix4f mat, Vec3 a0, Vec3 a1, Vec3 b0, Vec3 b1,
                              int colorA, float alphaA, int colorB, float alphaB) {
         vertex(buf, mat, a0, colorA, alphaA);
         vertex(buf, mat, a1, colorA, alphaA);
@@ -687,7 +806,7 @@ public class CombatFxClient {
         vertex(buf, mat, b0, colorB, alphaB);
     }
 
-    private static void vertex(BufferBuilder buf, Matrix4f mat, Vec3 p, int color, float alpha) {
+    private static void vertex(VertexConsumer buf, Matrix4f mat, Vec3 p, int color, float alpha) {
         buf.addVertex(mat, (float) p.x, (float) p.y, (float) p.z).setColor(
                 ((color >> 16) & 255) / 255.0f, ((color >> 8) & 255) / 255.0f, (color & 255) / 255.0f,
                 Mth.clamp(alpha, 0.0f, 1.0f));
@@ -721,9 +840,144 @@ public class CombatFxClient {
                 case HALO -> renderWorldHalo(vc, mat, vfx, t, right, up);
                 case TIDAL_SURGE -> renderWorldTidalSurge(vc, mat, vfx, t);
                 case BOLT -> renderWorldBolt(vc, mat, vfx, t, right, up);
+                case CRESCENT -> renderCrescent(vc, mat, vfx, partial);
+                case CROSS -> renderCross(vc, mat, vfx, t);
+                case STREAK -> renderStreak(vc, mat, vfx, t);
             }
         }
         bufferSource.endBatch(FxRenderTypes.ADDITIVE_COLOR);
+    }
+
+    /** Point on a flying void crescent; s runs -1..1 across it and front is the distance travelled. */
+    private static Vec3 crescentPoint(Vec3 origin, Vec3 forward, Vec3 across, double front, double half, double s) {
+        return origin.add(forward.scale(front - s * s * 1.4)).add(across.scale(s * half));
+    }
+
+    /** Travel direction and the rolled sideways axis of a crescent. */
+    private static Vec3[] crescentAxes(float pitch, float yaw) {
+        Vec3 forward = Vec3.directionFromRotation(pitch, yaw);
+        Vec3 side = forward.cross(new Vec3(0, 1, 0));
+        side = side.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : side.normalize();
+        Vec3 top = side.cross(forward).normalize();
+        return new Vec3[] {forward, side.scale(Mth.cos(0.32F)).add(top.scale(Mth.sin(0.32F)))};
+    }
+
+    private static double crescentFront(double age, double reach) {
+        return Math.min(reach, 1.5 + age * reach / 7.0);
+    }
+
+    private static float crescentFade(double age, int duration) {
+        return age < 7 ? 1.0F : Math.max(0.0F, 1.0F - (float) ((age - 7) / Math.max(1, duration - 7)));
+    }
+
+    /** The black body of the cleave; normal blending, because additive light cannot darken. */
+    private static void renderCrescentWake(BufferBuilder buf, Matrix4f mat, Fx fx, float partial) {
+        double age = fx.age + partial;
+        Vec3[] axes = crescentAxes(fx.intensity, fx.yaw);
+        Vec3 origin = new Vec3(fx.x, fx.y, fx.z);
+        double front = crescentFront(age, fx.scale);
+        double half = 1.2 + 1.4 * Math.min(1.0, front / 4.0);
+        float a = 0.52F * crescentFade(age, fx.duration);
+        for (int i = 0; i < 18; i++) {
+            double s0 = -1.0 + 2.0 * i / 18.0;
+            double s1 = -1.0 + 2.0 * (i + 1) / 18.0;
+            Vec3 p0 = crescentPoint(origin, axes[0], axes[1], front, half, s0);
+            Vec3 p1 = crescentPoint(origin, axes[0], axes[1], front, half, s1);
+            band(buf, mat, p0, p1, p0.subtract(axes[0].scale(2.0 * (1.0 - s0 * s0))),
+                    p1.subtract(axes[0].scale(2.0 * (1.0 - s1 * s1))), VOID_BLACK, a, VOID_BLACK, 0.0F);
+        }
+    }
+
+    /** Glowing rim of the cleave, with two fading echoes behind it. */
+    private static void renderCrescent(VertexConsumer vc, Matrix4f mat, WorldVfx vfx, float partial) {
+        double age = vfx.age + partial;
+        Vec3[] axes = crescentAxes(vfx.sizeB, vfx.yaw);
+        Vec3 forward = axes[0];
+        Vec3 origin = new Vec3(vfx.x, vfx.y, vfx.z);
+        double front = crescentFront(age, vfx.sizeA);
+        double half = 1.2 + 1.4 * Math.min(1.0, front / 4.0);
+        float fade = crescentFade(age, vfx.duration);
+        for (int echo = 2; echo >= 0; echo--) {
+            double f = front - echo * 1.3;
+            if (f < 0.8) continue;
+            float a = SOFT_ALPHA * fade * (echo == 0 ? 1.0F : echo == 1 ? 0.42F : 0.2F);
+            for (int i = 0; i < 20; i++) {
+                double s0 = -1.0 + 2.0 * i / 20.0;
+                double s1 = -1.0 + 2.0 * (i + 1) / 20.0;
+                double t0 = 1.0 - s0 * s0;
+                double t1 = 1.0 - s1 * s1;
+                Vec3 p0 = crescentPoint(origin, forward, axes[1], f, half, s0);
+                Vec3 p1 = crescentPoint(origin, forward, axes[1], f, half, s1);
+                band(vc, mat, p0, p1, p0.subtract(forward.scale(1.1 * t0)), p1.subtract(forward.scale(1.1 * t1)),
+                        vfx.colorA, a * 0.9F, DEEP_PURPLE, 0.0F);
+                band(vc, mat, p0.add(forward.scale(0.14 * t0)), p1.add(forward.scale(0.14 * t1)), p0, p1,
+                        CORE_FLASH, a * 0.7F, vfx.colorA, a);
+                band(vc, mat, p0.subtract(forward.scale(0.45 * t0)), p1.subtract(forward.scale(0.45 * t1)),
+                        p0.subtract(forward.scale(0.75 * t0)), p1.subtract(forward.scale(0.75 * t1)),
+                        VOID_CYAN, a * 0.7F, VOID_CYAN, 0.0F);
+            }
+        }
+    }
+
+    /** The execution X, set just behind the victim. sizeB = 1 draws the single cut of an ordinary hit. */
+    private static void renderCross(VertexConsumer vc, Matrix4f mat, WorldVfx vfx, float t) {
+        boolean single = vfx.sizeB > 0.5F;
+        Vec3 right = Vec3.directionFromRotation(0.0F, vfx.yaw + 90.0F);
+        Vec3 up = new Vec3(0, 1, 0);
+        Vec3 center = new Vec3(vfx.x, vfx.y, vfx.z);
+        if (!single) {
+            center = center.add(Vec3.directionFromRotation(0.0F, vfx.yaw).scale(0.5));
+        }
+        float a = SOFT_ALPHA * (t < 0.55F ? 1.0F : (1.0F - t) / 0.45F);
+        Vec3 rising = right.add(up).normalize();
+        Vec3 falling = right.scale(-1.0).add(up).normalize();
+        cutStroke(vc, mat, center, rising, falling, vfx.sizeA, Mth.clamp(t / 0.25F, 0.0F, 1.0F), a, vfx.colorA);
+        if (!single) {
+            cutStroke(vc, mat, center, falling, rising, vfx.sizeA,
+                    Mth.clamp((t - 0.14F) / 0.25F, 0.0F, 1.0F), a, vfx.colorA);
+        }
+    }
+
+    private static void cutStroke(VertexConsumer vc, Matrix4f mat, Vec3 center, Vec3 along, Vec3 bend,
+                                  double size, double drawn, float a, int color) {
+        int segs = 14;
+        for (int i = 0; i < segs; i++) {
+            double k0 = (double) i / segs;
+            double k1 = (double) (i + 1) / segs;
+            if (k0 >= drawn) break;
+            double b0 = Math.sin(Math.PI * k0);
+            double b1 = Math.sin(Math.PI * k1);
+            Vec3 p0 = center.add(along.scale((2.0 * k0 - 1.0) * size)).add(bend.scale(b0 * size * 0.16));
+            Vec3 p1 = center.add(along.scale((2.0 * k1 - 1.0) * size)).add(bend.scale(b1 * size * 0.16));
+            Vec3 w0 = bend.scale(b0 * size * 0.17);
+            Vec3 w1 = bend.scale(b1 * size * 0.17);
+            band(vc, mat, p0, p1, p0.subtract(w0), p1.subtract(w1), color, a, DEEP_PURPLE, 0.0F);
+            band(vc, mat, p0, p1, p0.add(w0.scale(0.35)), p1.add(w1.scale(0.35)), CORE_FLASH, a * 0.62F, color, 0.0F);
+        }
+    }
+
+    /** Blink trail from the start point, cyan bleeding into magenta. */
+    private static void renderStreak(VertexConsumer vc, Matrix4f mat, WorldVfx vfx, float t) {
+        Vec3 forward = Vec3.directionFromRotation(vfx.sizeB, vfx.yaw);
+        Vec3 side = forward.cross(new Vec3(0, 1, 0));
+        side = side.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : side.normalize();
+        Vec3 top = side.cross(forward).normalize();
+        Vec3 tail = new Vec3(vfx.x, vfx.y, vfx.z);
+        Vec3 head = tail.add(forward.scale(vfx.sizeA));
+        float a = 0.50F * (1.0F - t);
+        for (Vec3 axis : new Vec3[] {side, top}) {
+            for (int sign = -1; sign <= 1; sign += 2) {
+                Vec3 wide = axis.scale(sign * 0.7 * (1.0F - 0.6F * t));
+                Vec3 edgeTail = tail.add(wide.scale(0.3));
+                Vec3 edgeHead = head.add(wide);
+                addColoredQuad(vc, mat,
+                        (float) tail.x, (float) tail.y, (float) tail.z,
+                        (float) head.x, (float) head.y, (float) head.z,
+                        (float) edgeHead.x, (float) edgeHead.y, (float) edgeHead.z,
+                        (float) edgeTail.x, (float) edgeTail.y, (float) edgeTail.z,
+                        VOID_CYAN, a, RIFT_MAGENTA, a, RIFT_MAGENTA, 0.0F, VOID_CYAN, 0.0F);
+            }
+        }
     }
 
     private static void renderWorldShockwave(VertexConsumer vc, Matrix4f mat, WorldVfx vfx, float t) {
@@ -1235,7 +1489,10 @@ public class CombatFxClient {
         PILLAR,
         HALO,
         TIDAL_SURGE,
-        BOLT
+        BOLT,
+        CRESCENT,
+        CROSS,
+        STREAK
     }
 
     private static final class WorldVfx {
@@ -1291,15 +1548,22 @@ public class CombatFxClient {
         }
 
         static WorldVfx tidalSurge(double x, double y, double z, float yaw,
-                                   float radius, float alpha, int duration, float travelSpeed) {
+                                   float radius, int duration, float travelSpeed) {
             return new WorldVfx(WorldVfxKind.TIDAL_SURGE, x, y, z, yaw,
-                    radius, travelSpeed, 0.0F, DEEP_OCEAN, SEAFOAM_CYAN, alpha, duration, false);
+                    radius, travelSpeed, 0.0F, DEEP_OCEAN, SEAFOAM_CYAN, 0.56F, duration, false);
+        }
+
+        /** Slasher shapes: sizeA is reach, radius or length; sizeB is pitch or cut count. */
+        static WorldVfx slash(WorldVfxKind kind, double x, double y, double z, float yaw,
+                              float sizeA, float sizeB, int color, int duration) {
+            return new WorldVfx(kind, x, y, z, yaw, sizeA, sizeB, 0.0F,
+                    color, DEEP_PURPLE, SOFT_ALPHA, duration, false);
         }
 
         static WorldVfx bolt(double x, double y, double z, float thickness, float height,
-                             int colorA, int colorB, float alpha, int duration) {
+                             int colorA, int duration) {
             return new WorldVfx(WorldVfxKind.BOLT, x, y, z, 0.0F,
-                    thickness, height, 0.0F, colorA, colorB, alpha, duration, false);
+                    thickness, height, 0.0F, colorA, VOID_CYAN, 0.95F, duration, false);
         }
     }
 
