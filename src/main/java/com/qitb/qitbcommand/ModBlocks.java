@@ -61,6 +61,17 @@ public class ModBlocks {
             )
     );
 
+    public static final DeferredBlock<LiquidBlock> SPENT_ICHRINE = BLOCKS.register(
+            "spent_ichrine",
+            () -> new LiquidBlock(ModFluids.SPENT_ICHRINE_SOURCE.get(), BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.TERRACOTTA_YELLOW)
+                    .strength(100.0F)
+                    .noCollission()
+                    .noLootTable()
+                    .lightLevel(s -> 0)
+            )
+    );
+
     public static final DeferredBlock<Block> OXYGEN_GEYSER = BLOCKS.register(
             "oxygen_geyser",
             OxygenGeyserBlock::new
@@ -135,6 +146,16 @@ public class ModBlocks {
                     .strength(1.5F, 4.0F)
                     .sound(SoundType.AMETHYST)
                     .noOcclusion()
+            )
+    );
+
+    public static final DeferredBlock<Block> TRENCHITE_PILLAR_BLOCK = BLOCKS.register(
+            "trenchite_pillar_block",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SNOW)
+                    .strength(2.2F, 6.0F)
+                    .sound(SoundType.STONE)
+                    .requiresCorrectToolForDrops()
             )
     );
 

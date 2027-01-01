@@ -44,24 +44,21 @@ import java.util.function.Supplier;
 public class DesolateRiftsBiomeInjector {
     private static final Logger LOGGER = LoggerFactory.getLogger("qitbcommand");
 
-    private static final float MASK_SCALE = 1.0f / 4096.0f;
-    private static final float MASK_THRESHOLD = 0.55f;
+    private static final float MASK_SCALE = 1.0f / 2048.0f;
+    private static final float MASK_THRESHOLD = 0.76f;
     private static final int MASK_SALT = 0x51A7D3;
+    private static final int SPAWN_EXCLUSION_RADIUS = 800;
+    private static final long SPAWN_EXCLUSION_RADIUS_SQ = (long) SPAWN_EXCLUSION_RADIUS * SPAWN_EXCLUSION_RADIUS;
 
     /**
-     * Vanilla ocean biome paths (equivalent to minecraft:is_ocean, including warm_ocean).
-     * Only these can ever be swapped for desolate_rifts.
+     * Only deep vanilla ocean biomes can ever be swapped for desolate_rifts, keeping
+     * spawn coastlines and shallow seas completely untouched.
      */
     private static final Set<String> OCEAN_BIOME_PATHS = Set.of(
             "deep_ocean",
             "deep_cold_ocean",
             "deep_lukewarm_ocean",
-            "deep_frozen_ocean",
-            "ocean",
-            "cold_ocean",
-            "lukewarm_ocean",
-            "frozen_ocean",
-            "warm_ocean"
+            "deep_frozen_ocean"
     );
 
     private static volatile Holder<Biome> desolateRiftsHolder;
@@ -180,6 +177,9 @@ public class DesolateRiftsBiomeInjector {
         }
         int blockX = QuartPos.toBlock(quartX);
         int blockZ = QuartPos.toBlock(quartZ);
+        if ((long) blockX * blockX + (long) blockZ * blockZ < SPAWN_EXCLUSION_RADIUS_SQ) {
+            return original;
+        }
         float warpX = valueNoise(blockX * WARP_COARSE_SCALE, blockZ * WARP_COARSE_SCALE, maskSeed + 101) * WARP_COARSE_AMP
                 + valueNoise(blockX * WARP_FINE_SCALE, blockZ * WARP_FINE_SCALE, maskSeed + 211) * WARP_FINE_AMP;
         float warpZ = valueNoise(blockX * WARP_COARSE_SCALE, blockZ * WARP_COARSE_SCALE, maskSeed + 307) * WARP_COARSE_AMP

@@ -82,6 +82,11 @@ public class ModItems {
             () -> new BucketItem(ModFluids.ICHRINE_SOURCE.get(), new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1))
     );
 
+    public static final DeferredItem<BucketItem> SPENT_ICHRINE_BUCKET = ITEMS.register(
+            "spent_ichrine_bucket",
+            () -> new BucketItem(ModFluids.SPENT_ICHRINE_SOURCE.get(), new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1))
+    );
+
     public static final DeferredItem<BlockItem> SUNKEN_RELAY = ITEMS.registerSimpleBlockItem(
             "sunken_relay", ModBlocks.SUNKEN_RELAY
     );
@@ -243,6 +248,9 @@ public class ModItems {
     public static final DeferredItem<BlockItem> TRENCHITE_SPIKE = ITEMS.registerSimpleBlockItem(
             "trenchite_spike", ModBlocks.TRENCHITE_SPIKE
     );
+    public static final DeferredItem<BlockItem> TRENCHITE_PILLAR_BLOCK = ITEMS.registerSimpleBlockItem(
+            "trenchite_pillar_block", ModBlocks.TRENCHITE_PILLAR_BLOCK
+    );
     public static final DeferredItem<BlockItem> RIFTIDE_STALACTITE = ITEMS.registerSimpleBlockItem(
             "riftide_stalactite", ModBlocks.RIFTIDE_STALACTITE
     );
@@ -303,6 +311,34 @@ public class ModItems {
             "hadal_rift_treads",
             () -> new HadalRiftArmorItem(ModArmorMaterials.HADAL_RIFT, ArmorItem.Type.BOOTS,
                     new Item.Properties().durability(ArmorItem.Type.BOOTS.getDurability(33)))
+    );
+
+    public static final DeferredItem<Item> CHASMIDE_INGOT = ITEMS.registerSimpleItem(
+            "chasmide_ingot", new Item.Properties()
+    );
+
+    public static final DeferredItem<Item> CHASMIDE_HADAL_MASK = ITEMS.register(
+            "chasmide_hadal_mask",
+            () -> new ChasmideHadalArmorItem(ModArmorMaterials.CHASMIDE_HADAL, ArmorItem.Type.HELMET,
+                    new Item.Properties().durability(ArmorItem.Type.HELMET.getDurability(37)))
+    );
+
+    public static final DeferredItem<Item> CHASMIDE_HADAL_SHELL = ITEMS.register(
+            "chasmide_hadal_shell",
+            () -> new ChasmideHadalArmorItem(ModArmorMaterials.CHASMIDE_HADAL, ArmorItem.Type.CHESTPLATE,
+                    new Item.Properties().durability(ArmorItem.Type.CHESTPLATE.getDurability(37)))
+    );
+
+    public static final DeferredItem<Item> CHASMIDE_HADAL_GREAVES = ITEMS.register(
+            "chasmide_hadal_greaves",
+            () -> new ChasmideHadalArmorItem(ModArmorMaterials.CHASMIDE_HADAL, ArmorItem.Type.LEGGINGS,
+                    new Item.Properties().durability(ArmorItem.Type.LEGGINGS.getDurability(37)))
+    );
+
+    public static final DeferredItem<Item> CHASMIDE_HADAL_TREADS = ITEMS.register(
+            "chasmide_hadal_treads",
+            () -> new ChasmideHadalArmorItem(ModArmorMaterials.CHASMIDE_HADAL, ArmorItem.Type.BOOTS,
+                    new Item.Properties().durability(ArmorItem.Type.BOOTS.getDurability(37)))
     );
 
     public static final DeferredItem<Item> VOID_TRENCH_SABRE = ITEMS.register(

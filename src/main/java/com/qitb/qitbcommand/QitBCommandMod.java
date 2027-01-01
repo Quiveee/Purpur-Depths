@@ -107,6 +107,7 @@ public class QitBCommandMod {
         NeoForge.EVENT_BUS.register(ModEvents.class);
         NeoForge.EVENT_BUS.register(RiftMobIdentityEvents.class);
         NeoForge.EVENT_BUS.register(HadalRiftEvents.class);
+        NeoForge.EVENT_BUS.register(ChasmideRefiningEvents.class);
         NeoForge.EVENT_BUS.register(DesolateRiftsEvents.class);
         NeoForge.EVENT_BUS.register(RiftideKeyItem.class);
         NeoForge.EVENT_BUS.register(RiftMiasmaEvents.class);

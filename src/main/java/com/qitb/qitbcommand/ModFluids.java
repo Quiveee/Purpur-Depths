@@ -48,6 +48,16 @@ public class ModFluids {
                 public ResourceLocation getFlowingTexture() {
                     return FLOW;
                 }
+
+                @Override
+                public ResourceLocation getOverlayTexture() {
+                    return STILL;
+                }
+
+                @Override
+                public int getTintColor() {
+                    return 0xFFFFFFFF;
+                }
             });
         }
     });
@@ -65,19 +75,64 @@ public class ModFluids {
             .slopeFindDistance(2)
             .levelDecreasePerBlock(1);
 
+    public static final DeferredHolder<FluidType, FluidType> SPENT_ICHRINE_TYPE = FLUID_TYPES.register("spent_ichrine", () -> new FluidType(
+            FluidType.Properties.create()
+                    .lightLevel(0)
+                    .density(2200)
+                    .viscosity(3400)
+                    .canSwim(true)
+                    .canConvertToSource(false)
+    ) {
+        @Override
+        public void initializeClient(Consumer<IClientFluidTypeExtensions> consumer) {
+            consumer.accept(new IClientFluidTypeExtensions() {
+                private static final ResourceLocation STILL = ResourceLocation.fromNamespaceAndPath(QitBCommandMod.MODID, "block/spent_ichrine_still");
+                private static final ResourceLocation FLOW = ResourceLocation.fromNamespaceAndPath(QitBCommandMod.MODID, "block/spent_ichrine_flow");
+
+                @Override
+                public ResourceLocation getStillTexture() {
+                    return STILL;
+                }
+
+                @Override
+                public ResourceLocation getFlowingTexture() {
+                    return FLOW;
+                }
+
+                @Override
+                public ResourceLocation getOverlayTexture() {
+                    return STILL;
+                }
+
+                @Override
+                public int getTintColor() {
+                    return 0xFFFFFFFF;
+                }
+            });
+        }
+    });
+
+    public static final DeferredHolder<Fluid, FlowingFluid> SPENT_ICHRINE_SOURCE = FLUIDS.register("spent_ichrine",
+            () -> new BaseFlowingFluid.Source(ModFluids.SPENT_ICHRINE_PROPERTIES));
+    public static final DeferredHolder<Fluid, FlowingFluid> SPENT_ICHRINE_FLOWING = FLUIDS.register("flowing_spent_ichrine",
+            () -> new BaseFlowingFluid.Flowing(ModFluids.SPENT_ICHRINE_PROPERTIES));
+
+    public static final BaseFlowingFluid.Properties SPENT_ICHRINE_PROPERTIES = new BaseFlowingFluid.Properties(
+            SPENT_ICHRINE_TYPE, SPENT_ICHRINE_SOURCE, SPENT_ICHRINE_FLOWING
+    )
+            .block(ModBlocks.SPENT_ICHRINE)
+            .bucket(ModItems.SPENT_ICHRINE_BUCKET)
+            .slopeFindDistance(2)
+            .levelDecreasePerBlock(1);
+
     public static void registerInteractions() {
         FluidInteractionRegistry.addInteraction(
                 ModFluids.ICHRINE_TYPE.get(),
                 new FluidInteractionRegistry.InteractionInformation(
-                        NeoForgeMod.WATER_TYPE.value(),
-                        state -> ModBlocks.SILT_CRUST.get().defaultBlockState()
-                )
-        );
-        FluidInteractionRegistry.addInteraction(
-                ModFluids.ICHRINE_TYPE.get(),
-                new FluidInteractionRegistry.InteractionInformation(
-                        NeoForgeMod.WATER_TYPE.value(),
-                        state -> ModBlocks.SILT_CRUST.get().defaultBlockState()
+                        (level, currentPos, relativePos, currentState) ->
+                                !currentState.isSource()
+                                        && level.getFluidState(relativePos).getFluidType() == NeoForgeMod.WATER_TYPE.value(),
+                        ModBlocks.SILT_CRUST.get().defaultBlockState()
                 )
         );
     }

@@ -23,7 +23,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class RiftideStalactiteBlock extends Block implements SimpleWaterloggedBlock {
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
-    private static final VoxelShape SHAPE = Block.box(4.0, 2.0, 4.0, 12.0, 16.0, 12.0);
+    private static final VoxelShape SHAPE = Block.box(4.0, 0.0, 4.0, 12.0, 16.0, 12.0);
 
     public RiftideStalactiteBlock(Properties properties) {
         super(properties);
@@ -75,19 +75,19 @@ public class RiftideStalactiteBlock extends Block implements SimpleWaterloggedBl
 
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-        if (random.nextFloat() < 0.25f) {
-            level.addParticle(ParticleTypes.DRIPPING_WATER,
+        if (random.nextFloat() < 0.28f) {
+            level.addParticle(ParticleTypes.DRIPPING_OBSIDIAN_TEAR,
                     pos.getX() + 0.5D,
-                    pos.getY() + 0.1D,
+                    pos.getY() + 0.05D,
                     pos.getZ() + 0.5D,
                     0.0D, 0.0D, 0.0D);
         }
-        if (random.nextFloat() < 0.08f) {
-            level.addParticle(ParticleTypes.WITCH,
-                    pos.getX() + 0.5D + (random.nextDouble() - 0.5D) * 0.4D,
-                    pos.getY() + 0.2D,
-                    pos.getZ() + 0.5D + (random.nextDouble() - 0.5D) * 0.4D,
-                    0.0D, -0.05D, 0.0D);
+        if (random.nextFloat() < 0.12f) {
+            level.addParticle(ParticleTypes.FALLING_OBSIDIAN_TEAR,
+                    pos.getX() + 0.5D,
+                    pos.getY() + 0.05D,
+                    pos.getZ() + 0.5D,
+                    0.0D, 0.0D, 0.0D);
         }
     }
 }

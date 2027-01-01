@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "qitbcommand:spent_ichrine_bucket"
+    },
+    {
+      "item": "qitbcommand:dried_fiber"
+    }
+  ],
+  "result": {
+    "id": "qitbcommand:ichrine_bucket",
+    "count": 1
+  }
+}

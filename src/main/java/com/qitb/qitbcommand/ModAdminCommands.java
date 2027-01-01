@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import com.qitb.qitbcommand.network.KrathFogPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -16,11 +17,17 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.Random;
 
 public class ModAdminCommands {
     private static final Random RNG = new Random();
+    private static volatile boolean krathFogEnabled = true;
+
+    public static boolean isKrathFogEnabled() {
+        return krathFogEnabled;
+    }
 
     private static final SuggestionProvider<CommandSourceStack> EVENT_SUGGESTIONS = (context, builder) ->
             SharedSuggestionProvider.suggest(new String[]{"earthquake", "swarm_surge", "void_pulse", "kraken_awakening", "trench_surge"}, builder);
@@ -173,6 +180,28 @@ public class ModAdminCommands {
                         .then(Commands.literal("void_pulse")
                                 .executes(ctx -> triggerRiftEvent(ctx, DesolateRiftsEvents.ManualEvent.VOID_PULSE))))
         );
+        d.register(Commands.literal("krath")
+                .requires(src -> src.hasPermission(2))
+                .then(Commands.literal("fog")
+                        .then(Commands.literal("on")
+                                .executes(ctx -> setKrathFog(ctx, true)))
+                        .then(Commands.literal("off")
+                                .executes(ctx -> setKrathFog(ctx, false)))
+                        .then(Commands.literal("toggle")
+                                .executes(ctx -> setKrathFog(ctx, !krathFogEnabled))))
+        );
+    }
+
+    private static int setKrathFog(CommandContext<CommandSourceStack> ctx, boolean enabled) {
+        krathFogEnabled = enabled;
+        PacketDistributor.sendToAllPlayers(new KrathFogPayload(enabled));
+        String stateLabel = enabled ? "ON" : "OFF";
+        ctx.getSource().sendSuccess(
+                () -> Component.literal("[Krath] Black fog set to " + stateLabel + ".")
+                        .withStyle(enabled ? ChatFormatting.DARK_PURPLE : ChatFormatting.GREEN),
+                true
+        );
+        return 1;
     }
 
     private static int triggerRiftEvent(CommandContext<CommandSourceStack> ctx,

@@ -56,7 +56,7 @@ public final class HadalRiftClientEvents {
                 }
                 return cachedHelmetModel;
             }
-        }, ModItems.HADAL_RIFT_MASK.get());
+        }, ModItems.HADAL_RIFT_MASK.get(), ModItems.CHASMIDE_HADAL_MASK.get());
 
         event.registerItem(new IClientItemExtensions() {
             @Override
@@ -76,7 +76,7 @@ public final class HadalRiftClientEvents {
                 }
                 return cachedChestModel;
             }
-        }, ModItems.HADAL_RIFT_SHELL.get());
+        }, ModItems.HADAL_RIFT_SHELL.get(), ModItems.CHASMIDE_HADAL_SHELL.get());
     }
 
     public static void onClientTick(ClientTickEvent.Post event) {

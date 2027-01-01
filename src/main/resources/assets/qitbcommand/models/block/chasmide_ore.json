@@ -1,6 +1,6 @@
 {
   "parent": "block/cube_all",
   "textures": {
-    "all": "qitbcommand:block/rift_stone"
+    "all": "qitbcommand:block/chasmide_ore"
   }
 }

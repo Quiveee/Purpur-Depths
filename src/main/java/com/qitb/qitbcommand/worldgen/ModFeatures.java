@@ -50,4 +50,10 @@ public class ModFeatures {
 
     public static final DeferredHolder<Feature<?>, Feature<NoneFeatureConfiguration>> ABYSSAL_BALLAST_ANCHOR =
             FEATURES.register("abyssal_ballast_anchor", () -> new AbyssalBallastAnchorFeature(NoneFeatureConfiguration.CODEC));
+
+    public static final DeferredHolder<Feature<?>, IchrineRiverFeature> ICHRINE_RIVER =
+            FEATURES.register("ichrine_river", () -> new IchrineRiverFeature(NoneFeatureConfiguration.CODEC));
+
+    public static final DeferredHolder<Feature<?>, TrenchitePillarFeature> TRENCHITE_PILLAR =
+            FEATURES.register("trenchite_pillar", () -> new TrenchitePillarFeature(NoneFeatureConfiguration.CODEC));
 }

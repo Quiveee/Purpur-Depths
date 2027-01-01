@@ -1,3 +1,7 @@
 {
-  "parent": "block/water"
+  "textures": {
+    "particle": "qitbcommand:block/ichrine_still",
+    "still": "qitbcommand:block/ichrine_still",
+    "flow": "qitbcommand:block/ichrine_flow"
+  }
 }

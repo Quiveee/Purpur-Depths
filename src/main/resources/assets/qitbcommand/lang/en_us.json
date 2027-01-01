@@ -216,10 +216,18 @@
   "block.qitbcommand.silt_crust": "Silt Crust",
   "block.qitbcommand.chasmide_ore": "Chasmide Ore",
   "item.qitbcommand.riftide_dust": "Riftide Dust",
-  "item.qitbcommand.dried_fiber": "Dried Anemone Fiber",
+  "item.qitbcommand.dried_fiber": "Dead Anemone Petals",
   "item.qitbcommand.salt": "Salt Crystal",
   "item.qitbcommand.sulfur": "Abyssal Sulfur",
   "item.qitbcommand.trenchite_grit": "Trenchite Grit",
   "block.qitbcommand.ichrine": "Ichrine",
-  "item.qitbcommand.ichrine_bucket": "Ichrine Bucket"
+  "item.qitbcommand.ichrine_bucket": "Ichrine Bucket",
+  "block.qitbcommand.trenchite_pillar_block": "Bleached Trenchite Pillar",
+  "block.qitbcommand.spent_ichrine": "Spent Ichrine",
+  "item.qitbcommand.spent_ichrine_bucket": "Spent Ichrine Bucket",
+  "item.qitbcommand.chasmide_ingot": "Chasmide Ingot",
+  "item.qitbcommand.chasmide_hadal_mask": "Chasmide-Lined Hadal Mask",
+  "item.qitbcommand.chasmide_hadal_shell": "Chasmide-Lined Hadal Shell",
+  "item.qitbcommand.chasmide_hadal_greaves": "Chasmide-Lined Hadal Greaves",
+  "item.qitbcommand.chasmide_hadal_treads": "Chasmide-Lined Hadal Treads"
 }

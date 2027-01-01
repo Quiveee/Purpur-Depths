@@ -38,6 +38,7 @@ public class ModCreativeTabs {
                         output.accept(ModItems.MINERAL_OUTCROP.get());
                         output.accept(ModItems.HYDRO_VENT.get());
                         output.accept(ModItems.ICHRINE_BUCKET.get());
+                        output.accept(ModItems.SPENT_ICHRINE_BUCKET.get());
                         output.accept(ModItems.SALVAGE_SONAR.get());
                         output.accept(ModItems.TIDEBREAKER.get());
                         output.accept(ModItems.ABYSSAL_CHARM.get());
@@ -89,6 +90,7 @@ public class ModCreativeTabs {
                         output.accept(ModItems.RIFT_STONE.get());
                         output.accept(ModItems.TRENCHITE.get());
                         output.accept(ModItems.TRENCHITE_SPIKE.get());
+                        output.accept(ModItems.TRENCHITE_PILLAR_BLOCK.get());
                         output.accept(ModItems.RIFTIDE_STALACTITE.get());
                         output.accept(ModItems.DEAD_ANEMONE.get());
                         output.accept(ModItems.SILT_CRUST.get());
@@ -104,6 +106,11 @@ public class ModCreativeTabs {
                         output.accept(ModItems.HADAL_RIFT_SHELL.get());
                         output.accept(ModItems.HADAL_RIFT_GREAVES.get());
                         output.accept(ModItems.HADAL_RIFT_TREADS.get());
+                        output.accept(ModItems.CHASMIDE_INGOT.get());
+                        output.accept(ModItems.CHASMIDE_HADAL_MASK.get());
+                        output.accept(ModItems.CHASMIDE_HADAL_SHELL.get());
+                        output.accept(ModItems.CHASMIDE_HADAL_GREAVES.get());
+                        output.accept(ModItems.CHASMIDE_HADAL_TREADS.get());
                         output.accept(ModItems.VOID_TRENCH_SABRE.get());
                         output.accept(ModItems.ABYSSAL_SLASHER.get());
                         output.accept(ModItems.ABYSSAL_SHARK_SCALE.get());

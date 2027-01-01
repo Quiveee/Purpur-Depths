@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": {
+    "item": "qitbcommand:rift_smithing_template"
+  },
+  "base": {
+    "item": "qitbcommand:hadal_rift_shell"
+  },
+  "addition": {
+    "item": "qitbcommand:chasmide_ingot"
+  },
+  "result": {
+    "id": "qitbcommand:chasmide_hadal_shell"
+  }
+}

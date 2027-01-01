@@ -35,8 +35,7 @@
     [],
     [
       "qitbcommand:ichrine_river",
-      "qitbcommand:silt_crust_patch",
-      "qitbcommand:chasmide_ore_patch"
+      "qitbcommand:chasmide_ore_placed"
     ],
     [],
     [],
@@ -44,9 +43,10 @@
     [],
     [],
     [
-      "qitbcommand:trenchite_spike_patch",
-      "qitbcommand:riftide_stalactite_patch",
-      "qitbcommand:dead_anemone_patch"
+      "qitbcommand:trenchite_pillar_placed",
+      "qitbcommand:trenchite_spike_placed",
+      "qitbcommand:riftide_stalactite_placed",
+      "qitbcommand:dead_anemone_placed"
     ],
     []
   ]

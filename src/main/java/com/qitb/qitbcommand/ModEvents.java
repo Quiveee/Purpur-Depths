@@ -1,5 +1,6 @@
 package com.qitb.qitbcommand;
 
+import com.qitb.qitbcommand.network.KrathFogPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
@@ -229,6 +230,14 @@ public class ModEvents {
             if (pd.contractProgress >= pd.contractGoal) {
                 CommandLogic.completeContract(sp, data, pd);
             }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
+                    sp, new KrathFogPayload(ModAdminCommands.isKrathFogEnabled()));
         }
     }
 

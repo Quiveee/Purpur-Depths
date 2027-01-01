@@ -35,6 +35,16 @@ public class ModNetwork {
         );
 
         registrar.playToClient(
+                KrathFogPayload.TYPE,
+                KrathFogPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> {
+                    if (FMLEnvironment.dist == Dist.CLIENT) {
+                        ClientPayloadHandlers.handleKrathFog(payload);
+                    }
+                })
+        );
+
+        registrar.playToClient(
                 SyncCommandPayload.TYPE,
                 SyncCommandPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> ClientCommandHandler.handleSync(payload))

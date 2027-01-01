@@ -1,0 +1,7 @@
+{
+  "textures": {
+    "particle": "qitbcommand:block/spent_ichrine_still",
+    "still": "qitbcommand:block/spent_ichrine_still",
+    "flow": "qitbcommand:block/spent_ichrine_flow"
+  }
+}

@@ -2,6 +2,8 @@
   "replace": false,
   "values": [
     "qitbcommand:rift_stone",
-    "qitbcommand:rift_altar"
+    "qitbcommand:rift_altar",
+    "qitbcommand:trenchite_pillar_block",
+    "qitbcommand:chasmide_ore"
   ]
 }

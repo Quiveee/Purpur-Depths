@@ -4,7 +4,10 @@
     "to_place": {
       "type": "minecraft:simple_state_provider",
       "state": {
-        "Name": "qitbcommand:dead_anemone"
+        "Name": "qitbcommand:dead_anemone",
+        "Properties": {
+          "waterlogged": "true"
+        }
       }
     }
   }

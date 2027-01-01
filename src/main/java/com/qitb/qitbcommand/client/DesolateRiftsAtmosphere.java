@@ -31,6 +31,15 @@ public final class DesolateRiftsAtmosphere {
     private static int chimeCooldown = 500;
     private static float atmosphereIntensity = 0.5F;
     private static float miasmaTint = 0.0F;
+    private static volatile boolean krathFogEnabled = true;
+
+    public static void setKrathFogEnabled(boolean enabled) {
+        krathFogEnabled = enabled;
+    }
+
+    public static boolean isKrathFogEnabled() {
+        return krathFogEnabled;
+    }
 
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
@@ -141,6 +150,9 @@ public final class DesolateRiftsAtmosphere {
     public static void onFogColor(ViewportEvent.ComputeFogColor event) {
         Minecraft mc = Minecraft.getInstance();
         boolean inKrath = mc.level != null && mc.level.dimension().equals(KRATH);
+        if (inKrath && !krathFogEnabled) {
+            return;
+        }
         if (inKrath && miasmaTint < 0.01F) {
             event.setRed(0.0F);
             event.setGreen(0.0F);
@@ -162,6 +174,9 @@ public final class DesolateRiftsAtmosphere {
     public static void onRenderFog(ViewportEvent.RenderFog event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !mc.level.dimension().equals(KRATH)) {
+            return;
+        }
+        if (!krathFogEnabled) {
             return;
         }
         // Thick pitch-black abyss fog so shaders cannot wash out Krath's darkness.

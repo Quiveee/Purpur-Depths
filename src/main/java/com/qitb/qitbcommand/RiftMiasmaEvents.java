@@ -56,6 +56,7 @@ public final class RiftMiasmaEvents {
     private static final float KRATH_SHALLOW_GAIN = 1.0F;
     private static final float KRATH_DEEP_GAIN = 2.4F;
     private static final float KRATH_HADAL_GAIN_MULTIPLIER = 0.6F;
+    private static final float KRATH_CHASMIDE_HADAL_GAIN_MULTIPLIER = 0.25F;
     private static final float KRATH_FLASK_DECAY = 5.0F;
     private static final float KRATH_PYLON_DECAY = 1.0F;
     private static final int KRATH_DARKNESS_INTERVAL_TICKS = 100;
@@ -148,7 +149,9 @@ public final class RiftMiasmaEvents {
                 change = -KRATH_PYLON_DECAY;
             } else {
                 change = player.getY() < 60 ? KRATH_DEEP_GAIN : KRATH_SHALLOW_GAIN;
-                if (HadalRiftArmorItem.hasFullSet(player)) {
+                if (ChasmideHadalArmorItem.hasFullChasmideSet(player)) {
+                    change *= KRATH_CHASMIDE_HADAL_GAIN_MULTIPLIER;
+                } else if (HadalRiftArmorItem.hasFullSet(player)) {
                     change *= KRATH_HADAL_GAIN_MULTIPLIER;
                 }
             }
