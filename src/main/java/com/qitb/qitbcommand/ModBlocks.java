@@ -1,6 +1,7 @@
 package com.qitb.qitbcommand;
 
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -47,6 +48,17 @@ public class ModBlocks {
     public static final DeferredBlock<Block> HYDRO_VENT = BLOCKS.register(
             "hydro_vent",
             HydroVentBlock::new
+    );
+
+    public static final DeferredBlock<LiquidBlock> ICHRINE = BLOCKS.register(
+            "ichrine",
+            () -> new LiquidBlock(ModFluids.ICHRINE_SOURCE.get(), BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_YELLOW)
+                    .strength(100.0F)
+                    .noCollission()
+                    .noLootTable()
+                    .lightLevel(s -> 12)
+            )
     );
 
     public static final DeferredBlock<Block> OXYGEN_GEYSER = BLOCKS.register(
@@ -101,6 +113,66 @@ public class ModBlocks {
             () -> new Block(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.DEEPSLATE)
                     .strength(1.8F, 6.0F)
+                    .sound(SoundType.STONE)
+                    .requiresCorrectToolForDrops()
+            )
+    );
+
+    public static final DeferredBlock<Block> TRENCHITE = BLOCKS.register(
+            "trenchite",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .strength(1.8F, 6.0F)
+                    .sound(SoundType.STONE)
+                    .requiresCorrectToolForDrops()
+            )
+    );
+
+    public static final DeferredBlock<Block> TRENCHITE_SPIKE = BLOCKS.register(
+            "trenchite_spike",
+            () -> new TrenchiteSpikeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SNOW)
+                    .strength(1.5F, 4.0F)
+                    .sound(SoundType.AMETHYST)
+                    .noOcclusion()
+            )
+    );
+
+    public static final DeferredBlock<Block> RIFTIDE_STALACTITE = BLOCKS.register(
+            "riftide_stalactite",
+            () -> new RiftideStalactiteBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_PURPLE)
+                    .strength(0.8F, 2.0F)
+                    .sound(SoundType.DRIPSTONE_BLOCK)
+                    .noOcclusion()
+            )
+    );
+
+    public static final DeferredBlock<Block> DEAD_ANEMONE = BLOCKS.register(
+            "dead_anemone",
+            () -> new DeadAnemoneBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .strength(0.4F, 1.0F)
+                    .sound(SoundType.CORAL_BLOCK)
+                    .noCollission()
+                    .noOcclusion()
+            )
+    );
+
+    public static final DeferredBlock<Block> SILT_CRUST = BLOCKS.register(
+            "silt_crust",
+            () -> new SiltCrustBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_YELLOW)
+                    .strength(0.6F, 1.5F)
+                    .sound(SoundType.SAND)
+            )
+    );
+
+    public static final DeferredBlock<Block> CHASMIDE_ORE = BLOCKS.register(
+            "chasmide_ore",
+            () -> new ChasmideOreBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_ORANGE)
+                    .strength(3.0F, 9.0F)
                     .sound(SoundType.STONE)
                     .requiresCorrectToolForDrops()
             )

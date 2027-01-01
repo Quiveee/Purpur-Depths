@@ -8,13 +8,14 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /** Server to client: the player's own Rift Miasma gauge (0..100). */
-public record RiftMiasmaPayload(int percent, boolean shielded) implements CustomPacketPayload {
+public record RiftMiasmaPayload(int percent, boolean shielded, boolean inKrath) implements CustomPacketPayload {
     public static final Type<RiftMiasmaPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(QitBCommandMod.MODID, "rift_miasma"));
 
     public static final StreamCodec<ByteBuf, RiftMiasmaPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, RiftMiasmaPayload::percent,
             ByteBufCodecs.BOOL, RiftMiasmaPayload::shielded,
+            ByteBufCodecs.BOOL, RiftMiasmaPayload::inKrath,
             RiftMiasmaPayload::new
     );
 

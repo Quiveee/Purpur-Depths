@@ -1,5 +1,6 @@
 package com.qitb.qitbcommand.client;
 
+import com.mojang.blaze3d.shaders.FogShape;
 import com.qitb.qitbcommand.QitBCommandMod;
 import com.qitb.qitbcommand.RiftMiasmaEvents;
 import com.qitb.qitbcommand.entity.RiftKrakenEntity;
@@ -23,6 +24,9 @@ public final class DesolateRiftsAtmosphere {
     private static final ResourceKey<Biome> DESOLATE_RIFTS =
             ResourceKey.create(Registries.BIOME,
                     ResourceLocation.fromNamespaceAndPath(QitBCommandMod.MODID, "desolate_rifts"));
+    private static final ResourceKey<Level> KRATH =
+            ResourceKey.create(Registries.DIMENSION,
+                    ResourceLocation.fromNamespaceAndPath(QitBCommandMod.MODID, "krath"));
     private static int ambientCooldown = 220;
     private static int chimeCooldown = 500;
     private static float atmosphereIntensity = 0.5F;
@@ -40,10 +44,11 @@ public final class DesolateRiftsAtmosphere {
                 : 0.2F + 0.3F * (miasma - RiftMiasmaEvents.LOW_THRESHOLD)
                 / (100.0F - RiftMiasmaEvents.LOW_THRESHOLD);
         miasmaTint = Mth.lerp(0.05F, miasmaTint, targetTint);
-        if (!player.isUnderWater()) return;
-
+        boolean inKrath = level.dimension().equals(KRATH);
         BlockPos pos = player.blockPosition();
-        if (!level.getBiome(pos).is(DESOLATE_RIFTS)) return;
+        boolean inRifts = level.getBiome(pos).is(DESOLATE_RIFTS);
+        if (!inKrath && !inRifts) return;
+        if (!inKrath && !player.isUnderWater()) return;
 
         // G2: Smoothly scale atmosphere intensity based on player health and nearby Rift Kraken distance/phase
         float hpRatio = player.getHealth() / player.getMaxHealth();
@@ -134,10 +139,36 @@ public final class DesolateRiftsAtmosphere {
     }
 
     public static void onFogColor(ViewportEvent.ComputeFogColor event) {
+        Minecraft mc = Minecraft.getInstance();
+        boolean inKrath = mc.level != null && mc.level.dimension().equals(KRATH);
+        if (inKrath && miasmaTint < 0.01F) {
+            event.setRed(0.0F);
+            event.setGreen(0.0F);
+            event.setBlue(0.0F);
+            return;
+        }
         if (miasmaTint < 0.01F) return;
-        event.setRed(Mth.lerp(miasmaTint, event.getRed(), 0.24F));
-        event.setGreen(Mth.lerp(miasmaTint, event.getGreen(), 0.02F));
-        event.setBlue(Mth.lerp(miasmaTint, event.getBlue(), 0.30F));
+        if (inKrath) {
+            event.setRed(Mth.lerp(miasmaTint, event.getRed(), 0.85F));
+            event.setGreen(Mth.lerp(miasmaTint, event.getGreen(), 0.55F));
+            event.setBlue(Mth.lerp(miasmaTint, event.getBlue(), 0.15F));
+        } else {
+            event.setRed(Mth.lerp(miasmaTint, event.getRed(), 0.24F));
+            event.setGreen(Mth.lerp(miasmaTint, event.getGreen(), 0.02F));
+            event.setBlue(Mth.lerp(miasmaTint, event.getBlue(), 0.30F));
+        }
+    }
+
+    public static void onRenderFog(ViewportEvent.RenderFog event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || !mc.level.dimension().equals(KRATH)) {
+            return;
+        }
+        // Thick pitch-black abyss fog so shaders cannot wash out Krath's darkness.
+        event.setNearPlaneDistance(0.0F);
+        event.setFarPlaneDistance(32.0F);
+        event.setFogShape(FogShape.SPHERE);
+        event.setCanceled(true);
     }
 
     private DesolateRiftsAtmosphere() {}

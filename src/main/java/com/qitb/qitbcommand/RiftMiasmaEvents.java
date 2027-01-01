@@ -15,6 +15,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -50,12 +51,23 @@ public final class RiftMiasmaEvents {
     private static final float VENT_DECAY = 1.0F;
     private static final float FLASK_DECAY = 10.0F;
     private static final int FLASK_IMMUNITY_TICKS = 2400;
+    private static final int KRATH_IMMUNITY_TICKS = 900;
+
+    private static final float KRATH_SHALLOW_GAIN = 1.0F;
+    private static final float KRATH_DEEP_GAIN = 2.4F;
+    private static final float KRATH_HADAL_GAIN_MULTIPLIER = 0.6F;
+    private static final float KRATH_FLASK_DECAY = 5.0F;
+    private static final float KRATH_PYLON_DECAY = 1.0F;
+    private static final int KRATH_DARKNESS_INTERVAL_TICKS = 100;
 
     private static final int MID_WARNING_TICKS = 300;
     private static final int HIGH_WARNING_TICKS = 200;
     private static final int DAMAGE_INTERVAL_TICKS = 80;
     private static final int DARKNESS_INTERVAL_TICKS = 160;
 
+    public static final ResourceKey<Level> KRATH =
+            ResourceKey.create(Registries.DIMENSION,
+                    ResourceLocation.fromNamespaceAndPath(QitBCommandMod.MODID, "krath"));
     private static final ResourceKey<Biome> DESOLATE_RIFTS =
             ResourceKey.create(Registries.BIOME,
                     ResourceLocation.fromNamespaceAndPath(QitBCommandMod.MODID, "desolate_rifts"));
@@ -69,6 +81,10 @@ public final class RiftMiasmaEvents {
         player.getPersistentData().putInt(IMMUNITY_KEY, FLASK_IMMUNITY_TICKS);
     }
 
+    public static void grantKrathFlaskImmunity(ServerPlayer player) {
+        player.getPersistentData().putInt(IMMUNITY_KEY, KRATH_IMMUNITY_TICKS);
+    }
+
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)
@@ -80,7 +96,7 @@ public final class RiftMiasmaEvents {
         if (!ModConfig.riftMiasmaEnabled.get() || player.isCreative() || player.isSpectator()) {
             data.remove(GAUGE_KEY);
             data.remove(IMMUNITY_KEY);
-            sync(player, 0.0F, false);
+            sync(player, 0.0F, false, false);
             return;
         }
 
@@ -93,32 +109,110 @@ public final class RiftMiasmaEvents {
             data.putInt(IMMUNITY_KEY, Math.max(0, immunity - STEP_TICKS));
         }
 
-        boolean atDepth = player.isUnderWater()
-                && player.getY() < SHALLOW_Y
-                && level.getBiome(pos).is(DESOLATE_RIFTS);
-        // The block scans only run when they can change the outcome.
-        boolean pylon = atDepth && !immune && TrenchPylonEvents.isInAura(level, player);
-        boolean vent = atDepth && !immune && !pylon && isNearVent(level, pos);
-        boolean exposed = atDepth && !immune && !pylon && !vent;
+        boolean inKrath = level.dimension().equals(KRATH);
+        boolean inRifts = level.getBiome(pos).is(DESOLATE_RIFTS) && player.isUnderWater() && player.getY() < SHALLOW_Y;
 
-        float change;
-        if (immune) {
-            change = -FLASK_DECAY;
-        } else if (exposed) {
-            change = player.getY() < DEEP_Y ? DEEP_GAIN : SHALLOW_GAIN;
-            if (HadalRiftArmorItem.hasFullSet(player)) {
-                change *= HADAL_GAIN_MULTIPLIER;
+        if (!inKrath && !inRifts) {
+            if (immune) {
+                float change = -FLASK_DECAY;
+                float gauge = Mth.clamp(previous + change, 0.0F, 100.0F);
+                data.putFloat(GAUGE_KEY, gauge);
+                sync(player, gauge, false, false);
+                if (gauge <= 0.0F) {
+                    data.remove(GAUGE_KEY);
+                }
+                return;
+            }
+            if (previous <= 0.0F) {
+                data.remove(GAUGE_KEY);
+                sync(player, 0.0F, false, false);
+                return;
+            }
+            float change = -DECAY;
+            float gauge = Mth.clamp(previous + change, 0.0F, 100.0F);
+            data.putFloat(GAUGE_KEY, gauge);
+            sync(player, gauge, false, false);
+            if (gauge <= 0.0F) {
+                data.remove(GAUGE_KEY);
+            }
+            return;
+        }
+
+        if (inKrath) {
+            boolean pylon = !immune && TrenchPylonEvents.isInAura(level, player);
+            boolean exposed = !immune && !pylon;
+            float change;
+            if (immune) {
+                change = -KRATH_FLASK_DECAY;
+            } else if (pylon) {
+                change = -KRATH_PYLON_DECAY;
+            } else {
+                change = player.getY() < 60 ? KRATH_DEEP_GAIN : KRATH_SHALLOW_GAIN;
+                if (HadalRiftArmorItem.hasFullSet(player)) {
+                    change *= KRATH_HADAL_GAIN_MULTIPLIER;
+                }
+            }
+            float gauge = Mth.clamp(previous + change, 0.0F, 100.0F);
+            data.putFloat(GAUGE_KEY, gauge);
+            sync(player, gauge, immune || pylon, true);
+
+            if (exposed) {
+                applyKrathPenalties(player, previous, gauge);
             }
         } else {
-            change = vent ? -VENT_DECAY : -DECAY;
-        }
-        float gauge = Mth.clamp(previous + change, 0.0F, 100.0F);
-        data.putFloat(GAUGE_KEY, gauge);
-        sync(player, gauge, immune || pylon || vent);
+            boolean atDepth = inRifts;
+            boolean pylon = atDepth && !immune && TrenchPylonEvents.isInAura(level, player);
+            boolean vent = atDepth && !immune && !pylon && isNearVent(level, pos);
+            boolean exposed = atDepth && !immune && !pylon && !vent;
 
-        // Penalties stop as soon as the player surfaces, shelters or drinks; the gauge then drains.
-        if (exposed) {
-            applyPenalties(player, previous, gauge);
+            float change;
+            if (immune) {
+                change = -FLASK_DECAY;
+            } else if (exposed) {
+                change = player.getY() < DEEP_Y ? DEEP_GAIN : SHALLOW_GAIN;
+                if (HadalRiftArmorItem.hasFullSet(player)) {
+                    change *= HADAL_GAIN_MULTIPLIER;
+                }
+            } else {
+                change = vent ? -VENT_DECAY : -DECAY;
+            }
+            float gauge = Mth.clamp(previous + change, 0.0F, 100.0F);
+            data.putFloat(GAUGE_KEY, gauge);
+            sync(player, gauge, immune || pylon || vent, false);
+
+            if (exposed) {
+                applyPenalties(player, previous, gauge);
+            }
+        }
+    }
+
+    private static void applyKrathPenalties(ServerPlayer player, float previous, float gauge) {
+        if (gauge < MID_THRESHOLD) {
+            return;
+        }
+        player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1, true, false, true));
+        player.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 60, 1, true, false, true));
+
+        boolean high = gauge >= HIGH_THRESHOLD;
+        int threshold = high ? HIGH_THRESHOLD : MID_THRESHOLD;
+        int interval = high ? HIGH_WARNING_TICKS : MID_WARNING_TICKS;
+        if (previous < threshold || player.tickCount % interval == 0) {
+            player.displayClientMessage(Component.translatable(high
+                            ? "message.qitbcommand.krathic_crush.high"
+                            : "message.qitbcommand.krathic_crush.mid")
+                    .withStyle(high ? ChatFormatting.RED : ChatFormatting.YELLOW), true);
+        }
+        if (!high) {
+            return;
+        }
+        if (player.tickCount % KRATH_DARKNESS_INTERVAL_TICKS == 0) {
+            player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 80, 0, true, false, true));
+        }
+        if (player.tickCount % DAMAGE_INTERVAL_TICKS == 0) {
+            float damage = 2.0F + player.getRandom().nextFloat() * 1.0F;
+            player.hurt(new DamageSource(player.level().registryAccess()
+                    .registryOrThrow(Registries.DAMAGE_TYPE)
+                    .getHolderOrThrow(RIFT_PRESSURE)), damage);
         }
     }
 
@@ -162,8 +256,8 @@ public final class RiftMiasmaEvents {
                 });
     }
 
-    private static void sync(ServerPlayer player, float gauge, boolean shielded) {
-        RiftMiasmaPayload payload = new RiftMiasmaPayload(Mth.ceil(gauge), shielded && gauge > 0.0F);
+    private static void sync(ServerPlayer player, float gauge, boolean shielded, boolean inKrath) {
+        RiftMiasmaPayload payload = new RiftMiasmaPayload(Mth.ceil(gauge), shielded && gauge > 0.0F, inKrath);
         if (!payload.equals(LAST_SENT.put(player.getUUID(), payload))) {
             PacketDistributor.sendToPlayer(player, payload);
         }

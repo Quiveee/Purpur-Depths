@@ -1,6 +1,8 @@
 package com.qitb.qitbcommand;
 
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.food.FoodProperties;
@@ -73,6 +75,11 @@ public class ModItems {
 
     public static final DeferredItem<BlockItem> HYDRO_VENT = ITEMS.registerSimpleBlockItem(
             "hydro_vent", ModBlocks.HYDRO_VENT
+    );
+
+    public static final DeferredItem<BucketItem> ICHRINE_BUCKET = ITEMS.register(
+            "ichrine_bucket",
+            () -> new BucketItem(ModFluids.ICHRINE_SOURCE.get(), new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1))
     );
 
     public static final DeferredItem<BlockItem> SUNKEN_RELAY = ITEMS.registerSimpleBlockItem(
@@ -230,6 +237,41 @@ public class ModItems {
             () -> new BlockItem(ModBlocks.RIFT_STONE.get(), new Item.Properties())
     );
 
+    public static final DeferredItem<BlockItem> TRENCHITE = ITEMS.registerSimpleBlockItem(
+            "trenchite", ModBlocks.TRENCHITE
+    );
+    public static final DeferredItem<BlockItem> TRENCHITE_SPIKE = ITEMS.registerSimpleBlockItem(
+            "trenchite_spike", ModBlocks.TRENCHITE_SPIKE
+    );
+    public static final DeferredItem<BlockItem> RIFTIDE_STALACTITE = ITEMS.registerSimpleBlockItem(
+            "riftide_stalactite", ModBlocks.RIFTIDE_STALACTITE
+    );
+    public static final DeferredItem<BlockItem> DEAD_ANEMONE = ITEMS.registerSimpleBlockItem(
+            "dead_anemone", ModBlocks.DEAD_ANEMONE
+    );
+    public static final DeferredItem<BlockItem> SILT_CRUST = ITEMS.registerSimpleBlockItem(
+            "silt_crust", ModBlocks.SILT_CRUST
+    );
+    public static final DeferredItem<BlockItem> CHASMIDE_ORE = ITEMS.registerSimpleBlockItem(
+            "chasmide_ore", ModBlocks.CHASMIDE_ORE
+    );
+
+    public static final DeferredItem<Item> RIFTIDE_DUST = ITEMS.registerSimpleItem(
+            "riftide_dust", new Item.Properties()
+    );
+    public static final DeferredItem<Item> DRIED_FIBER = ITEMS.registerSimpleItem(
+            "dried_fiber", new Item.Properties()
+    );
+    public static final DeferredItem<Item> SALT = ITEMS.registerSimpleItem(
+            "salt", new Item.Properties()
+    );
+    public static final DeferredItem<Item> SULFUR = ITEMS.registerSimpleItem(
+            "sulfur", new Item.Properties()
+    );
+    public static final DeferredItem<Item> TRENCHITE_GRIT = ITEMS.registerSimpleItem(
+            "trenchite_grit", new Item.Properties()
+    );
+
     public static final DeferredItem<Item> RIAFTANT_ORE = ITEMS.registerSimpleItem(
             "riaftant_ore", new Item.Properties()
     );
@@ -311,6 +353,11 @@ public class ModItems {
 
     public static final DeferredItem<Item> KRAKEN_VAULT_KEY = ITEMS.registerSimpleItem(
             "kraken_vault_key", new Item.Properties().stacksTo(16)
+    );
+
+    public static final DeferredItem<Item> RIFTIDE_KEY = ITEMS.register(
+            "riftide_key",
+            RiftideKeyItem::new
     );
 
 

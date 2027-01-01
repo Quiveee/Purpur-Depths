@@ -1,0 +1,53 @@
+{
+  "has_precipitation": false,
+  "temperature": 0.5,
+  "downfall": 0.0,
+  "effects": {
+    "sky_color": 0,
+    "fog_color": 0,
+    "water_color": 659228,
+    "water_fog_color": 0,
+    "mood_sound": {
+      "sound": "minecraft:ambient.underwater.loop.additions.ultra_rare",
+      "tick_delay": 6000,
+      "block_search_extent": 8,
+      "offset": 2.0
+    },
+    "ambient_sound": "minecraft:ambient.underwater.loop"
+  },
+  "spawners": {
+    "monster": [],
+    "creature": [],
+    "ambient": [],
+    "axolotls": [],
+    "underground_water_creature": [],
+    "water_creature": [],
+    "water_ambient": [],
+    "misc": []
+  },
+  "spawn_costs": {},
+  "carvers": {
+    "air": []
+  },
+  "features": [
+    [],
+    [],
+    [],
+    [
+      "qitbcommand:ichrine_river",
+      "qitbcommand:silt_crust_patch",
+      "qitbcommand:chasmide_ore_patch"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+      "qitbcommand:trenchite_spike_patch",
+      "qitbcommand:riftide_stalactite_patch",
+      "qitbcommand:dead_anemone_patch"
+    ],
+    []
+  ]
+}

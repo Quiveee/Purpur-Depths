@@ -1,0 +1,6 @@
+{
+  "parent": "block/cube_all",
+  "textures": {
+    "all": "qitbcommand:block/mineral_outcrop_rock"
+  }
+}

@@ -37,6 +37,7 @@ public class ModCreativeTabs {
                         output.accept(ModItems.SUNKEN_RELAY.get());
                         output.accept(ModItems.MINERAL_OUTCROP.get());
                         output.accept(ModItems.HYDRO_VENT.get());
+                        output.accept(ModItems.ICHRINE_BUCKET.get());
                         output.accept(ModItems.SALVAGE_SONAR.get());
                         output.accept(ModItems.TIDEBREAKER.get());
                         output.accept(ModItems.ABYSSAL_CHARM.get());
@@ -67,6 +68,7 @@ public class ModCreativeTabs {
                         output.accept(ModItems.VAULT_SEAL_LOCK.get());
                         output.accept(ModItems.RIFT_VAULT_BRICK.get());
                         output.accept(ModItems.KRAKEN_VAULT_KEY.get());
+                        output.accept(ModItems.RIFTIDE_KEY.get());
                         output.accept(ModItems.TRENCH_COMPASS.get());
                         output.accept(ModItems.VAULT_COMPASS.get());
                         output.accept(ModItems.RIFT_RELAY_CRATE.get());
@@ -85,6 +87,17 @@ public class ModCreativeTabs {
                         output.accept(ModItems.RIFT_MOSS.get());
                         output.accept(ModItems.RIFT_SLATE.get());
                         output.accept(ModItems.RIFT_STONE.get());
+                        output.accept(ModItems.TRENCHITE.get());
+                        output.accept(ModItems.TRENCHITE_SPIKE.get());
+                        output.accept(ModItems.RIFTIDE_STALACTITE.get());
+                        output.accept(ModItems.DEAD_ANEMONE.get());
+                        output.accept(ModItems.SILT_CRUST.get());
+                        output.accept(ModItems.CHASMIDE_ORE.get());
+                        output.accept(ModItems.RIFTIDE_DUST.get());
+                        output.accept(ModItems.DRIED_FIBER.get());
+                        output.accept(ModItems.SALT.get());
+                        output.accept(ModItems.SULFUR.get());
+                        output.accept(ModItems.TRENCHITE_GRIT.get());
                         output.accept(ModItems.RIFT_LANTERN_BULB.get());
                         output.accept(ModItems.RIAFTANT_ORE.get());
                         output.accept(ModItems.HADAL_RIFT_MASK.get());

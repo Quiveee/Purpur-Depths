@@ -120,7 +120,11 @@ public class BrineFlaskItem extends Item {
                     player.removeEffect(MobEffects.DARKNESS);
                     player.removeEffect(MobEffects.BLINDNESS);
                     player.setAirSupply(player.getMaxAirSupply());
-                    RiftMiasmaEvents.grantFlaskImmunity(player);
+                    if (level.dimension().equals(RiftMiasmaEvents.KRATH)) {
+                        RiftMiasmaEvents.grantKrathFlaskImmunity(player);
+                    } else {
+                        RiftMiasmaEvents.grantFlaskImmunity(player);
+                    }
                     pitch = 0.75f;
                 }
             }

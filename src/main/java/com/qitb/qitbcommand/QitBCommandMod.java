@@ -36,11 +36,16 @@ public class QitBCommandMod {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, ModConfig.SPEC);
         ModBlocks.BLOCKS.register(modBus);
         ModItems.ITEMS.register(modBus);
+        ModFluids.FLUID_TYPES.register(modBus);
+        ModFluids.FLUIDS.register(modBus);
         ModSounds.SOUNDS.register(modBus);
         ModArmorMaterials.ARMOR_MATERIALS.register(modBus);
         ModCreativeTabs.TABS.register(modBus);
         ModEntities.ENTITIES.register(modBus);
         ModFeatures.FEATURES.register(modBus);
+        modBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) -> {
+            event.enqueueWork(ModFluids::registerInteractions);
+        });
         modBus.addListener((EntityAttributeCreationEvent e) -> {
             e.put(ModEntities.LUMINA_RAY.get(), LuminaRayEntity.createAttributes().build());
             e.put(ModEntities.ABYSSAL_MAW.get(), AbyssalMawEntity.createAttributes().build());
@@ -103,6 +108,7 @@ public class QitBCommandMod {
         NeoForge.EVENT_BUS.register(RiftMobIdentityEvents.class);
         NeoForge.EVENT_BUS.register(HadalRiftEvents.class);
         NeoForge.EVENT_BUS.register(DesolateRiftsEvents.class);
+        NeoForge.EVENT_BUS.register(RiftideKeyItem.class);
         NeoForge.EVENT_BUS.register(RiftMiasmaEvents.class);
         NeoForge.EVENT_BUS.register(ModAdminCommands.class);
         NeoForge.EVENT_BUS.register(OceanSalvageSpawner.class);
@@ -120,6 +126,7 @@ public class QitBCommandMod {
             NeoForge.EVENT_BUS.register(CombatFxClient.class);
             NeoForge.EVENT_BUS.addListener(DesolateRiftsAtmosphere::onClientTick);
             NeoForge.EVENT_BUS.addListener(DesolateRiftsAtmosphere::onFogColor);
+            NeoForge.EVENT_BUS.addListener(DesolateRiftsAtmosphere::onRenderFog);
         }
     }
 }

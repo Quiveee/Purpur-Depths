@@ -1,0 +1,11 @@
+{
+  "type": "qitbcommand:krath",
+  "generator": {
+    "type": "minecraft:noise",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "qitbcommand:krath"
+    },
+    "settings": "qitbcommand:krath"
+  }
+}

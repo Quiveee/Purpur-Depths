@@ -1,0 +1,7 @@
+{
+  "parent": "block/cross",
+  "textures": {
+    "cross": "qitbcommand:block/rift_slate",
+    "particle": "qitbcommand:block/rift_slate"
+  }
+}

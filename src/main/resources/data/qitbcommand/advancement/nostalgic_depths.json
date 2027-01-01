@@ -1,0 +1,36 @@
+{
+  "parent": "qitbcommand:enter_desolate_rifts",
+  "display": {
+    "icon": {
+      "id": "qitbcommand:riftide_key"
+    },
+    "title": "Nostalgic Depths",
+    "description": "Enter the flooded ceiling-world of Krath with a Riftide Key.",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "entered_krath": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "biomes": "qitbcommand:krath"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "entered_krath"
+    ]
+  ]
+}
